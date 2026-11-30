@@ -92,3 +92,38 @@ body.sw-issue-active{background:#101923}body.sw-issue-active:has(#page-satis-kes
 @media(min-width:701px){#page-satis-kesme .si-pdf-switch{display:none}}
 @media(max-width:700px){#page-satis-kesme .si-pdf-compare{grid-template-columns:minmax(0,1fr)}#page-satis-kesme .si-pdf-compare[data-mobile-view="new"] [data-si-pdf-pane="source"],#page-satis-kesme .si-pdf-compare[data-mobile-view="source"] [data-si-pdf-pane="new"]{display:none}#page-satis-kesme .si-pdf-pane{padding:8px}#page-satis-kesme .si-preview-controls{align-items:start;gap:8px}#page-satis-kesme .si-pdf-switch button{padding:8px 10px}#page-satis-kesme .si-edit-fields{padding:12px}}
 #page-satis-kesme .si-zoom-controls{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--si-muted)}#page-satis-kesme .si-zoom-controls button{width:38px;min-height:40px;border:1px solid var(--si-border);border-radius:6px;background:var(--si-input);font-size:19px}#page-satis-kesme .si-preview-controls{flex-wrap:wrap}
+
+/* Satış hazırlığı: referanstaki lacivert ve buz grisi yüzeyler. */
+body.sw-issue-active{background:#061524}
+#page-satis-kesme{--si-bg:#061524;--si-panel:#10263a;--si-input:#0a1d30;--si-text:#f1f5f9;--si-muted:#b8c7d5;--si-border:#294156;--si-mint:#00e5e5;--si-danger:#f04455;--si-amber:#ffc107}
+#page-satis-kesme[data-theme="light"]{--si-bg:#f3f6fb;--si-panel:#f8fafd;--si-input:#f0f3f9;--si-text:#101c30;--si-muted:#465568;--si-border:#d2dae5;--si-mint:#008f94;--si-danger:#b71f32;--si-amber:#956300}
+#page-satis-kesme .si-shell{max-width:1400px}
+#page-satis-kesme .si-header{align-items:center;margin-bottom:20px}
+#page-satis-kesme .si-header h1{font-size:29px;font-weight:700;margin:0 0 4px;letter-spacing:0}
+#page-satis-kesme .si-header p{font-size:14px;line-height:1.45}
+#page-satis-kesme .si-source-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1.15fr) minmax(190px,.8fr);align-items:stretch;gap:15px}
+#page-satis-kesme .si-upload,#page-satis-kesme .si-period{padding:18px;margin:0;min-height:150px}
+#page-satis-kesme .si-upload h2,#page-satis-kesme .si-period h2{font-size:17px;font-weight:700}
+#page-satis-kesme .si-upload p{line-height:1.4;margin:5px 0 10px}
+#page-satis-kesme .si-upload .si-file-note{margin:8px 0 0}
+#page-satis-kesme .si-period{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+#page-satis-kesme .si-period-fields{width:100%;display:flex;flex-direction:column-reverse;gap:8px}
+#page-satis-kesme .si-btn{border-radius:9px}
+#page-satis-kesme .si-upload .si-btn{border-color:#148e92;color:var(--si-text);background:#07565e}
+#page-satis-kesme[data-theme="light"] .si-upload .si-btn{background:#008f94;color:#fff}
+#page-satis-kesme .si-worklist{margin-top:20px;padding:18px;border:1px solid var(--si-border);border-radius:15px;background:var(--si-bg)}
+#page-satis-kesme[data-theme="light"] .si-worklist{background:#f0f3f9;box-shadow:0 4px 12px rgba(30,50,80,.08)}
+#page-satis-kesme .si-worklist h2{font-size:23px;font-weight:700}
+#page-satis-kesme .si-stats{gap:8px;border:0;background:transparent}
+#page-satis-kesme .si-stats>div{border:1px solid var(--si-border);border-radius:9px;background:var(--si-panel);padding:9px 12px}
+#page-satis-kesme .si-stats strong{font-size:18px}
+#page-satis-kesme .si-row-list{gap:0;border:1px solid var(--si-border);border-radius:10px;overflow:hidden}
+#page-satis-kesme .si-row-list:empty{display:none}
+#page-satis-kesme .si-row{border:0;border-bottom:1px solid var(--si-border);border-radius:0;background:var(--si-input);padding:10px 14px}
+#page-satis-kesme .si-row:last-child{border-bottom:0}
+#page-satis-kesme .si-row[data-state="ready"] .si-row-status strong{color:#16d76c}
+#page-satis-kesme .si-row[data-state="changed"] .si-row-status strong{color:var(--si-amber)}
+#page-satis-kesme .si-row[data-state="pending"] .si-row-status strong{color:var(--si-danger)}
+#page-satis-kesme[data-theme="light"] .si-row[data-state="ready"] .si-row-status strong{color:#087a37}
+@media(max-width:1000px){#page-satis-kesme .si-source-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){#page-satis-kesme .si-source-grid{grid-template-columns:minmax(0,1fr)}#page-satis-kesme .si-header h1{font-size:26px}#page-satis-kesme .si-worklist{padding:12px}#page-satis-kesme .si-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#page-satis-kesme .si-stats>div{border:1px solid var(--si-border)}}
