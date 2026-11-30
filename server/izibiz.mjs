@@ -1,4 +1,7 @@
 import {randomBytes, createCipheriv, createDecipheriv, createHmac, timingSafeEqual} from 'node:crypto';
+import {sourceInvoiceIdentity,prepareSingleLineDraft} from './sales-draft-ubl.mjs';
+import {reserveDraft,finishDraft} from './sales-draft-lock.mjs';
+import {loadDraftOnly} from './izibiz-draft-soap.mjs';
 
 const ORIGIN='https://api.izibiz.com.tr';
 const error=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
@@ -110,6 +113,25 @@ export class IzibizConnector {
     if(action==='disconnect'&&method==='POST'){await this.storage.delete('izibiz:config:'+company);this.sessions.delete(company);return json({connected:false});}
     if(!saved)error('Bu firma için İzibiz bağlantısını bir kez tanımlayın.',409);
     const config=this.unseal(company,saved);
+    if(action==='draft'&&method==='POST'){
+      if(company!=='PUSULA'||body.confirmed!==true)error('Taslak için Pusula firması ve satır onayı gereklidir.',403);
+      const source=sourceInvoiceIdentity(body.sourceXml),date=String(body.issueDate||'');
+      validPeriod(date,date);
+      const previous=new Date(Date.UTC(Number(date.slice(0,4)),Number(date.slice(5,7))-2,15)).toISOString().slice(0,7);
+      if(source.supplier!==config.identifier||source.customer!==body.customerVkn||source.id!==body.sourceInvoice||source.date.slice(0,7)!==previous)error('Kaynak fatura, alıcı veya dönem doğrulanamadı.',409);
+      const data={issueDate:date,amountCents:body.amountCents,uuid:'00000000-0000-4000-8000-000000000000'};
+      prepareSingleLineDraft(body.sourceXml,data);
+      const lock=await reserveDraft(this.storage,{company,sourceInvoice:source.id,period:date.slice(0,7)});
+      try{
+        const xml=prepareSingleLineDraft(body.sourceXml,{...data,uuid:lock.uuid});
+        const result=await loadDraftOnly({username:config.username,password:config.password,xml,uuid:lock.uuid,fetcher:this.fetcher});
+        await finishDraft(this.storage,lock.key,result);
+        return json({state:result.verified?'verified':'unknown',uuid:lock.uuid});
+      }catch{
+        await finishDraft(this.storage,lock.key,{verified:false});
+        return json({state:'unknown',uuid:lock.uuid},502);
+      }
+    }
     if(action==='list'&&method==='POST'){
       validPeriod(body.startDate,body.endDate);
       const page=Number(body.page);if(!Number.isSafeInteger(page)||page<0||page>=200)error('Geçersiz sayfa. Tarih aralığını daraltın.');

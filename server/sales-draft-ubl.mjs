@@ -37,7 +37,6 @@ export function prepareSingleLineDraft(xml, input){
   for(const t of [tax,lineTax]){set(t,'cbc:TaxAmount',amount(vat));set(t['cac:TaxSubtotal'],'cbc:TaxableAmount',amount(net));set(t['cac:TaxSubtotal'],'cbc:TaxAmount',amount(vat));}
   for(const k of ['cbc:LineExtensionAmount','cbc:TaxExclusiveAmount'])set(mon,k,amount(net));
   for(const k of ['cbc:TaxInclusiveAmount','cbc:PayableAmount'])set(mon,k,amount(gross));
-  if(typeof input.description!=='string'||!input.description.trim()||input.description.length>4000||!Array.isArray(input.notes)||input.notes.some(n=>typeof n!=='string'||n.length>4000))throw Error('Hizmet açıklaması veya notlar geçersiz.');
-  set(line['cac:Item'],'cbc:Name',input.description);root['cbc:Note']=input.notes;
+  if(typeof val(line['cac:Item']['cbc:Name'])!=='string'||!val(line['cac:Item']['cbc:Name']).trim())throw Error('Kaynak hizmet açıklaması eksik.');
   return new XMLBuilder({ignoreAttributes:false,attributeNamePrefix:'@_',format:false,suppressEmptyNode:false}).build(obj);
 }

@@ -66,7 +66,8 @@ export default {
         response=await target.fetch(new Request(internal,{method:request.method,headers:request.headers,body:request.method==='POST'?request.body:undefined}));
       } else if(url.pathname.startsWith('/api/')) {
         if(request.method!=='GET' && (request.headers.get('Origin')!==origin || request.headers.get('Content-Type')?.split(';')[0]!=='application/json')) return json({error:'Geçersiz istek kaynağı.'},403);
-        if(Number(request.headers.get('Content-Length')||0)>32768) return json({error:'İstek çok büyük.'},413);
+        const bodyLimit=url.pathname==='/api/izibiz/PUSULA/draft'?1048576:32768;
+        if(Number(request.headers.get('Content-Length')||0)>bodyLimit) return json({error:'İstek çok büyük.'},413);
         response=await store.fetch(request);
       } else if(url.pathname==='/__local/mail' && local(env)) {
         response=await store.fetch(new Request(new URL('/api/local-mail',origin)));
@@ -230,7 +231,7 @@ export class AuthStore extends DurableObject {
       if(session&&account)await this.armSchedule();
       return json({initialized:!!account,setupMethod:this.env.OWNER_EMAIL?'email':'owner-link',account:session&&account?publicAccount(account):null,companies:session?await this.companies():[],localMailbox:local(this.env)});
     }
-    const body=request.method==='GET'?{}:await readJSON(request);
+    const body=request.method==='GET'?{}:await readJSON(request,path==='/api/izibiz/PUSULA/draft'?1048576:32768);
     if(path==='/api/login'&&request.method==='POST') {
       await this.rate(request,'login',15);
       const correct=await this.ctx.blockConcurrencyWhile(()=>checkPassword(body.password,account?.password));
@@ -323,7 +324,7 @@ export class AuthStore extends DurableObject {
       return this.companyArchive(company.id,match[2],request.method,body,url.search);
     }
     if(path.startsWith('/api/izibiz/')){
-      const match=path.match(/^\/api\/izibiz\/([A-Z_]+)\/(status|connect|disconnect|list|download)$/);
+      const match=path.match(/^\/api\/izibiz\/([A-Z_]+)\/(status|connect|disconnect|list|download|draft)$/);
       const company=match&&(await this.companies()).find(c=>c.id===match[1]&&c.active&&!c.deleted);
       if(!company)fail('Firma bulunamadı veya etkin değil.',403);
       if(match[2]==='connect')await this.rate(request,'izibiz-connection:'+company.id,5,15);
@@ -432,9 +433,9 @@ export class AuthStore extends DurableObject {
     for(const prefix of ['session:','challenge:','recovery:','rate:']){const items=await this.storage.list({prefix});const expired=[...items].filter(([,v])=>(v.expires||v.until)<Date.now()).map(([k])=>k);if(expired.length)await this.storage.delete(expired);}
     await this.scheduleMaintenance(Date.now()+DAY);}
 }
-async function readJSON(request) {
+async function readJSON(request,limit=32768) {
   const reader=request.body?.getReader(),chunks=[];let size=0;
-  if(reader)while(true){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>32768){reader.cancel().catch(()=>{});fail('İstek çok büyük.',413);}chunks.push(value);}
+  if(reader)while(true){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){reader.cancel().catch(()=>{});fail('İstek çok büyük.',413);}chunks.push(value);}
   const data=new Uint8Array(size);let offset=0;for(const chunk of chunks){data.set(chunk,offset);offset+=chunk.byteLength;}
   const text=new TextDecoder().decode(data);
   try{const value=JSON.parse(text);if(!value||typeof value!=='object'||Array.isArray(value))fail('Geçersiz istek.');return value;}catch{fail('Geçersiz istek.');}

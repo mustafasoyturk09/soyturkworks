@@ -59,12 +59,13 @@ test('Complete local checks still cannot imply İzibiz validation',()=>{
  const row={...core.importSheet(sheet(),options,XLSX).rows[1],vkn:'1234567890',address:'Test',description:'Test',referencePdf:'test.pdf',amountConfirmed:true,referenceReviewed:true,channel:'einvoice'};
  assert.deepEqual(Array.from(core.issues(row,{period:'2026-11',invoiceDate:'2026-11-02'},new Set(['test.pdf']))),['İzibiz cari ve posta kutusu doğrulaması bekleniyor.']);assert(core.issues(row,{period:'2026-12',invoiceDate:'2026-12-02'}).some(t=>t.includes('yeniden okunmalı')));
 });
-test('Published and portable modules retain isolation, a consistent interface and no network mutation capability',async()=>{
+test('Published and portable modules retain isolation and use only the draft endpoint',async()=>{
   const html=await readFile(new URL('../src/app.html',import.meta.url),'utf8');
   const template=JSON.parse(html.match(/<script\b[^>]*id="fc153PortableTemplate"[^>]*>([\s\S]*?)<\/script>/)[1]);
   const fragment=await readFile(new URL('../src/sales-issue.html',import.meta.url),'utf8');
   const lf=value=>value.replace(/\r\n/g,'\n');assert(lf(html).includes(lf(fragment)));assert(lf(template).includes(lf(fragment)));assert(lf(template).includes(lf(script)));
   assert(script.includes("workspace?.companyId!=='PUSULA'"));
-  assert(!/\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|\/api\//.test(script),'Preparation module must not call invoice/Logo services');
+  assert(script.includes("fetch('/api/izibiz/PUSULA/draft'"));
+  assert(!/XMLHttpRequest|sendBeacon|WebSocket|\/api\/izibiz\/PUSULA\/(?:send|submit)/i.test(script),'Invoice sending must remain unavailable');
   for(const app of [html,template])assert(app.includes("pageId === 'satis-kesme' && window.SWWorkspace?.companyId !== 'PUSULA'"));
 });
