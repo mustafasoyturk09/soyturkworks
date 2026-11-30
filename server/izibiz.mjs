@@ -1,6 +1,6 @@
 import {randomBytes, createCipheriv, createDecipheriv, createHmac, timingSafeEqual} from 'node:crypto';
 import {sourceInvoiceIdentity,prepareSingleLineDraft} from './sales-draft-ubl.mjs';
-import {reserveDraft,finishDraft} from './sales-draft-lock.mjs';
+import {reserveDraft,finishDraft,draftState} from './sales-draft-lock.mjs';
 import {loadDraftOnly} from './izibiz-draft-soap.mjs';
 
 const ORIGIN='https://api.izibiz.com.tr';
@@ -95,6 +95,11 @@ export class IzibizConnector {
   }
   async handle(company,action,method,body){
     const saved=await this.storage.get('izibiz:config:'+company);
+    if(action==='draft-status'&&method==='POST'){
+      if(company!=='PUSULA')error('Firma bulunamadı.',403);
+      const state=await draftState(this.storage,{company,sourceInvoice:body.sourceInvoice,period:body.period});
+      return json({state,connected:!!saved});
+    }
     if(action==='status'&&method==='GET')return json({connected:!!saved,company,configured:!!this.secret,...saved?{name:saved.name,identifier:saved.identifier}:{}});
     if(action==='connect'&&method==='POST'){
       if(this.busy.has(company))error('Bu firmanın bağlantısı şu anda kontrol ediliyor.',409);

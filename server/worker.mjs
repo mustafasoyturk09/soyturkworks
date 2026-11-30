@@ -324,7 +324,7 @@ export class AuthStore extends DurableObject {
       return this.companyArchive(company.id,match[2],request.method,body,url.search);
     }
     if(path.startsWith('/api/izibiz/')){
-      const match=path.match(/^\/api\/izibiz\/([A-Z_]+)\/(status|connect|disconnect|list|download|draft)$/);
+      const match=path.match(/^\/api\/izibiz\/([A-Z_]+)\/(status|connect|disconnect|list|download|draft|draft-status)$/);
       const company=match&&(await this.companies()).find(c=>c.id===match[1]&&c.active&&!c.deleted);
       if(!company)fail('Firma bulunamadı veya etkin değil.',403);
       if(match[2]==='connect')await this.rate(request,'izibiz-connection:'+company.id,5,15);
