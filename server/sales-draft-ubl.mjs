@@ -11,6 +11,13 @@ export function sourceInvoiceIdentity(xml){
   if(!supplier||!customer||!/^[A-Za-z0-9]{16}$/.test(id)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||currency!=='TRY')throw Error('Kaynak fatura kimliği doğrulanamadı.');
   return {supplier,customer,id,date,currency};
 }
+export function draftPayableCents(xml){
+  const root=new XMLParser({ignoreAttributes:false,parseTagValue:false}).parse(xml)?.Invoice;
+  const node=root?.['cac:LegalMonetaryTotal']?.['cbc:PayableAmount'],text=typeof node==='object'?node?.['#text']:node;
+  if(typeof text!=='string'||!/^\d+\.\d{2}$/.test(text))throw Error('Ödenecek tutar doğrulanamadı.');
+  const [whole,fraction]=text.split('.'),value=Number(whole)*100+Number(fraction);
+  if(!Number.isSafeInteger(value)||value<=0)throw Error('Ödenecek tutar doğrulanamadı.');return value;
+}
 
 // Only the narrow, regular one-line case is currently supported. Unsupported
 // UBL structures fail closed; in particular a signed source is never submitted.

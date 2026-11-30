@@ -1,5 +1,5 @@
 import {randomBytes, createCipheriv, createDecipheriv, createHmac, timingSafeEqual} from 'node:crypto';
-import {sourceInvoiceIdentity,prepareSingleLineDraft} from './sales-draft-ubl.mjs';
+import {sourceInvoiceIdentity,prepareSingleLineDraft,draftPayableCents} from './sales-draft-ubl.mjs';
 import {reserveDraft,finishDraft,draftState} from './sales-draft-lock.mjs';
 import {loadDraftOnly} from './izibiz-draft-soap.mjs';
 
@@ -129,12 +129,12 @@ export class IzibizConnector {
       const lock=await reserveDraft(this.storage,{company,sourceInvoice:source.id,period:date.slice(0,7)});
       try{
         const xml=prepareSingleLineDraft(body.sourceXml,{...data,uuid:lock.uuid});
-        const result=await loadDraftOnly({username:config.username,password:config.password,xml,uuid:lock.uuid,fetcher:this.fetcher});
+        const result=await loadDraftOnly({username:config.username,password:config.password,xml,uuid:lock.uuid,recipient:source.customer,issueDate:date,payableCents:draftPayableCents(xml),fetcher:this.fetcher});
         await finishDraft(this.storage,lock.key,result);
         return json({state:result.verified?'verified':'unknown',uuid:lock.uuid});
-      }catch{
-        await finishDraft(this.storage,lock.key,{verified:false});
-        return json({state:'unknown',uuid:lock.uuid},502);
+      }catch(cause){
+        const duplicate=cause?.duplicate===true;await finishDraft(this.storage,lock.key,{verified:false,duplicate});
+        return json({state:duplicate?'duplicate':'unknown',uuid:lock.uuid,error:duplicate?'İzibiz’de aynı alıcı, tarih ve tutarda kayıt var. Tekrar oluşturulmadı.':'İzibiz sonucu doğrulanamadı. Tekrar denemeden kayıtları kontrol edin.'},duplicate?409:502);
       }
     }
     if(action==='list'&&method==='POST'){
