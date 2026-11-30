@@ -226,11 +226,13 @@
     const isWhiteLabel=ref=>/\bWHITE\s*LABEL\b/i.test([...(ref.lineItems||[]).map(l=>l.description),...(ref.noteLines||[]).map(n=>n.text)].join(' '));
     const eligible=references.filter(r=>r.invoiceDate?.slice(0,7)===previousPeriod(period)&&r.title&&isWhiteLabel(r)===whiteLabel);
     let candidates=eligible.map(ref=>({ref,score:titleScore(ref.title,matchTitle)})).filter(c=>c.score>=(whiteLabel?.75:.78)).sort((a,b)=>b.score-a.score);
-    if(!candidates.length&&Number.isSafeInteger(row.excelPreviousAmountCents)){
+    if(Number.isSafeInteger(row.excelPreviousAmountCents)){
       const generic=new Set(['saglik','hizmet','hizmetleri','hastane','hastanesi','ozel','universitesi','fakultesi','egitim','arastirma','uygulama','merkezi','sirketi','sanayi','ticaret','limited','anonim','subesi','sube']);
       const distinctive=text=>words(text).split(/[^A-Z0-9]+/).map(normalize).filter(t=>t.length>=4&&!generic.has(t));
       const terms=new Set(distinctive([matchTitle,row.branch].join(' ')));
-      candidates=eligible.map(ref=>({ref,score:titleScore(ref.title,matchTitle),manualOnly:true})).filter(c=>c.ref.currency===row.currency&&c.ref.amountCents===row.excelPreviousAmountCents&&c.score>=.4&&distinctive(c.ref.title).some(t=>terms.has(t))).sort((a,b)=>b.score-a.score);
+      const known=new Set(candidates.map(c=>c.ref));
+      const extra=eligible.filter(ref=>!known.has(ref)).map(ref=>({ref,score:titleScore(ref.title,matchTitle),manualOnly:true})).filter(c=>c.ref.currency===row.currency&&c.ref.amountCents===row.excelPreviousAmountCents&&c.score>=.4&&distinctive(c.ref.title).some(t=>terms.has(t)));
+      candidates=[...candidates,...extra].sort((a,b)=>b.score-a.score);
     }
     const serviceHint=words(row.excelCustomer||row.customer).match(/[-–]\s*(ELIS|LIS|HBYS|PACS)\b/);if(serviceHint){const hint=serviceHint[1]==='ELIS'?'LIS':serviceHint[1],pattern=hint==='LIS'?/\b(?:ELIS|LIS)\b/:new RegExp('\\b'+hint+'\\b');candidates=candidates.filter(c=>pattern.test(words(c.ref.lineItems.map(l=>l.description).join(' '))));}
     if(row.ssno){
@@ -252,6 +254,12 @@
       const titles=candidates.map(c=>tokens(c.ref.title)),common=[...titles[0]].filter(t=>titles.every(set=>set.has(t)));
       const branch=tokens(row.branch);for(const token of common)branch.delete(token);
       if(branch.size){const scored=candidates.map(c=>{const evidence=tokens([c.ref.title,...(c.ref.lineItems||[]).map(l=>l.description)].join(' '));for(const token of common)evidence.delete(token);const same=[...branch].filter(t=>evidence.has(t)).length;return {c,same,score:same/(new Set([...branch,...evidence]).size||1)};}).sort((a,b)=>b.score-a.score);const [best,next]=scored;if(best.same&&best.score>=.8&&best.score-next.score>=.25)candidates=[best.c];}
+      if(candidates.length>1){
+        const addressTokens=candidates.map(c=>tokens(c.ref.address)),shared=[...addressTokens[0]].filter(t=>addressTokens.every(set=>set.has(t)));
+        const location=tokens(row.branch);for(const token of shared)location.delete(token);
+        const hits=candidates.filter((c,i)=>c.score>=.75&&[...location].some(t=>addressTokens[i].has(t)));
+        if(hits.length===1)candidates=hits;
+      }
     }
     let selected=null,reason=!candidates.length?'no_title':!hasFirstDay?'no_baseline':'ambiguous';
     if(hasFirstDay){
