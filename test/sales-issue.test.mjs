@@ -13,9 +13,9 @@ test('Money parser preserves kuruş and rejects malformed or unformatted extra p
  for(const v of ['','1,250.00','1,234,56','abc',NaN,Infinity,'12.3456',12.3456])assert.equal(core.cents(v),null);
 });
 test('Period selection uses exact month/year and Bakım-Kira; unpainted values are included without LİS amounts',()=>{
- const s=sheet(),result=core.importSheet(s,options,XLSX);
+ const s=sheet();s.E6=cell(4000,'FF0000');s.E9=cell(9000,'FF0000');s.E10=cell(4000,'FF0000');const result=core.importSheet(s,options,XLSX);
  assert.equal(result.binding.column,4);assert.deepEqual(Array.from(result.rows,r=>r.sourceRow),[2,3,7,8]);assert.equal(result.rows[0].amountCents,125055);assert.equal(result.rows[0].previousAmountCents,100000);assert.equal(result.rows[0].sourcePeriod,'2026-11');assert.equal(result.rows[0].sourceCell,'E2');
- assert.equal(result.rows[1].channel,'pending');assert.equal(result.rows[1].ssno,'12345');assert.equal(result.counts.earchive,1);assert.equal(result.counts.monthEnd,3);assert.equal(result.counts.zero,1);
+ assert.equal(result.rows[1].channel,'pending');assert.equal(result.rows[1].ssno,'12345');assert.equal(result.counts.earchive,1);assert.equal(result.counts.red,3);assert.equal(result.counts.zero,1);
  assert(result.rows.every(r=>r.amountConfirmed===false&&r.changeConfirmed===false&&r.schedule==='beginning'));
 });
 test('A missing current amount remains an explicit issue when last month was billed; it never inherits that amount',()=>{const s=sheet();delete s.E2;const result=core.importSheet(s,options,XLSX),row=result.rows.find(r=>r.sourceRow===2);assert.equal(row.amountCents,null);assert.equal(row.previousAmountCents,100000);assert.equal(result.counts.blank,1);assert.equal(core.amountState(row),'missing');});
@@ -27,9 +27,9 @@ test('Date labels distinguish years and reject mixed month headers; calendar han
  assert.equal(core.periodFromHeader('Kasım_2026 Bakım-Kira'),'2026-11');assert.equal(core.periodFromHeader('Aralık 2026'),'2026-12');assert.equal(core.periodFromHeader('2027 Ocak'),'2027-01');assert.equal(core.periodFromHeader('Kasım ve Aralık 2026'),null);assert.equal(core.periodFromHeader('Kasım 2025-2026'),null);assert.equal(core.previousPeriod('2027-01'),'2026-12');assert(core.validDate('2028-02-29','2028-02'));assert(!core.validDate('2026-02-29','2026-02'));
  const s=sheet();s.D1=cell('Aralık 2026 Bakım-Kira');s.E1=cell('Ocak 2027 Bakım-Kira');assert.equal(core.importSheet(s,{...options,period:'2027-01'},XLSX).rows[0].previousAmountCents,100000);
 });
-test('Exclusions use company identity without requiring coloring or confusing an ESEA branch name with Sentez company',()=>{
+test('Red current-month cells are excluded, while names alone never exclude a company',()=>{
  assert(core.monthEnd('Biruni Üniversitesi','Üniversite'));assert(core.monthEnd('Biruni Diş','Üniversite'));assert(core.monthEnd('SENTEZ SAĞLIK - İZMİR','Sentez Sağlık Hizmetleri A.Ş.'));assert(!core.monthEnd('SENTEZ SAĞLIK - GAZİANTEP','ESEA SAĞLIK VE YATIRIM A.Ş.'));
- const s=sheet();s.A7=cell('SENTEZ SAĞLIK - GAZİANTEP');s.B7=cell('ESEA SAĞLIK VE YATIRIM A.Ş.');assert(core.importSheet(s,options,XLSX).rows.some(r=>r.sourceRow===7));
+ const s=sheet();s.A7=cell('SENTEZ SAĞLIK - GAZİANTEP');s.B7=cell('ESEA SAĞLIK VE YATIRIM A.Ş.');s.E6=cell(4000,'FF0000');s.D9=cell(9000,'FF0000');const rows=core.importSheet(s,options,XLSX).rows;assert(rows.some(r=>r.sourceRow===7));assert(!rows.some(r=>r.sourceRow===6));assert(rows.some(r=>r.sourceRow===9));
 });
 test('Difference warnings require correction or an explicit confirmation; ordinary edits do not falsely turn a difference green',()=>{
  const row=core.importSheet(sheet(),options,XLSX).rows[0];assert.equal(core.amountState(row),'changed');assert(core.issues(row,{period:'2026-11',invoiceDate:'2026-11-02'}).some(x=>x.includes('tutar farkı')));
@@ -47,8 +47,13 @@ test('Period rebinding takes new amounts and preserves only unique identities, w
 test('Per-row removal keys keep otherwise identical rows separate',()=>{
  const rows=core.importSheet(sheet(),options,XLSX).rows;const a={...rows[0],sourceRow:2},b={...rows[0],sourceRow:3};assert.notEqual(core.deletionKey(a),core.deletionKey(b));const restored=core.readBackup({version:1,company:'PUSULA',period:'2026-11',invoiceDate:'2026-11-02',rows:[{...a,removed:true},b],removedKeys:[core.deletionKey(a)]});assert.equal(restored.rows[0].removed,true);assert.equal(restored.rows[1].removed,false);assert.equal(restored.removedKeys.length,1);
 });
-test('Backups preserve preparation only, exclude month-end companies, and cannot manufacture issued/verified records',()=>{
- const rows=core.importSheet(sheet(),options,XLSX).rows;const src={version:1,company:'PUSULA',period:'2026-11',invoiceDate:'2026-10-01',rows:[{...rows[0],issued:true,customerVerified:true,logoPosted:true},{...rows[1],branch:'BİRÜNİ'}],source:{name:'test.xls',period:'2026-11',secret:'ignored'}};const out=core.readBackup(src);assert.equal(out.rows.length,1);assert.equal(out.invoiceDate,'');assert(!Object.hasOwn(out.rows[0],'issued'));assert(!Object.hasOwn(out.rows[0],'customerVerified'));assert(!Object.hasOwn(out.source,'secret'));assert.throws(()=>core.readBackup({...src,company:'KIB'}));
+test('Per-row accounting codes survive the preparation backup without creating a verified invoice',()=>{
+ const row={...core.importSheet(sheet(),options,XLSX).rows[0],logoArpCode:'120.01.001',logoServiceCode:'HIZMET01',logoGlCode:'600.01.001'};
+ const restored=core.readBackup({version:1,company:'PUSULA',period:'2026-11',invoiceDate:'2026-11-02',rows:[row]}).rows[0];
+ assert.equal(restored.logoArpCode,row.logoArpCode);assert.equal(restored.logoServiceCode,row.logoServiceCode);assert.equal(restored.logoGlCode,row.logoGlCode);assert.equal(restored.matchVerified,false);
+});
+test('Backups preserve preparation rows and cannot manufacture issued/verified records',()=>{
+ const rows=core.importSheet(sheet(),options,XLSX).rows;const src={version:1,company:'PUSULA',period:'2026-11',invoiceDate:'2026-10-01',rows:[{...rows[0],issued:true,customerVerified:true,logoPosted:true},{...rows[1],branch:'BİRÜNİ'}],source:{name:'test.xls',period:'2026-11',secret:'ignored'}};const out=core.readBackup(src);assert.equal(out.rows.length,2);assert.equal(out.invoiceDate,'');assert(!Object.hasOwn(out.rows[0],'issued'));assert(!Object.hasOwn(out.rows[0],'customerVerified'));assert(!Object.hasOwn(out.source,'secret'));assert.throws(()=>core.readBackup({...src,company:'KIB'}));
 });
 test('Complete local checks still cannot imply İzibiz validation',()=>{
  const row={...core.importSheet(sheet(),options,XLSX).rows[1],vkn:'1234567890',address:'Test',description:'Test',referencePdf:'test.pdf',amountConfirmed:true,referenceReviewed:true,channel:'einvoice'};
