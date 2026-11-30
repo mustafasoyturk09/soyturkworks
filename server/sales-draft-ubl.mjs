@@ -30,7 +30,6 @@ export function prepareSingleLineDraft(xml, input){
   for(const k of ['cbc:AllowanceTotalAmount','cbc:ChargeTotalAmount','cbc:PrepaidAmount','cbc:PayableRoundingAmount'])if(mon[k]!==undefined&&Number(val(mon[k]))!==0)throw Error('İndirim veya ek tutar otomatik işlenemez.');
   const amount=n=>(n/100).toFixed(2),net=input.amountCents,vat=Math.round(net*rate/100),gross=net+vat;
   set(root,'cbc:UUID',input.uuid);set(root,'cbc:IssueDate',input.issueDate);set(root,'cbc:ID','');
-  if(root['cbc:IssueTime']!==undefined)set(root,'cbc:IssueTime','00:00:00');
   if(!one(root['ext:UBLExtensions'])||!one(root['ext:UBLExtensions']['ext:UBLExtension'])||!one(root['ext:UBLExtensions']['ext:UBLExtension']['ext:ExtensionContent']))throw Error('İmza alanı doğrulanamadı.');
   root['ext:UBLExtensions']['ext:UBLExtension']['ext:ExtensionContent']='';delete root['cac:Signature'];
   set(line,'cbc:LineExtensionAmount',amount(net));set(line['cac:Price'],'cbc:PriceAmount',amount(net));
