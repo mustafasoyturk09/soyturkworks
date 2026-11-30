@@ -28,3 +28,21 @@ test('The full 603 withholding reason and 7/10 rate are retained together',()=>{
 test('Otherwise identical first-day documents with different tax treatment are not collapsed',()=>{const a=ref(),b={...ref(),name:'withhold.pdf',taxType:'withholding',withholdingCode:'603',withholdingRate:'7/10'};assert.equal(c.matchReference({...row(),amountCents:100000},[a,b],'2026-11').selected,null);});
 test('Current and prior Excel amounts cannot select conflicting same-title branches automatically',()=>{const a=ref(),b=c.parseReference(pages({address:'TEST MAH. İKİNCİ CAD. NO: 8',ssno:'',amount:'1.250,00'}),'other.pdf');a.ssnos=[];a.ssno='';const result=c.matchReference({...row(),ssno:'',amountCents:125000,excelPreviousAmountCents:100000},[a,b],'2026-11');assert.equal(result.selected,null);});
 test('A service suffix in the Excel title selects its own LIS invoice rather than the HBYS invoice',()=>{const hbys=ref(),lis={...ref(),name:'lis.pdf',lineItems:[{...ref().lineItems[0],description:'ELİS AYLIK KİRA BEDELİ'}]};const result=c.matchReference({...row(),ssno:'',customer:'ÖRNEK SAĞLIK A.Ş. - MERKEZ - ELİS Aylık Kira Bedeli'},[hbys,lis],'2026-11');assert.equal(result.selected?.name,'lis.pdf');assert.equal(result.candidates.length,1);});
+test('White Label notes distinguish a separate service from the same customer’s regular invoice',()=>{
+ const normal={...ref(),sourceKind:'xml',name:'normal.xml'},white={...ref(),sourceKind:'xml',name:'white.xml',invoiceDate:'2026-10-28',noteLines:[{text:'White Label uygulamasının bakım ve güncelleme desteği',source:'XML'}]};
+ const base={...row(),ssno:'',customer:'ÖRNEK SAĞLIK A.Ş. - MERKEZ'};
+ assert.equal(c.matchReference({...base,customer:base.customer+' White Label Bakım'},[normal,white],'2026-11').selected?.name,'white.xml');
+ assert.equal(c.matchReference(base,[normal,white],'2026-11').selected?.name,'normal.xml');
+ assert.equal(c.matchReference({...base,customer:base.customer+' White Label Bakım'},[normal],'2026-11').selected,null);
+ assert.equal(c.matchReference(base,[white],'2026-11').selected,null);
+});
+test('Weak White Label title agreement offers a candidate but does not automatically select it',()=>{
+ const r={...ref(),sourceKind:'xml',name:'white.xml',title:'SENTEZ SAĞLIK HİZMETLERİ A.Ş.',noteLines:[{text:'White Label destek hizmeti'}]};
+ const result=c.matchReference({...row(),ssno:'',customer:'Sentez Sağlık Hizmetleri A.Ş. - İzmir Şb. White Label Bakım'},[r],'2026-11');
+ assert.equal(result.candidates.length,1);assert.equal(result.selected,null);
+});
+test('Sentez White Label requires its complete note; normal Sentez has no such requirement',()=>{
+ const text='White Label uygulamasının Türkçe, Almanca, İngilizce, Fransızca, Rusça ve Arapça dillerinde; özellikle Almanya, Kazakistan, Irak, İngiltere, Rusya ve Kanada ülkelerinden gelen erişimlere yönelik, eşit tutarlarda aylık bakım ve güncelleme destek hizmeti sunulmaktadır.';
+ const r={excelCustomer:'Sentez Sağlık A.Ş. White Label Bakım',noteLines:[{text:'VADE: 15 GÜN '+text}]};
+ assert.equal(c.sentezWhiteLabelNoteMissing(r),false);assert.equal(c.sentezWhiteLabelNoteMissing({...r,noteLines:[]}),true);assert.equal(c.sentezWhiteLabelNoteMissing({...r,noteLines:[{text,removed:true}]}),true);assert.equal(c.sentezWhiteLabelNoteMissing({...r,excelCustomer:'Sentez Sağlık A.Ş.',noteLines:[]}),false);
+});

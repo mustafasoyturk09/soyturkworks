@@ -211,13 +211,20 @@
   function displayDate(value){const m=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?m[3]+'.'+m[2]+'.'+m[1]:'';}
   function inputDate(value){let v=clean(value,20);if(/^\d{8}$/.test(v))v=v.slice(0,2)+'-'+v.slice(2,4)+'-'+v.slice(4);const m=v.match(/^(\d{2})[-./](\d{2})[-./](\d{4})$/);if(m)v=m[3]+'-'+m[2]+'-'+m[1];return validDate(v,v.slice(0,7))?v:'';}
   const previewInvoiceNo=(row,project)=>'XXX'+project.invoiceDate.slice(0,4)+String(row.sourceRow||1).padStart(9,'0');
+  function sentezWhiteLabelNoteMissing(row){
+    const title=normalize(row.excelCustomer||row.customer);if(!title.includes('sentez')||!title.includes('whitelabel'))return false;
+    const required='White Label uygulamasının Türkçe, Almanca, İngilizce, Fransızca, Rusça ve Arapça dillerinde; özellikle Almanya, Kazakistan, Irak, İngiltere, Rusya ve Kanada ülkelerinden gelen erişimlere yönelik, eşit tutarlarda aylık bakım ve güncelleme destek hizmeti sunulmaktadır.';
+    return !normalize((row.noteLines||[]).filter(n=>!n.removed).map(n=>n.text).join(' ')).includes(normalize(required));
+  }
   function titleKey(value){
     return normalize(words(String(value||'').replace(/([a-zçğıöşü])([A-ZÇĞİÖŞÜ])/g,'$1 $2').replace(/\([^)]*\)/g,' ')).replace(/[-–]\s*(?:ELIS|LIS|HBYS|PACS)\b.*$/,'').replace(/[^A-Z0-9 ]/g,' ').replace(/^\s*T\s+C\s+/,'').replace(/\bANONIM\s+SIRKETI\b/g,'AS').replace(/\bA\s+S\b/g,'AS').replace(/\bLTD\s+STI\b/g,'LIMITED SIRKETI').replace(/\bLTD\b/g,'LIMITED').replace(/\bSTI\b/g,'SIRKETI').replace(/\bHIZM?\b/g,'HIZMETLERI').replace(/\bHIZMET\b/g,'HIZMETLERI').replace(/\bSAN\b/g,'SANAYI').replace(/\bTIC\b/g,'TICARET').replace(/\bINS\b/g,'INSAAT').replace(/\bEGT\b/g,'EGITIM').replace(/\bTURZ\b/g,'TURIZM').replace(/\bFAK\b/g,'FAKULTESI').replace(/\bUNIV?\b/g,'UNIVERSITESI').replace(/\bARAS\b/g,'ARASTIRMA').replace(/\bHAST\b/g,'HASTANESI').replace(/\bVE\b/g,''));
   }
   function titleScore(a,b){const x=titleKey(a),y=titleKey(b);if(!x||!y)return 0;if(x===y)return 1;if(Math.min(x.length,y.length)>=24&&(x.includes(y)||y.includes(x)))return .9*Math.min(x.length,y.length)/Math.max(x.length,y.length)+.08;const pairs=s=>{const p=new Set();for(let i=0;i<s.length-1;i++)p.add(s.slice(i,i+2));return p;},p=pairs(x),q=pairs(y);return 2*[...p].filter(v=>q.has(v)).length/(p.size+q.size);}
   function matchReference(row,references,period){
     const baselineDate=previousPeriod(period)+'-01';
-    let candidates=references.filter(r=>r.invoiceDate?.slice(0,7)===previousPeriod(period)&&r.title).map(ref=>({ref,score:titleScore(ref.title,row.excelCustomer||row.customer)})).filter(c=>c.score>=.78).sort((a,b)=>b.score-a.score);
+    const excelTitle=row.excelCustomer||row.customer,whiteLabel=/\bWHITE\s*LABEL\b/i.test(excelTitle),matchTitle=whiteLabel?excelTitle.replace(/\bWHITE\s*LABEL\b.*$/i,'').trim():excelTitle;
+    const isWhiteLabel=ref=>/\bWHITE\s*LABEL\b/i.test([...(ref.lineItems||[]).map(l=>l.description),...(ref.noteLines||[]).map(n=>n.text)].join(' '));
+    let candidates=references.filter(r=>r.invoiceDate?.slice(0,7)===previousPeriod(period)&&r.title&&isWhiteLabel(r)===whiteLabel).map(ref=>({ref,score:titleScore(ref.title,matchTitle)})).filter(c=>c.score>=(whiteLabel?.75:.78)).sort((a,b)=>b.score-a.score);
     const serviceHint=words(row.excelCustomer||row.customer).match(/[-–]\s*(ELIS|LIS|HBYS|PACS)\b/);if(serviceHint){const hint=serviceHint[1]==='ELIS'?'LIS':serviceHint[1],pattern=hint==='LIS'?/\b(?:ELIS|LIS)\b/:new RegExp('\\b'+hint+'\\b');candidates=candidates.filter(c=>pattern.test(words(c.ref.lineItems.map(l=>l.description).join(' '))));}
     if(row.ssno){const exact=candidates.filter(c=>c.ref.ssnos?.includes(row.ssno));candidates=exact.length?exact:candidates.filter(c=>!c.ref.ssnos?.length);}
     const trusted=row.matchVerified||row.referenceReviewed||row.referenceManuallySelected;
@@ -239,6 +246,7 @@
       if(!selected&&trusted&&candidates.length===1&&candidates[0].score>=.84)selected=candidates[0].ref;
       if(!selected&&candidates.length===1&&best.score>=.90){selected=best.ref;reason='title_variant';}
     }
+    if(selected&&whiteLabel&&candidates.find(c=>c.ref===selected)?.score<.84&&!trusted){selected=null;reason='ambiguous';}
     return {selected,candidates:candidates.slice(0,500),reason:selected?(reason==='title_variant'?'title_variant':'matched'):reason,baselineDate};
   }
   const monthNames=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -421,7 +429,7 @@
     if(!Number.isSafeInteger(target)||target<0||!items.length||items.some(l=>!Number.isSafeInteger(l.amountCents)||l.amountCents<0))throw Error('Dağıtım için geçerli satır tutarları gerekli.');
     const total=items.reduce((sum,l)=>sum+BigInt(l.amountCents),0n);if(total<=0n)throw Error('Dağıtım için önceki toplam pozitif olmalı.');const parts=items.map((l,index)=>{const n=BigInt(l.amountCents)*BigInt(target);return {index,amount:Number(n/total),remainder:n%total};});let left=target-parts.reduce((sum,p)=>sum+p.amount,0);for(const p of [...parts].sort((a,b)=>a.remainder===b.remainder?a.index-b.index:a.remainder>b.remainder?-1:1)){if(!left--)break;p.amount++;}return items.map((l,i)=>({...l,amountCents:parts[i].amount,unitPrice:parts[i].amount/100/l.quantity}));
   }
-  const core=Object.freeze({decodeXmlBytes,parseXmlReference,shiftMonth,normalize,cents,validPeriod,validDate,yellow,red,channel,monthEnd,periodFromHeader,previousPeriod,resolveColumn,readAmount,amountChanged,amountState,rowIdentity,deletionKey,mergeRows,issues,importSheet,readBackup,pdfRows,parseReference,displayDate,inputDate,previewInvoiceNo,titleKey,titleScore,matchReference,applyReference,lineTotal,totals,moneyWords,localIssues,createPreviewPdf,createTemplatePreviewPdf,pdfRuleLines,distributeLineAmounts});
+  const core=Object.freeze({decodeXmlBytes,parseXmlReference,shiftMonth,normalize,cents,validPeriod,validDate,yellow,red,channel,monthEnd,periodFromHeader,previousPeriod,resolveColumn,readAmount,amountChanged,amountState,rowIdentity,deletionKey,mergeRows,issues,importSheet,readBackup,pdfRows,parseReference,displayDate,inputDate,previewInvoiceNo,titleKey,titleScore,matchReference,applyReference,lineTotal,totals,moneyWords,localIssues,sentezWhiteLabelNoteMissing,createPreviewPdf,createTemplatePreviewPdf,pdfRuleLines,distributeLineAmounts});
   globalThis.SWSalesPreparationCore=core;
   if(typeof document==='undefined')return;
   function boot(){
@@ -438,7 +446,7 @@
     const periodLabel=p=>new Intl.DateTimeFormat('tr-TR',{month:'long',year:'numeric'}).format(new Date(p+'-15T12:00:00Z'));
     const names=()=>new Set(pdfs.map(f=>f.name));
     const changed=r=>Boolean(r.referencePdf&&amountChanged(r));
-    const problems=r=>{const out=localIssues(r,project,names());if(r.matchReason==='title_variant'&&!r.matchVerified)out.push('Ticari unvanın yazımı farklı; yan yana kaynak belgede kontrol et.');if(!r.referencePdf&&r.matchReason==='no_baseline'){const i=out.indexOf('Önceki ay belge eşleşmesi bekleniyor.');if(i>=0)out[i]=displayDate(previousPeriod(project.period)+'-01')+' tarihli asıl fatura belgeyi bulunamadı.';}if(r.referenceConflict)out.push('Aynı PDF birden fazla Excel satırına eşleşiyor; şubeyi kontrol et.');return out;};
+    const problems=r=>{const out=localIssues(r,project,names());if(sentezWhiteLabelNoteMissing(r))out.push('Sentez White Label için gerekli alt not eksik veya değiştirilmiş; kontrol edin.');if(r.matchReason==='title_variant'&&!r.matchVerified)out.push('Ticari unvanın yazımı farklı; yan yana kaynak belgede kontrol et.');if(!r.referencePdf&&r.matchReason==='no_baseline'){const i=out.indexOf('Önceki ay belge eşleşmesi bekleniyor.');if(i>=0)out[i]=displayDate(previousPeriod(project.period)+'-01')+' tarihli asıl fatura belgeyi bulunamadı.';}if(r.referenceConflict)out.push('Aynı PDF birden fazla Excel satırına eşleşiyor; şubeyi kontrol et.');return out;};
     const ready=r=>!problems(r).length&&(!changed(r)||r.changeConfirmed);
     function notice(text,error=false){$('siNotice').hidden=false;$('siNotice').textContent=text;$('siNotice').dataset.error=String(error);}
     function setBusy(value){busy=value;for(const id of ['siPickWorkbook','siPickPdfs','siInvoiceDate','siClear'])$(id).disabled=value;if(!value)renderRows();}
