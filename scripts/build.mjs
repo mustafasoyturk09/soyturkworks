@@ -1,4 +1,4 @@
-﻿import {readFile,writeFile,mkdir,copyFile,readdir,stat,rm} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,copyFile,readdir,stat,rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -112,5 +112,5 @@ const inventory=[];
 async function walk(dir,prefix=''){for(const name of (await readdir(dir)).sort()){const file=join(dir,name),rel=prefix+name;if((await stat(file)).isDirectory())await walk(file,rel+'/');else inventory.push({file:rel,sha256:createHash('sha256').update(await readFile(file)).digest('hex')});}}
 await walk(dist);
 for(const entry of inventory)if((await stat(join(dist,entry.file))).size>25*1024*1024)throw Error('Cloudflare dosya boyutu sınırı aşıldı: '+entry.file);
-await writeFile(join(root,'release-manifest.json'),JSON.stringify({version:198,files:inventory},null,2)+'\n');
-console.log('198 web dağıtımı hazır: dist/ ('+inventory.length+' dosya). Sunucuda yalnızca bu dizini, kimlik doğrulaması arkasında sunun.');
+await writeFile(join(root,'release-manifest.json'),JSON.stringify({version:199,files:inventory},null,2)+'\n');
+console.log('199 web dağıtımı hazır: dist/ ('+inventory.length+' dosya). Sunucuda yalnızca bu dizini, kimlik doğrulaması arkasında sunun.');

@@ -127,3 +127,28 @@ body.sw-issue-active{background:#061524}
 #page-satis-kesme[data-theme="light"] .si-row[data-state="ready"] .si-row-status strong{color:#087a37}
 @media(max-width:1000px){#page-satis-kesme .si-source-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){#page-satis-kesme .si-source-grid{grid-template-columns:minmax(0,1fr)}#page-satis-kesme .si-header h1{font-size:26px}#page-satis-kesme .si-worklist{padding:12px}#page-satis-kesme .si-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#page-satis-kesme .si-stats>div{border:1px solid var(--si-border)}}
+
+/* Açıklamayı azaltan, mevcut işlemlere bağlı dosya kartları ve durumlar. */
+#page-satis-kesme .si-header{padding:12px 0 4px}
+#page-satis-kesme .si-header h1{color:var(--si-text)}
+#page-satis-kesme .si-eyebrow{color:#36d8d2;letter-spacing:.12em}
+#page-satis-kesme[data-theme="light"] .si-eyebrow{color:#007c80}
+#page-satis-kesme .si-help{padding:10px 16px;margin-bottom:16px}
+#page-satis-kesme .si-help p{margin:8px 0 0;font-size:13px}
+#page-satis-kesme .si-upload{position:relative;padding:18px 18px 16px 84px}
+#page-satis-kesme .si-file-icon{position:absolute;left:18px;top:20px;display:grid;place-items:center;width:50px;height:58px;border-radius:10px;font-size:13px;font-weight:800;letter-spacing:.03em;border:1px solid currentColor}
+#page-satis-kesme .si-file-xml{color:#c58aff;background:#392354}
+#page-satis-kesme .si-file-excel{color:#44e98b;background:#124a37;font-size:23px}
+#page-satis-kesme[data-theme="light"] .si-file-xml{color:#803cc0;background:#ede0fa}
+#page-satis-kesme[data-theme="light"] .si-file-excel{color:#078341;background:#d5f5df}
+#page-satis-kesme .si-upload h2{color:var(--si-text)}
+#page-satis-kesme .si-upload .si-overline{color:var(--si-muted);letter-spacing:.08em}
+#page-satis-kesme .si-worklist h2{color:var(--si-mint)}
+#page-satis-kesme .si-stats>div:nth-child(2) strong{color:#16d76c}
+#page-satis-kesme .si-stats>div:nth-child(3) strong{color:var(--si-amber)}
+#page-satis-kesme .si-stats>div:nth-child(4) strong{color:var(--si-danger)}
+#page-satis-kesme[data-theme="light"] .si-stats>div:nth-child(2) strong{color:#087a37}
+#page-satis-kesme .si-row-title{color:var(--si-text);font-weight:600}
+#page-satis-kesme .si-row-status strong{display:inline-block;border-radius:999px;padding:3px 9px;background:color-mix(in srgb,currentColor 12%,transparent)}
+#page-satis-kesme .si-row-money strong{white-space:nowrap}
+@media(max-width:700px){#page-satis-kesme .si-upload{padding:18px 16px 16px 80px}#page-satis-kesme .si-file-icon{left:16px}#page-satis-kesme .si-row-money strong{white-space:normal}}
