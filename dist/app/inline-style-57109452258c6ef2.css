@@ -738,6 +738,20 @@
 
   .brand{ cursor:pointer; }
   .nav-home-icon{ width:14px; height:14px; flex-shrink:0; }
+  aside nav .nav-item{gap:5px;padding-left:4px;padding-right:4px;white-space:nowrap}
+  aside nav .nav-item:not(.active):not(.disabled){opacity:.82;filter:blur(.22px)}
+  aside nav .nav-item:not(.active):hover,aside nav .nav-item:focus-visible{opacity:1;filter:none}
+  aside nav .nav-item.active{font-weight:400;opacity:1;filter:none}
+  aside nav .nav-home-icon{border-radius:4px;background:var(--nav-icon-glow,#8ca8cb);box-shadow:0 0 10px 2px var(--nav-icon-glow,#8ca8cb);color:#e9f3ff}
+  aside nav [data-page="efatura"]{--nav-icon-glow:#429bf088}
+  aside nav a[href*="/takip/"]{--nav-icon-glow:#ad70ed88}
+  aside nav a[href*="/masraf/"]{--nav-icon-glow:#f2b24e88}
+  aside nav [data-page="satis"]{--nav-icon-glow:#38c98788}
+  aside nav [data-page="satis-kesme"]{--nav-icon-glow:#27c5d188}
+  aside nav [data-page="yevmiye"]{--nav-icon-glow:#be78e888}
+  aside nav [data-page="mutabakat"]{--nav-icon-glow:#ef788e88}
+  aside nav [data-page="notlar"]{--nav-icon-glow:#e8d16a88}
+
 
   #page-home{
     background-color:#f3ecdb;
