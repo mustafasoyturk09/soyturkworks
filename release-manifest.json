@@ -74,8 +74,8 @@
       "sha256": "bc937a7477242263402010aae265b937bad2580323e2df281814953395544965"
     },
     {
-      "file": "app/portable-template-40882690980370b8.json",
-      "sha256": "40882690980370b874f7ecf968d5199d776308dca6d8d082e126f166b85213f5"
+      "file": "app/portable-template-775f6b6248e509d6.json",
+      "sha256": "775f6b6248e509d665e06454cc0ddc90875dbc47841aeba3840090bcc43e1146"
     },
     {
       "file": "app/runtime.js",
@@ -107,11 +107,11 @@
     },
     {
       "file": "app/workspace.css",
-      "sha256": "01bbf0e9b2ee10a3e3046a53e02c7abe60a9c31a3d33e2ac4cfda93bf9d441ad"
+      "sha256": "2beeaa42bf411c2d0e2030472336def9fd48bffa798ba4f1cb03bf61c0c34a54"
     },
     {
       "file": "app/workspace.js",
-      "sha256": "ccd8c2ae3f2c0e4a5cc377310e6d724efc1f48558e2aad4b8725f6919645440e"
+      "sha256": "fade877dfd83ac6e55426e2b6f2c8db1130bfaa92e682282db8046195cc6511c"
     },
     {
       "file": "assets/brand/apple-touch-icon.png",
@@ -299,7 +299,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "d0f0160e144c8a126195a47ffff9274d4b597e11520d42367d691488cde7813a"
+      "sha256": "1f981801c0bfd352d49f20d093dcc600d6b24cb891ab451faa8f0815ac91e83d"
     },
     {
       "file": "manifest.webmanifest",

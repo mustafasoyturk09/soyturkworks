@@ -47,8 +47,8 @@
     if(aside){
       if(window.SW_CONTEXT){const follow=document.createElement('a');follow.className='nav-item';follow.href='/workspace/'+companyId+'/takip/';follow.innerHTML='<svg class="nav-home-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4"/></svg> Gelen E-Fatura İzibiz';follow.style.textDecoration='none';const expenses=document.createElement('a');expenses.className='nav-item';expenses.href='/workspace/'+companyId+'/masraf/';expenses.innerHTML='<svg class="nav-home-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3ZM9 7h6M9 11h6M9 15h3"/></svg> Masraf Fişleri';expenses.style.textDecoration='none';const incoming=aside.querySelector('[data-page=efatura]');if(incoming)incoming.after(follow,expenses);else aside.querySelector('nav')?.prepend(follow,expenses);}
       const box=document.createElement(window.SW_CONTEXT?'button':'section');box.className='sw-workspace-card';
-      if(window.SW_CONTEXT){box.type='button';box.setAttribute('aria-label','Firma de?i?tir');box.addEventListener('click',openCompanyPicker);}
-      const label=document.createElement('span');label.textContent='AKT?F F?RMA';
+      if(window.SW_CONTEXT){box.type='button';box.setAttribute('aria-label','Firma değiştir');box.addEventListener('click',openCompanyPicker);}
+      const label=document.createElement('span');label.textContent='AKTİF FİRMA';
       const title=document.createElement('strong');title.textContent=names[companyId];
       box.append(label,title);
       aside.querySelector('nav')?.before(box);
@@ -76,23 +76,23 @@
     let dialog=document.getElementById('swCompanyPicker');
     if(!dialog){
       dialog=document.createElement('dialog');dialog.id='swCompanyPicker';dialog.className='sw-company-picker';
-      const heading=document.createElement('h2');heading.textContent='Hangi firmaya ge?mek istiyorsunuz?';
-      const note=document.createElement('p');note.textContent='A??k dosyalar ve kaydedilmemi? i?lemler bu sayfada kal?r.';
+      const heading=document.createElement('h2');heading.textContent='Hangi firmaya geçmek istiyorsunuz?';
+      const note=document.createElement('p');note.textContent='Açık dosyalar ve kaydedilmemiş işlemler bu sayfada kalır.';
       const list=document.createElement('div');list.className='sw-company-options';list.setAttribute('aria-live','polite');
-      const close=document.createElement('button');close.type='button';close.className='sw-company-close';close.textContent='Vazge?';close.onclick=()=>dialog.close();
+      const close=document.createElement('button');close.type='button';close.className='sw-company-close';close.textContent='Vazgeç';close.onclick=()=>dialog.close();
       dialog.append(heading,note,list,close);document.body.append(dialog);
       dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
     }
-    const list=dialog.querySelector('.sw-company-options');list.textContent='Firmalar y?kleniyor?';dialog.showModal();
+    const list=dialog.querySelector('.sw-company-options');list.textContent='Firmalar yükleniyor…';dialog.showModal();
     try{
       const response=await fetch('/api/session',{cache:'no-store',credentials:'same-origin'});
       if(!response.ok)throw Error();
       const session=await response.json();
       const companies=(session.companies||[]).filter(c=>c.id!==companyId&&c.active&&!c.deleted&&Object.hasOwn(names,c.id));
       list.replaceChildren();
-      if(!companies.length){list.textContent='Ge?i? yap?labilecek ba?ka firma bulunamad?.';return;}
+      if(!companies.length){list.textContent='Geçiş yapılabilecek başka firma bulunamadı.';return;}
       for(const company of companies){const link=document.createElement('a');link.href='/workspace/'+encodeURIComponent(company.id)+'/';link.textContent=names[company.id];list.append(link);}
-    }catch{list.textContent='Firmalar y?klenemedi. L?tfen tekrar deneyin.';}
+    }catch{list.textContent='Firmalar yüklenemedi. Lütfen tekrar deneyin.';}
   }
   function legacyDialog(){
     let dialog=document.getElementById('swLegacyDialog');if(dialog){dialog.showModal();return;}
