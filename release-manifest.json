@@ -107,7 +107,7 @@
     },
     {
       "file": "app/workspace.css",
-      "sha256": "7368793f1b39a7fe1d23635040ada0df5bfdce34752e925b9d4fee616b79697c"
+      "sha256": "dee62903b16e3cf569abe3e1da8a0df95c9dccbb3cb0fcfd268e0ee9e7231b0e"
     },
     {
       "file": "app/workspace.js",
@@ -299,7 +299,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "87f121ba83a9d04fd838e22aa9f23774ec2a87577d37d595f94fb8715e225aca"
+      "sha256": "285e080a818b2b803531910116fca4a761e95e5a71a3619044fdae4bd938daea"
     },
     {
       "file": "manifest.webmanifest",
