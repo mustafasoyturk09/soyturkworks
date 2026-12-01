@@ -46,12 +46,12 @@
       "sha256": "de4a7661b2d1553918b5fe70b2c39aad939857b61a201a9b176fa48cea03c018"
     },
     {
-      "file": "app/inline-style-5b1ac1266f60f414.css",
-      "sha256": "5b1ac1266f60f41420069919059d84a8346b7e79389b0f5b0225ac77e55399ab"
+      "file": "app/inline-style-05541ddbe4a1ddfd.css",
+      "sha256": "05541ddbe4a1ddfde32e771360e08f4e544b2fe098014253fa6d83b424e32867"
     },
     {
-      "file": "app/inline-style-ea7a78a077e86bcf.css",
-      "sha256": "ea7a78a077e86bcff8f9042df19bad33e2821efd6e9fc5f80d708e1435645813"
+      "file": "app/inline-style-5b1ac1266f60f414.css",
+      "sha256": "5b1ac1266f60f41420069919059d84a8346b7e79389b0f5b0225ac77e55399ab"
     },
     {
       "file": "app/izibiz.css",
@@ -74,8 +74,8 @@
       "sha256": "bc937a7477242263402010aae265b937bad2580323e2df281814953395544965"
     },
     {
-      "file": "app/portable-template-0ecda94f000de5f0.json",
-      "sha256": "0ecda94f000de5f01cb425ad04b36346ed295350d31cd318769d6200c16682e3"
+      "file": "app/portable-template-3988d5bf8a4b9152.json",
+      "sha256": "3988d5bf8a4b91521737dda26c6392867b96d7c0e16db781565bd130b5b6fde7"
     },
     {
       "file": "app/runtime.js",
@@ -299,7 +299,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "9c0b06a2235f11c2d5de82fe419f7892836ddadf513426b21b00688c12241a22"
+      "sha256": "c339a105caee22d33697b9418f952040657e0294a974156b875f12a2ef4c2316"
     },
     {
       "file": "manifest.webmanifest",
@@ -307,7 +307,7 @@
     },
     {
       "file": "portal/index.html",
-      "sha256": "edf272ca12bde85aa1fda6d6b9fe20aae44bfb8a82da19f54674ab23d3a8473d"
+      "sha256": "fbd20935713e3a76b35485b8b04a6302ae018365f45842bcf85bd840803b64c4"
     },
     {
       "file": "portal/passkeys.js",

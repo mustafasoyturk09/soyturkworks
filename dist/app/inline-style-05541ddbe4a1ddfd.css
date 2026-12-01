@@ -39,9 +39,9 @@
   nav{display:flex; flex-direction:column; gap:4px;}
   .nav-label{font-size:10.5px; text-transform:uppercase; letter-spacing:.12em; color:#7686a3; margin:18px 10px 6px;}
   .nav-item{display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; font-size:13.5px; color:#c6d1e3; cursor:pointer; border:1px solid transparent;}
-  @media (hover:hover){aside .nav-item:not(.disabled):hover{background:rgba(184,134,46,.13);border-color:rgba(184,134,46,.35);color:#f6e9cf;animation:sw-nav-hover .22s ease-out} @keyframes sw-nav-hover{0%,100%{transform:translateX(0)} 35%{transform:translateX(2px)} 70%{transform:translateX(-1px)}}}
+  @media (hover:hover){aside .nav-item:not(.disabled):hover{background:linear-gradient(135deg,#e6edf433,#182b4222);border-color:#d5e1ed80;color:#f4f8fc;box-shadow:0 0 20px #dceaf435,inset 0 0 20px #f3f8ff1c;animation:sw-nav-hover .22s ease-out} @keyframes sw-nav-hover{0%,100%{transform:translateX(0)} 35%{transform:translateX(2px)} 70%{transform:translateX(-1px)}}}
   @media (prefers-reduced-motion:reduce){aside .nav-item:hover{animation:none!important}}
-  .nav-item.active{background:rgba(184,134,46,.16); border-color:rgba(184,134,46,.35); color:#f6e9cf; font-weight:600;}
+  .nav-item.active{background:linear-gradient(135deg,#e6edf433,#182b4222); border-color:#d5e1ed80; color:#f4f8fc; box-shadow:0 0 20px #dceaf435,inset 0 0 20px #f3f8ff1c; font-weight:600;}
   .nav-item.disabled{color:#56637f; cursor:default;}
   .nav-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0;}
   .nav-tag{margin-left:auto; font-size:9.5px; letter-spacing:.06em; text-transform:uppercase; background:rgba(255,255,255,.06); padding:2px 6px; border-radius:20px; color:#8494b0;}
