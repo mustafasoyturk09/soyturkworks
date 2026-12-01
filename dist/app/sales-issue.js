@@ -529,9 +529,12 @@
     function save(){if(originalReadFailed){$('siSaveState').textContent='Önceki kayıt korunuyor; yedek açılmadan veya liste temizlenmeden üzerine yazılmaz.';return;}try{storage.setItem(key,JSON.stringify(project,(key,value)=>key==='candidateNames'?undefined:value));$('siSaveState').textContent='Hazırlık bu tarayıcıya kaydedildi';}catch{notice('Tarayıcıda yer kalmadı. Hazırlık yedeğini indirerek çalışmanı koru.',true);}}
     function database(){if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{const req=indexedDB.open(workspace.databaseName('PusulaSalesPreparation'),1);req.onupgradeneeded=()=>req.result.createObjectStore('references');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(Error('Dosya saklama alanı açılamadı.'));req.onblocked=()=>reject(Error('Dosya alanı başka sekmede kullanılıyor.'));});return dbPromise;}
     async function store(action,id,value){const db=await database();return new Promise((resolve,reject)=>{const tx=db.transaction('references',action==='read'?'readonly':'readwrite'),s=tx.objectStore('references'),req=action==='read'?s.get(id):action==='clear'?s.clear():s.put(value,id);tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(Error('Dosyalar tarayıcıya kaydedilemedi.'));tx.onabort=tx.onerror;});}
-    function confirmAction(title,text,rows=[]){
-      const panel=$('siConfirmInvoices');panel.hidden=!rows.length;panel.innerHTML=rows.map(row=>'<article class="si-review-body">'+reviewFields(row)+'</article>').join('');
-      $('siConfirmOk').textContent=rows.length?'Taslağa kaydet':'Devam et';$('siConfirmTitle').textContent=title;$('siConfirmText').textContent=text;$('siConfirm').showModal();return new Promise(resolve=>pendingConfirm=resolve);}
+    function confirmAction(title,text,isDraft=false){
+      $('siConfirmOk').textContent=isDraft?'Evet, taslağa kaydet':'Devam et';
+      $('siConfirmTitle').textContent=title;$('siConfirmText').textContent=text;
+      $('siConfirm').showModal();$('siConfirmCancel').focus();
+      return new Promise(resolve=>pendingConfirm=resolve);
+    }
     function finishConfirm(value){$('siConfirm').close();pendingConfirm?.(value);pendingConfirm=null;}
     $('siConfirmOk').onclick=()=>finishConfirm(true);$('siConfirmCancel').onclick=()=>finishConfirm(false);$('siConfirm').addEventListener('cancel',()=>finishConfirm(false));
     function setTheme(value){page.dataset.theme=value==='light'?'light':'dark';
@@ -689,7 +692,7 @@
       const chosen=project.rows.filter(r=>draftSelection.has(r.id)&&!r.removed);
       if(!chosen.length||chosen.length>2||chosen.some(r=>!ready(r)))return;
       if(chosen.some(r=>draftStates.get(project.period+':'+r.referenceInvoice)!=='none'))return;
-      if(!await confirmAction('İzibiz taslak kaydı',displayDate(project.invoiceDate)+' · '+chosen.length+' e-Fatura',chosen))return;
+      if(!await confirmAction('İzibiz’e taslak olarak kaydedilsin mi?',displayDate(project.invoiceDate)+' tarihli '+chosen.length+' e-Fatura İzibiz taslaklarına kaydedilecek. Emin misiniz?',true))return;
       draftMessage='Taslak isteği işleniyor…';setBusy(true);$('siCreateDraft').disabled=true;$('siDraftConnection').textContent=draftMessage;
       try{
         const sheet=workbook.Sheets[chooseSheet()],fresh=importSheet(sheet,columns(sheet),window.XLSX),date=project.invoiceDate;
