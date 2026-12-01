@@ -83,10 +83,9 @@
     if(!dialog){
       dialog=document.createElement('dialog');dialog.id='swCompanyPicker';dialog.className='sw-company-picker';
       const heading=document.createElement('h2');heading.textContent='Hangi firmaya geçmek istiyorsunuz?';
-      const note=document.createElement('p');note.textContent='Açık dosyalar ve kaydedilmemiş işlemler bu sayfada kalır.';
       const list=document.createElement('div');list.className='sw-company-options';list.setAttribute('aria-live','polite');
       const close=document.createElement('button');close.type='button';close.className='sw-company-close';close.textContent='Vazgeç';close.onclick=()=>dialog.close();
-      dialog.append(heading,note,list,close);document.body.append(dialog);
+      dialog.append(heading,list,close);document.body.append(dialog);
       dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
     }
     const list=dialog.querySelector('.sw-company-options');list.textContent='Firmalar yükleniyor…';dialog.showModal();
@@ -97,7 +96,8 @@
       const companies=(session.companies||[]).filter(c=>c.id!==companyId&&c.active&&!c.deleted&&Object.hasOwn(names,c.id));
       list.replaceChildren();
       if(!companies.length){list.textContent='Geçiş yapılabilecek başka firma bulunamadı.';return;}
-      for(const company of companies){const link=document.createElement('a');link.href='/workspace/'+encodeURIComponent(company.id)+'/';link.textContent=names[company.id];list.append(link);}
+      const legalNames={PUSULA:'PUSULA KURUMSAL İŞ ÇÖZ.YAZ.DAN. VE TİC. A.Ş.',KIB:'KENDİNE İYİ BAK TEKNOLOJİ A.Ş.',COMED:'COMED YAZILIM VE DANIŞMANLIK A.Ş.',DIJITAL_GARAJ:'DİJİTAL GARAJ TEKNOLOJİ ÇÖZÜMLERİ A.Ş.',KIB_DIJITAL:'KİB DİJİTAL SAĞLIK TEKNOLOJİLERİ A.Ş.'};
+      for(const company of companies){const link=document.createElement('a');link.href='/workspace/'+encodeURIComponent(company.id)+'/';link.textContent=legalNames[company.id];link.dataset.company=company.id;list.append(link);}
     }catch{list.textContent='Firmalar yüklenemedi. Lütfen tekrar deneyin.';}
   }
   function legacyDialog(){
