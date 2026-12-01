@@ -19,6 +19,34 @@ export function draftPayableCents(xml){
   if(!Number.isSafeInteger(value)||value<=0)throw Error('Ödenecek tutar doğrulanamadı.');return value;
 }
 
+// A changed SS NO may replace only the identified purchase-order reference.
+// Other fields (including service notes and party identifiers) stay intact.
+function applyExcelSsno(root,input){
+  const pattern=/^(\s*#?SS\s*NO\s*:\s*#?)([A-Z0-9][A-Z0-9/-]{0,63})(\s*#?\s*)$/i;
+  const order=root['cac:OrderReference'],node=order?.['cbc:ID'];
+  const value=typeof node==='object'?node?.['#text']:node;
+  const match=typeof value==='string'?value.match(pattern):null;
+  const supplied=input.excelSsno||'',previous=input.referenceSsno||'';
+  const fields=[];
+  function visit(key,entry){
+    if(entry==null||['ext:UBLExtensions','cac:Signature','cbc:EmbeddedDocumentBinaryObject'].includes(key))return;
+    if(typeof entry==='string'){
+      if(/\bSS[ _-]*NO\s*[:#]/i.test(entry))fields.push(entry);
+    }else if(typeof entry==='object'){
+      if(/^SS[ _-]*NO$/i.test(entry['@_schemeID']||''))fields.push('SSNO:'+entry['#text']);
+      for(const [child,v] of Object.entries(entry))visit(child,v);
+    }
+  }
+  visit('Invoice',root);
+  if(!fields.length&&!supplied&&!previous)return;
+  const ids=fields.flatMap(text=>[...text.matchAll(/\bSS[ _-]*NO\s*[:#]+\s*([A-Z0-9][A-Z0-9/-]{0,63})(?![A-Z0-9/-])/gi)].map(m=>m[1]));
+  if(!/^[A-Z0-9][A-Z0-9/-]{0,63}$/i.test(supplied)||!previous||!ids.length||ids.length!==fields.length||ids.some(id=>id!==previous))throw Error('Excel ve kaynak XML SS NO doğrulanamadı.');
+  if(supplied===previous)return;
+  if(input.ssnoChangeReviewed!==true||!match||match[2]!==previous||fields.length!==1||Array.isArray(order))throw Error('Yeni SS NO için şube ve kaynak sipariş referansı doğrulanmalı.');
+  const updated=match[1]+supplied+match[3];
+  if(typeof node==='object')node['#text']=updated;else order['cbc:ID']=updated;
+}
+
 // Retain source line order and tax schemes. Only homogeneous VAT and a single
 // source withholding scheme can be recomputed without additional accounting input.
 export function prepareInvoiceDraft(xml, input){
@@ -26,6 +54,7 @@ export function prepareInvoiceDraft(xml, input){
   if(!input||!/^\d{4}-\d{2}-\d{2}$/.test(input.issueDate)||new Date(input.issueDate).toISOString().slice(0,10)!==input.issueDate||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.uuid||'')||!Number.isSafeInteger(input.amountCents)||input.amountCents<=0)throw Error('Yeni fatura tarihi, kimliği veya tutarı geçersiz.');
   const parser=new XMLParser({ignoreAttributes:false,attributeNamePrefix:'@_',parseTagValue:false,trimValues:false});
   const obj=parser.parse(xml),root=obj.Invoice;if(!root||Object.keys(obj).filter(x=>x!=='?xml').length!==1)throw Error('Tek bir UBL fatura gerekli.');
+  applyExcelSsno(root,input);
   const one=(value)=>value&&!Array.isArray(value)&&typeof value==='object';
   const val=(node)=>typeof node==='object'?node?.['#text']:node;
   const set=(parent,key,value)=>{if(parent[key]===undefined)throw Error('Zorunlu UBL alanı eksik: '+key);if(one(parent[key]))parent[key]['#text']=value;else parent[key]=value;};

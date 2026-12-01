@@ -163,3 +163,48 @@ body.sw-issue-active{background:#061524}
 #page-satis-kesme .si-confirm p{white-space:pre-line}
 #page-satis-kesme [data-si-draft-select][aria-pressed="true"]{color:var(--si-mint)}
 @media(max-width:700px){#page-satis-kesme .si-draft-panel{padding:15px}#page-satis-kesme .si-draft-heading,#page-satis-kesme .si-draft-actions{align-items:stretch;flex-direction:column}#page-satis-kesme .si-draft-badge{align-self:flex-start}#page-satis-kesme .si-draft-actions button{width:100%}}
+/* Invoice review, including the final draft confirmation. */
+#page-satis-kesme .si-row-list{gap:12px;border:0;overflow:visible}
+#page-satis-kesme .si-review-card{display:block;padding:0;background:var(--si-panel);border:1px solid var(--si-border);border-radius:12px;overflow:hidden;container-type:inline-size}
+#page-satis-kesme .si-review-card:last-child{border-bottom:1px solid var(--si-border)}
+#page-satis-kesme .si-review-card[data-selected="true"]{border-color:var(--si-mint);box-shadow:inset 3px 0 var(--si-mint)}
+#page-satis-kesme .si-review-head,#page-satis-kesme .si-review-foot{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:7px 16px}
+#page-satis-kesme .si-review-head{background:var(--si-input);border-bottom:1px solid var(--si-border);color:var(--si-muted);font-size:12px;font-variant-numeric:tabular-nums}
+#page-satis-kesme .si-review-head b{color:var(--si-text)}
+#page-satis-kesme .si-review-body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(168px,.66fr);gap:20px;padding:15px 16px;color:var(--si-text);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+#page-satis-kesme .si-review-body>div{min-width:0}
+#page-satis-kesme .si-field-label{display:block;font-size:11px;font-weight:650;color:var(--si-mint);margin-bottom:3px}
+#page-satis-kesme .si-review-identity strong{display:block;font-size:15px;line-height:1.35;margin-bottom:10px}
+#page-satis-kesme .si-review-identity small,#page-satis-kesme .si-review-amount small{display:block;color:var(--si-muted);font-size:12px;margin-top:3px}
+#page-satis-kesme .si-review-services ul{margin:0;padding:0;list-style:none}
+#page-satis-kesme .si-review-services li{display:flex;align-items:baseline;gap:8px;justify-content:space-between;white-space:pre-line}
+#page-satis-kesme .si-review-services li+li{margin-top:5px;padding-top:5px;border-top:1px solid var(--si-border)}
+#page-satis-kesme .si-review-services li b{font-size:12px;font-variant-numeric:tabular-nums;flex:none}
+#page-satis-kesme .si-review-notes{margin-top:8px;color:var(--si-muted);font-size:12px}
+#page-satis-kesme .si-review-notes summary{cursor:pointer}
+#page-satis-kesme .si-review-notes p{margin:4px 0 0;white-space:pre-line;font-size:12px}
+#page-satis-kesme .si-review-amount{border-inline-start:1px solid var(--si-border);padding-inline-start:16px;font-variant-numeric:tabular-nums}
+#page-satis-kesme .si-review-amount>strong{font-size:19px;line-height:1.25}
+#page-satis-kesme small.si-review-delta{color:var(--si-amber)}
+#page-satis-kesme .si-review-payable{display:block;margin-top:8px}
+#page-satis-kesme .si-review-payable b{font-size:14px}
+#page-satis-kesme .si-review-foot{border-top:1px solid var(--si-border);flex-wrap:wrap;padding-block:4px}
+#page-satis-kesme .si-review-foot small,#page-satis-kesme .si-review-muted{color:var(--si-muted);font-size:12px}
+#page-satis-kesme .si-review-foot .si-row-tools{margin-inline-start:auto;gap:8px}
+#page-satis-kesme .si-review-foot [data-si-draft-select]{padding-inline:11px;border:1px solid var(--si-border);border-radius:7px;color:var(--si-mint)}
+#page-satis-kesme .si-review-foot [data-si-draft-select][aria-pressed="true"]{background:color-mix(in srgb,var(--si-mint) 12%,transparent)}
+#page-satis-kesme .si-review-foot [data-si-remove]{color:var(--si-danger)}
+#page-satis-kesme [data-state="saved"] .si-row-status strong{color:var(--si-mint)}
+#page-satis-kesme .si-confirm:has(#siConfirmInvoices:not([hidden])){width:min(850px,calc(100% - 24px));max-width:850px;max-height:88dvh;overflow:auto}
+#page-satis-kesme #siConfirmInvoices{container-type:inline-size}
+#page-satis-kesme #siConfirmInvoices article{border-top:1px solid var(--si-border)}
+#page-satis-kesme .si-confirm:has(#siConfirmInvoices:not([hidden]))>p{padding:8px 16px}
+@container(max-width:680px){
+ #page-satis-kesme .si-review-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+ #page-satis-kesme .si-review-services{grid-column:1/-1;grid-row:2;border-top:1px solid var(--si-border);padding-top:9px}
+}
+@container(max-width:420px){
+ #page-satis-kesme .si-review-body{grid-template-columns:minmax(0,1fr)}
+ #page-satis-kesme .si-review-amount{border:0;border-top:1px solid var(--si-border);padding:9px 0 0}
+ #page-satis-kesme .si-review-head{flex-wrap:wrap;gap:4px 10px}
+}

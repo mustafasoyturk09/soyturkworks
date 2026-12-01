@@ -28,3 +28,15 @@ test('Two reviewed lines keep their sequence, individual services and rounded VA
   assert.throws(()=>prepareInvoiceDraft(source,input));
   assert.throws(()=>prepareInvoiceDraft(source,{...input,lineAmounts:[5023,7526]}));
 });
+
+test('Only the confirmed order SS NO changes when the Excel number changes',()=>{
+  const source=xml.replace('<cac:AccountingSupplierParty>','<cac:OrderReference><cbc:ID>#SSNO:00012#</cbc:ID></cac:OrderReference><cac:AccountingSupplierParty>');
+  const revised={...input,issueDate:'2027-01-01',referenceSsno:'00012',excelSsno:'00037',ssnoChangeReviewed:true};
+  const result=prepareInvoiceDraft(source,revised);
+  assert.match(result,/#SSNO:00037#/);
+  assert.doesNotMatch(result,/#SSNO:00012#/);
+  assert.throws(()=>prepareInvoiceDraft(source,{...revised,ssnoChangeReviewed:false}));
+  assert.throws(()=>prepareInvoiceDraft(source,{...revised,excelSsno:''}));
+  assert.throws(()=>prepareInvoiceDraft(source.replace('OLD NOTE','#SSNO:00012#'),revised));
+  assert.throws(()=>prepareInvoiceDraft(source,{...revised,referenceSsno:'00222'}));
+});

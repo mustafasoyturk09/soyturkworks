@@ -10,9 +10,9 @@
   <div id="siNotice" class="si-notice" role="status" aria-live="polite" hidden></div><button id="siUndoLast" type="button" class="si-text-btn" hidden>Son silinen satırı geri al</button>
   <details id="siReferences" class="si-references si-panel" hidden><summary>Okunan kaynak belgeler <span id="siReferenceCount"></span></summary><div id="siReferenceList"></div></details>
   <section class="si-worklist" aria-label="Hazırlanan faturalar">
-   <div class="si-section-head"><div><h2>Hazırlanan faturalar <span id="siListCount" class="si-count">0</span></h2><p>Fatura ayrıntılarını satırdan inceleyin.</p></div></div>
+   <div class="si-section-head"><div><h2>Hazırlanan faturalar <span id="siListCount" class="si-count">0</span></h2><p id="siReviewDate"></p></div></div>
    <div class="si-stats"><div><strong id="siTotal">0</strong><span>Fatura</span></div><div><strong id="siBeginning">0</strong><span>Bilgiler hazır</span></div><div><strong id="siMonthEnd">0</strong><span>Tutar farkı</span></div><div><strong id="siPending">0</strong><span>Kontrol gerekli</span></div></div>
-   <div class="si-toolbar"><div class="si-tabs" role="group" aria-label="Liste filtresi"><button data-si-filter="all" aria-pressed="true" type="button">Tümü</button><button data-si-filter="changed" aria-pressed="false" type="button">Tutar farkı</button><button data-si-filter="missing" aria-pressed="false" type="button">Kontrol gerekli</button><button data-si-filter="removed" aria-pressed="false" type="button">Silinenler</button></div><label class="si-search"><input id="siSearch" type="search" placeholder="Ticari unvan, vergi no veya SS NO ara" aria-label="Faturaları ara"></label></div>
+   <div class="si-toolbar"><div class="si-tabs" role="group" aria-label="Liste filtresi"><button data-si-filter="all" aria-pressed="true" type="button">Tümü</button><button data-si-filter="changed" aria-pressed="false" type="button">Tutar farkı</button><button data-si-filter="missing" aria-pressed="false" type="button">Kontrol gerekli</button><button data-si-filter="removed" aria-pressed="false" type="button">Silinenler</button></div><label class="si-search"><input id="siSearch" type="search" placeholder="Hastane, hizmet, VKN veya SS NO ara" aria-label="Faturaları ara"></label></div>
    <div id="siRows" class="si-row-list"></div><div id="siEmpty" class="si-empty si-panel"><h3>Dosyaları eklediğinde faturalar burada hazırlanır.</h3><p>Yukarıdaki iki alan yeterli; başka bir Excel yüklemene gerek yok.</p></div>
    <p id="siListFoot" class="si-subtle"></p>
   </section>
@@ -41,5 +41,5 @@
   </div>
   <div class="si-dialog-foot"><span class="si-subtle">Kesilecek tarih: <strong id="siDetailDate"></strong></span><button class="si-btn" data-si-close type="button">Kapat</button><button class="si-btn si-btn-mint" type="submit">Kaydet ve kontrolü bitir</button></div>
  </form></dialog>
- <dialog id="siConfirm" class="si-dialog si-confirm"><div class="si-dialog-head"><h2 id="siConfirmTitle"></h2></div><p id="siConfirmText"></p><div class="si-dialog-foot"><button class="si-btn" id="siConfirmCancel" type="button">Vazgeç</button><button class="si-btn si-btn-mint" id="siConfirmOk" type="button">Devam et</button></div></dialog>
+ <dialog id="siConfirm" class="si-dialog si-confirm"><div class="si-dialog-head"><h2 id="siConfirmTitle"></h2></div><p id="siConfirmText"></p><div id="siConfirmInvoices" hidden></div><div class="si-dialog-foot"><button class="si-btn" id="siConfirmCancel" type="button">Vazgeç</button><button class="si-btn si-btn-mint" id="siConfirmOk" type="button">Devam et</button></div></dialog>
 </div>
