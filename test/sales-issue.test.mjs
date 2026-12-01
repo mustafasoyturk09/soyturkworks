@@ -69,3 +69,18 @@ test('Published and portable modules retain isolation and use only the draft end
   assert(!/XMLHttpRequest|sendBeacon|WebSocket|\/api\/izibiz\/PUSULA\/(?:send|submit)/i.test(script),'Invoice sending must remain unavailable');
   for(const app of [html,template])assert(app.includes("pageId === 'satis-kesme' && window.SWWorkspace?.companyId !== 'PUSULA'"));
 });
+
+test('Roster updates keep unique moved rows and distinguish removals from red and e-archive exclusions',()=>{
+ const prior=core.importSheet(sheet(),options,XLSX);
+ const next=sheet();next.E2=cell(1250.55,'FF0000');next.C3=cell('E-Arşiv');next.A6=cell('Yeni hastane');next.B6=cell('Yeni cari');
+ for(const col of ['A','B','C','D','E']){next[col+'11']=next[col+'7'];delete next[col+'7'];}next['!ref']='A1:F11';
+ const fresh=core.importSheet(next,options,XLSX),diff=core.compareRoster(prior.rows,fresh.rows,fresh.excluded);
+ assert.equal(diff.retained.get(fresh.rows.find(r=>r.sourceRow===11)).sourceRow,7);
+ assert.equal(diff.added.size,1);assert.equal([...diff.added][0].branch,'Yeni hastane');
+ assert.deepEqual(Array.from(diff.departed,d=>d.reason).sort(),['E-Arşiv','Güncel Excel listesinde yok','Kırmızı tutar hücresi'].sort());
+});
+test('Ambiguous duplicate rows cannot inherit another branch review',()=>{
+ const row=core.importSheet(sheet(),options,XLSX).rows[0];
+ const diff=core.compareRoster([row],[{...row},{...row,id:'row-12',sourceRow:12}],new Map());
+ assert.equal(diff.retained.size,0);assert.equal(diff.added.size,2);
+});

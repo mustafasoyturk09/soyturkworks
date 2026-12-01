@@ -129,7 +129,8 @@ export class IzibizConnector {
       const date=String(body.issueDate||'');
       validPeriod(date,date);
       const previous=new Date(Date.UTC(Number(date.slice(0,4)),Number(date.slice(5,7))-2,15)).toISOString().slice(0,7);
-      if(source.supplier!==config.identifier||source.customer!==body.customerVkn||source.id!==body.sourceInvoice||source.date.slice(0,7)!==previous)error('Kaynak fatura, alıcı veya dönem doğrulanamadı.',409);
+      const validSourceDate=source.date.slice(0,7)===previous||(body.hospitalSourceApproved===true&&source.date<=date);
+      if(source.supplier!==config.identifier||source.customer!==body.customerVkn||source.id!==body.sourceInvoice||!validSourceDate)error('Kaynak fatura, alıcı veya dönem doğrulanamadı.',409);
       const data={issueDate:date,amountCents:body.amountCents,lineAmounts:body.lineAmounts,excelSsno:body.excelSsno,referenceSsno:body.referenceSsno,ssnoChangeReviewed:body.ssnoChangeReviewed,uuid:'00000000-0000-4000-8000-000000000000'};
       try{prepareInvoiceDraft(body.sourceXml,data);}catch(cause){error(cause.message,422);}
       const lock=await reserveDraft(this.storage,{company,sourceInvoice:source.id,period:date.slice(0,7)});

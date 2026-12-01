@@ -208,3 +208,8 @@ body.sw-issue-active{background:#061524}
  #page-satis-kesme .si-review-amount{border:0;border-top:1px solid var(--si-border);padding:9px 0 0}
  #page-satis-kesme .si-review-head{flex-wrap:wrap;gap:4px 10px}
 }
+
+#page-satis-kesme .si-review-card[data-state="new"] .si-row-status strong{color:var(--si-amber)}
+#page-satis-kesme #siRosterChanges{margin:0 0 12px}
+#page-satis-kesme #siRosterList{margin:8px 0 0;padding-inline-start:20px;color:var(--si-muted);font-size:13px;overflow-wrap:anywhere}
+#page-satis-kesme #siRosterList li+li{margin-top:5px}

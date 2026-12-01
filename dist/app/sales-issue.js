@@ -72,6 +72,37 @@
   function amountState(row){if(!Number.isSafeInteger(row.amountCents)||row.amountCents<=0)return 'missing';if(amountChanged(row))return row.changeConfirmed?'checked':'changed';return Number.isSafeInteger(row.previousAmountCents)?'matched':row.amountConfirmed?'checked':'pending';}
   const rowIdentity=row=>[normalize(row.branch),normalize(row.excelCustomer||row.customer),clean(row.excelSsno??row.ssno)].join('|');
   const deletionKey=row=>rowIdentity(row)+'|row:'+row.sourceRow;
+  // Excel row numbers move when a hospital is inserted. Keep local review
+  // only for identities that occur exactly once in each version.
+  function groupRoster(rows,key){
+    const groups=new Map();
+    for(const row of rows){const id=key(row);if(!groups.has(id))groups.set(id,[]);groups.get(id).push(row);}
+    return groups;
+  }
+  const hospitalKey=row=>JSON.stringify([normalize(row.branch),normalize(row.excelCustomer||row.customer)]);
+  function compareRoster(previous,current,excluded){
+    const before=groupRoster(previous,hospitalKey),after=groupRoster(current,hospitalKey);
+    const oldIds=groupRoster(previous,rowIdentity),newIds=groupRoster(current,rowIdentity);
+    const retained=new Map(),added=new Set(),departed=[];
+    for(const row of current){
+      const id=rowIdentity(row),old=oldIds.get(id)||[];
+      if(old.length===1&&newIds.get(id).length===1)retained.set(row,old[0]);
+      if((after.get(hospitalKey(row))?.length||0)>(before.get(hospitalKey(row))?.length||0)&&!retained.has(row))added.add(row);
+    }
+    for(const [key,oldRows] of before){
+      const remaining=after.get(key)||[];
+      if(remaining.length>=oldRows.length)continue;
+      const reasons=excluded.get(key)||[],missing=oldRows.filter(row=>!newIds.has(rowIdentity(row)));
+      const known=missing.length===oldRows.length-remaining.length;
+      for(const row of known?missing:oldRows.slice(0,1)){
+        const reason=reasons.length&&new Set(reasons).size===1?reasons[0]:remaining.length?'Aynı hastaneye ait satır sayısı azaldı':'Güncel Excel listesinde yok';
+        departed.push({branch:row.branch,customer:row.excelCustomer||row.customer,reason,ssno:known?(row.excelSsno||''):''});
+      }
+    }
+    return {retained,added,departed};
+  }
+  const hospitalReviewKey=(row,date)=>JSON.stringify([date,rowIdentity(row),row.referenceInvoice,row.referencePdf,row.vkn,row.customer,row.address,row.taxOffice,row.amountCents,row.currency,row.scenario,row.withholdingCode,row.withholdingRate,(row.lineItems||[]).map(l=>[l.description,l.quantity,l.unit,l.unitPrice,l.amountCents,l.vatRate]),(row.noteLines||[]).filter(n=>!n.removed).map(n=>n.text)]);
+  const hospitalApprovalDue=(row,date)=>row.newHospital===true&&row.hospitalApproval!==hospitalReviewKey(row,date);
   function mergeRows(next,previous){
     const old=new Map(),counts=new Map();
     for(const row of previous){const k=rowIdentity(row);old.set(k,old.has(k)?null:row);}
@@ -114,22 +145,23 @@
       const merged=(sheet['!merges']||[]).find(m=>r>=m.s.r&&r<=m.e.r&&c>=m.s.c&&c<=m.e.c);
       return merged?sheet[XLSX.utils.encode_cell(merged.s)]?.v??'':'';
     };
-    const rows=[],counts={earchive:0,zero:0,red:0,unknown:0,blank:0};
+    const rows=[],excluded=new Map(),counts={earchive:0,zero:0,red:0,unknown:0,blank:0};
     for(let r=range.s.r;r<=range.e.r;r++){
       const cell=sheet[XLSX.utils.encode_cell({r,c:options.amount})];
       const branch=clean(value(r,options.branch??options.customer),300),customer=clean(value(r,options.customer),600),rawChannel=options.channel===undefined?'E-Fatura':clean(value(r,options.channel),300),kind=channel(rawChannel);
       // Headings and totals have no invoice channel; never treat them as customers.
+      const exclude=reason=>{const key=hospitalKey({branch,customer});if(!excluded.has(key))excluded.set(key,[]);excluded.get(key).push(reason);};
       if(kind==='unknown'){counts.unknown++;continue;}
-      if(kind==='earchive'){counts.earchive++;continue;}
-      if(red(cell)){counts.red++;continue;}
+      if(kind==='earchive'){exclude('E-Arşiv');counts.earchive++;continue;}
+      if(red(cell)){exclude('Kırmızı tutar hücresi');counts.red++;continue;}
       const previous=prior?readAmount(sheet[XLSX.utils.encode_cell({r,c:prior.column})],XLSX):{amountCents:null,currency:'TRY'};
-      if((cell?.v===undefined||cell.v==='')&&!cell?.f){if(!(previous.amountCents>0))continue;counts.blank++;}
+      if((cell?.v===undefined||cell.v==='')&&!cell?.f){if(!(previous.amountCents>0)){exclude('Dönem tutarı boş');continue;}counts.blank++;}
       const current=readAmount(cell,XLSX),{amountCents,currency,displayRounded}=current;
-      if(amountCents===0){counts.zero++;continue;}
+      if(amountCents===0){exclude('Dönem tutarı sıfır');counts.zero++;continue;}
       rows.push({id:'row-'+(r+1),sourceRow:r+1,sourceCell:XLSX.utils.encode_cell({r,c:options.amount}),branch,customer,channel:kind,amountCents,sourceAmountCents:amountCents,currency,displayRounded,sourcePeriod:options.period,previousPeriod:previousPeriod(options.period),previousAmountCents:previous.amountCents,previousCurrency:previous.currency,changeConfirmed:false,removed:false,schedule:'beginning',ssno:rawChannel.match(/^\s*#?SS\s*NO\s*:\s*#?([A-Z0-9][A-Z0-9/-]{0,63})\s*#?\s*$/i)?.[1]||'',ssnoRequired:kind==='pending',searchAlias:'',vkn:'',address:'',description:'',notes:'',taxType:'sale',withholdingCode:'',withholdingRate:'',referencePdf:'',amountConfirmed:false,referenceReviewed:false});
     }
     if(rows.length>1000)throw Error('En fazla 1.000 hazırlık satırı alınabilir.');
-    return {rows,counts,binding};
+    return {rows,counts,binding,excluded,hasPrior:!!prior};
   }
   function readBackup(input){
     if(!input||input.version!==1||input.company!=='PUSULA'||!validPeriod(input.period)||!Array.isArray(input.rows)||input.rows.length>1000)throw Error('Bu dosya geçerli bir Pusula hazırlık yedeği değil.');
@@ -140,6 +172,7 @@
       const row={id,sourceRow:value.sourceRow,sourceCell:clean(value.sourceCell,30),amountCents:Number.isSafeInteger(value.amountCents)?value.amountCents:null,sourceAmountCents:Number.isSafeInteger(value.sourceAmountCents)?value.sourceAmountCents:null,currency:['TRY','USD','EUR','GBP'].includes(value.currency)?value.currency:'TRY',displayRounded:value.displayRounded===true,channel:['einvoice','pending'].includes(value.channel)?value.channel:'pending',schedule:'beginning',taxType:['withholding','basic'].includes(value.taxType)?value.taxType:'sale'};
       for(const key of ['branch','customer','searchAlias','vkn','address','description','notes','withholdingCode','withholdingRate','withholdingReason','referencePdf','ssno','excelCustomer','excelSsno','taxOffice','scenario','referenceInvoice','referenceDate','referenceTitle','referenceVkn','referenceAddress','referenceSsno','referenceDescription','referenceWrittenAmount','sellerText','sourceKind','monthSourcePeriod','monthTargetPeriod','logoArpCode','logoServiceCode','logoGlCode'])row[key]=clean(value[key],['description','notes','referenceDescription','withholdingReason'].includes(key)?25*1024*1024:4000);
       for(const key of ['ssnoRequired','amountConfirmed','referenceReviewed','changeConfirmed','removed','manualEdited','referenceManuallySelected','autoMatched','matchVerified'])row[key]=value[key]===true;
+      row.hospitalSource=value.hospitalSource===true;row.newHospital=value.newHospital===true;row.hospitalApproval=clean(value.hospitalApproval,25*1024*1024);
       row.sourcePeriod=validPeriod(value.sourcePeriod)?value.sourcePeriod:'';row.previousPeriod=validPeriod(value.previousPeriod)?value.previousPeriod:'';row.previousAmountCents=Number.isSafeInteger(value.previousAmountCents)?value.previousAmountCents:null;row.excelPreviousAmountCents=Number.isSafeInteger(value.excelPreviousAmountCents)?value.excelPreviousAmountCents:null;row.previousCurrency=['TRY','USD','EUR','GBP'].includes(value.previousCurrency)?value.previousCurrency:'TRY';
       row.matchVerified=row.matchVerified||value.referenceReviewed===true||value.referenceManuallySelected===true;
       row.legacyReviewed=value.referenceReviewed===true&&!Array.isArray(value.lineItems);
@@ -151,7 +184,8 @@
       return row;
     }).sort((a,b)=>a.sourceRow-b.sourceRow);
     const source=input.source&&typeof input.source==='object'?{name:clean(input.source.name,300),sheet:clean(input.source.sheet,100),column:clean(input.source.column,10),header:clean(input.source.header,300),period:validPeriod(input.source.period)?input.source.period:''}:null;
-    return {version:1,company:'PUSULA',period:input.period,invoiceDate:validDate(input.invoiceDate,input.period)?input.invoiceDate:'',rows,source,removedKeys:Array.isArray(input.removedKeys)?[...new Set(input.removedKeys.filter(x=>typeof x==='string'&&x.length<2000))].slice(0,1000):[]};
+    const departed=(Array.isArray(input.departed)?input.departed:[]).slice(0,1000).filter(r=>r&&typeof r==='object').map(r=>({branch:clean(r.branch,300),customer:clean(r.customer,600),ssno:clean(r.ssno,100),reason:clean(r.reason,150)}));
+    return {departed,version:1,company:'PUSULA',period:input.period,invoiceDate:validDate(input.invoiceDate,input.period)?input.invoiceDate:'',rows,source,removedKeys:Array.isArray(input.removedKeys)?[...new Set(input.removedKeys.filter(x=>typeof x==='string'&&x.length<2000))].slice(0,1000):[]};
   }
   const words=value=>String(value??'').toLocaleUpperCase('tr-TR').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/İ/g,'I');
   const rowText=row=>row.items.map(i=>i.text).join(' ').replace(/\s+/g,' ').trim();
@@ -359,7 +393,7 @@
     ref.warnings=[...new Set(ref.warnings)];return ref;
   }
   function applyReference(row,ref){
-    const sourcePeriod=ref.invoiceDate.slice(0,7),targetPeriod=row.sourcePeriod,shift=text=>shiftMonth(text,sourcePeriod,targetPeriod);
+    const sourcePeriod=ref.invoiceDate.slice(0,7),targetPeriod=row.sourcePeriod,shift=text=>ref.sourceKind==='xml'?text:shiftMonth(text,sourcePeriod,targetPeriod);
     const lines=ref.lineItems.map(l=>({...l,description:shift(l.description)}));if(lines.length===1&&Number.isSafeInteger(row.amountCents)){lines[0].amountCents=row.amountCents;lines[0].unitPrice=row.amountCents/100/lines[0].quantity;}
     return {...row,sourceKind:ref.sourceKind||'pdf',referenceWarnings:ref.warnings||[],monthSourcePeriod:sourcePeriod,monthTargetPeriod:targetPeriod,sellerText:ref.sellerText,bankLines:[],excelCustomer:row.excelCustomer||row.customer,customer:ref.title,vkn:ref.vkn,address:ref.address,taxOffice:ref.taxOffice,referencePdf:ref.name,referenceInvoice:ref.invoiceNo,referenceDate:ref.invoiceDate,referenceTitle:ref.title,referenceVkn:ref.vkn,referenceAddress:ref.address,referenceSsno:ref.ssno,referenceDescription:ref.lineItems.map(l=>l.description).join('\n'),referenceWrittenAmount:ref.writtenAmountSource,previousAmountCents:ref.amountCents,previousCurrency:ref.currency,previousPeriod:ref.invoiceDate.slice(0,7),ssno:row.excelSsno??row.ssno??'',ssnoRequired:row.ssnoRequired||/\bMLP\b|MEDICAL\s*PARK|LIV\s*HOSPITAL/i.test(ref.title),scenario:ref.scenario,taxType:ref.taxType,withholdingCode:ref.withholdingCode,withholdingRate:ref.withholdingRate,withholdingReason:ref.withholdingReason,currency:ref.currency,lineItems:lines,description:lines.map(l=>l.description).join('\n'),noteLines:ref.noteLines.map(l=>({...l,text:shift(l.text)})),notes:ref.noteLines.map(l=>shift(l.text)).join('\n'),amountConfirmed:true,referenceReviewed:false,changeConfirmed:false,referenceWarnings:ref.warnings,autoMatched:true};
   }
@@ -453,12 +487,12 @@
     else text('TOPLAMLAR: KDV / tevkifat veya hizmet bilgileri eksik.',{size:9,color:red});
     section('YALNIZ / NOTLAR');if(row.taxType==='withholding'&&row.withholdingReason)text('Tevkifat Sebebi: '+row.withholdingReason,{size:8});if(t)text('YALNIZ: '+moneyWords(t.payable,row.currency),{font:bold,size:9});else text('Yazıyla tutar, eksik bilgiler tamamlandığında hesaplanır.',{size:9,color:red});
     const notes=Array.isArray(row.noteLines)?row.noteLines.filter(n=>!n.removed&&n.text):[{text:row.notes||''}];for(const note of notes){if(!note.text)continue;y-=5;text(note.text,{size:9});}
-    if(sourceRef?.xmlFields?.length){section(sourceMode?'XML’DEKİ TÜM ALANLAR':'XML’DEN TAŞINAN EK BİLGİLER');text(sourceMode?'Alan yolları, değerler ve nitelikler aşağıda korunur. Gömülü eklerin dosya bilgileri gösterilir; özgün içerik XML dosyasında saklıdır.':'Aşağıdaki ek ayrıntılar kaynak XML’den alınmıştır. Açıklamalardaki kaynak ay, seçilen fatura ayına çevrilir.',{size:8,color:muted});
+    if(sourceRef?.xmlFields?.length){section(sourceMode?'XML’DEKİ TÜM ALANLAR':'XML’DEN TAŞINAN EK BİLGİLER');text(sourceMode?'Alan yolları, değerler ve nitelikler aşağıda korunur. Gömülü eklerin dosya bilgileri gösterilir; özgün içerik XML dosyasında saklıdır.':'Aşağıdaki ek ayrıntılar kaynak XML’den alınmıştır. XML açıklamaları kaynak belgedeki biçimiyle korunur.',{size:8,color:muted});
       for(const field of sourceRef.xmlFields){if(!sourceMode&&(/^\/Invoice\/(?:ID|UUID|IssueDate|IssueTime|Note|TaxTotal|WithholdingTaxTotal|LegalMonetaryTotal|DocumentCurrencyCode|ProfileID|InvoiceTypeCode|UBLExtensions)(?:\/|$)/.test(field.path)))continue;
         if(!sourceMode&&/^\/Invoice\/InvoiceLine\/(?:InvoicedQuantity|LineExtensionAmount|Price|TaxTotal|WithholdingTaxTotal)(?:\/|$)/.test(field.path))continue;
         if(!sourceMode&&/^\/Invoice\/InvoiceLine\/(?:Note$|Item\/(?:Name|Description)$)/.test(field.path))continue;
         if(!sourceMode&&field.path==='/Invoice/OrderReference/ID'&&row.ssno!==sourceRef.ssno)continue;
-        const descriptive=!/\/Accounting(?:Customer|Supplier)Party\//.test(field.path)&&/\/(?:Description|Note|Value)$/.test(field.path),v=!sourceMode&&descriptive?shiftMonth(field.value,sourceRef.invoiceDate.slice(0,7),project.period):field.value;ensure(30);text(field.path,{size:6.5,color:muted});text(v,{size:8});y-=5;
+        const v=field.value;ensure(30);text(field.path,{size:6.5,color:muted});text(v,{size:8});y-=5;
       }
     }
     section('KONTROL BİLGİSİ');text(sourceMode?'Bu PDF, yüklenen önceki ay XML’inin okunabilir görünümüdür. Özgün fatura dosyası XML’dir.':'Bu belge yalnızca kontrol önizlemesidir. Resmi fatura değildir; İzibiz’e gönderilmemiştir. Yeni ayın matrahı Excel’den, müşteri ve hizmet bilgileri önceki XML / kaynak belgeden hazırlanmıştır.',{size:8,color:muted});text('Kaynak dosya: '+(row.referencePdf||'EŞLEŞMEDİ'),{size:7.5,color:muted});
@@ -469,7 +503,7 @@
     if(!Number.isSafeInteger(target)||target<0||!items.length||items.some(l=>!Number.isSafeInteger(l.amountCents)||l.amountCents<0))throw Error('Dağıtım için geçerli satır tutarları gerekli.');
     const total=items.reduce((sum,l)=>sum+BigInt(l.amountCents),0n);if(total<=0n)throw Error('Dağıtım için önceki toplam pozitif olmalı.');const parts=items.map((l,index)=>{const n=BigInt(l.amountCents)*BigInt(target);return {index,amount:Number(n/total),remainder:n%total};});let left=target-parts.reduce((sum,p)=>sum+p.amount,0);for(const p of [...parts].sort((a,b)=>a.remainder===b.remainder?a.index-b.index:a.remainder>b.remainder?-1:1)){if(!left--)break;p.amount++;}return items.map((l,i)=>({...l,amountCents:parts[i].amount,unitPrice:parts[i].amount/100/l.quantity}));
   }
-  const core=Object.freeze({decodeXmlBytes,parseXmlReference,shiftMonth,normalize,cents,validPeriod,validDate,yellow,red,channel,monthEnd,periodFromHeader,previousPeriod,resolveColumn,readAmount,amountChanged,amountState,rowIdentity,deletionKey,mergeRows,issues,importSheet,readBackup,pdfRows,parseReference,displayDate,inputDate,previewInvoiceNo,titleKey,titleScore,matchReference,applyReference,lineTotal,totals,moneyWords,localIssues,sentezWhiteLabelNoteMissing,createPreviewPdf,createTemplatePreviewPdf,pdfRuleLines,distributeLineAmounts});
+  const core=Object.freeze({decodeXmlBytes,parseXmlReference,shiftMonth,normalize,cents,validPeriod,validDate,yellow,red,channel,monthEnd,periodFromHeader,previousPeriod,resolveColumn,readAmount,amountChanged,amountState,rowIdentity,deletionKey,compareRoster,hospitalApprovalDue,mergeRows,issues,importSheet,readBackup,pdfRows,parseReference,displayDate,inputDate,previewInvoiceNo,titleKey,titleScore,matchReference,applyReference,lineTotal,totals,moneyWords,localIssues,sentezWhiteLabelNoteMissing,createPreviewPdf,createTemplatePreviewPdf,pdfRuleLines,distributeLineAmounts});
   globalThis.SWSalesPreparationCore=core;
   if(typeof document==='undefined')return;
   function boot(){
@@ -477,7 +511,7 @@
     if(!page||workspace?.companyId!=='PUSULA'){document.querySelector('[data-page="satis-kesme"]')?.remove();page?.remove();return;}
     const $=id=>document.getElementById(id),storage=workspace.storage,key='pusula_sales_preparation_v1';document.querySelector('[data-si-pusula-nav]')?.removeAttribute('hidden');
     const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    const empty=()=>({version:1,company:'PUSULA',period:today.slice(0,7),invoiceDate:'',rows:[],source:null,removedKeys:[]});
+    const empty=()=>({version:1,company:'PUSULA',period:today.slice(0,7),invoiceDate:'',rows:[],source:null,departed:[],removedKeys:[]});
     let originalReadFailed=false;
     let project=empty(),workbook=null,workbookName='',sheetName='',filter='all',pdfs=[],references=[],pdfErrors=[],dbPromise=null,busy=false,editId=null,draft=null,pendingConfirm=null,lastRemovedId=null;
     const draftSelection=new Set(),draftStates=new Map(),draftChecks=new Map();let draftMessage='';
@@ -489,7 +523,7 @@
     const names=()=>new Set(pdfs.map(f=>f.name));
     const changed=r=>Boolean(r.referencePdf&&Number.isSafeInteger(r.amountCents)&&r.amountCents>0&&amountChanged(r));
     const problems=(r,sourceNames=names(),ref=references.find(item=>item.name===r.referencePdf))=>{const out=localIssues(r,project,sourceNames);if((r.ssnoRequired||r.referenceSsno||r.ssno)&&(!r.excelSsno||r.ssno!==r.excelSsno))out.push('Güncel Excel SS NO eksik veya satırla uyuşmuyor.');if(sentezWhiteLabelNoteMissing(r))out.push('Sentez White Label için gerekli alt not eksik veya değiştirilmiş; kontrol edin.');if(r.matchReason==='title_variant'&&!r.matchVerified)out.push('Ticari unvanın yazımı farklı; yan yana kaynak belgede kontrol et.');if(!r.referencePdf&&r.matchReason==='no_baseline'){const i=out.indexOf('Önceki ay belge eşleşmesi bekleniyor.');if(i>=0)out[i]=displayDate(previousPeriod(project.period)+'-01')+' tarihli asıl fatura belgeyi bulunamadı.';}if(r.referenceConflict)out.push('Aynı kaynak birden fazla Excel satırına eşleşiyor. Şubeyi kontrol edin.');if(!out.length){const issue=workbook?xmlReviewIssue(r,ref):'Güncel satış Excel’ini yükleyin.';if(issue)out.push(issue);}return out;};
-    const ready=r=>!problems(r).length&&(!changed(r)||r.changeConfirmed);
+    const ready=r=>!hospitalApprovalDue(r,project.invoiceDate)&&!problems(r).length&&(!changed(r)||r.changeConfirmed);
     function notice(text,error=false){$('siNotice').hidden=false;$('siNotice').textContent=text;$('siNotice').dataset.error=String(error);}
     function setBusy(value){busy=value;for(const id of ['siPickWorkbook','siPickPdfs','siInvoiceDate','siClear'])$(id).disabled=value;if(!value)renderRows();}
     function save(){if(originalReadFailed){$('siSaveState').textContent='Önceki kayıt korunuyor; yedek açılmadan veya liste temizlenmeden üzerine yazılmaz.';return;}try{storage.setItem(key,JSON.stringify(project,(key,value)=>key==='candidateNames'?undefined:value));$('siSaveState').textContent='Hazırlık bu tarayıcıya kaydedildi';}catch{notice('Tarayıcıda yer kalmadı. Hazırlık yedeğini indirerek çalışmanı koru.',true);}}
@@ -510,14 +544,23 @@
       $('siPdfNote').textContent=pdfs.length?pdfs.length+' dosya · '+references.length+' okundu'+(pdfErrors.length?' · '+pdfErrors.length+' okunamadı':''):'Birden fazla dosya seçilebilir.';
       $('siReferences').hidden=!pdfs.length;$('siReferenceCount').textContent='('+pdfs.length+')';
       $('siReferenceList').innerHTML=pdfs.map((f,i)=>{const ref=references.find(r=>r.name===f.name),error=pdfErrors.find(r=>r.name===f.name);return '<div class="si-reference"><div>'+escape(f.name)+'<small>'+(ref?escape(displayDate(ref.invoiceDate))+' · '+ref.lineItems.length+' hizmet satırı'+(ref.warnings.length?' · '+escape(ref.warnings.join(' ')):' · Bilgiler okundu'):escape(error?.error||'Okunuyor…'))+'</small></div><button class="si-text-btn" type="button" data-si-pdf="'+i+'">belgeyi aç</button></div>';}).join('');
+      renderRosterChanges();
       renderRows();
+    }
+    function renderRosterChanges(){
+      const departed=project.departed||[],linked=new Set(project.rows.map(r=>r.referencePdf));
+      const unmatched=project.source&&project.invoiceDate?references.filter(ref=>ref.sourceKind==='xml'&&['TICARIFATURA','TEMELFATURA'].includes(ref.scenario)&&ref.invoiceDate?.slice(0,7)===previousPeriod(project.period)&&!linked.has(ref.name)):[];
+      const panel=$('siRosterChanges');panel.hidden=!departed.length&&!unmatched.length;
+      $('siRosterSummary').textContent=[departed.length&&('Hazırlıktan çıkan '+departed.length+' kayıt'),unmatched.length&&('Eşleşmeyen '+unmatched.length+' önceki ay XML’i')].filter(Boolean).join(' · ');
+      $('siRosterList').innerHTML=departed.map(r=>'<li><strong>'+escape(r.branch||r.customer)+'</strong> · '+escape(r.customer)+(r.ssno?' · SS NO '+escape(r.ssno):'')+' · '+escape(r.reason)+'</li>').join('')+
+        unmatched.map(ref=>'<li><strong>'+escape(ref.title)+'</strong> · '+escape(ref.invoiceNo)+(ref.ssno?' · SS NO '+escape(ref.ssno):'')+' · Aktif bir Excel satırına bağlanmadı</li>').join('');
     }
     function xmlReviewIssue(row,ref){
       if(row.amountCents!==row.sourceAmountCents)return 'Satır matrahı güncel Excel tutarıyla uyuşmuyor.';
       if(ref?.sourceKind!=='xml')return 'Taslak için önceki ayın e-Fatura XML dosyasını eşleştirin.';
       if(!['TEMELFATURA','TICARIFATURA'].includes(ref.scenario))return 'Kaynak XML, desteklenen bir e-Fatura senaryosu içermiyor.';
       if(row.currency!=='TRY')return 'Bu modülde yalnızca TL e-Fatura taslağı hazırlanır.';
-      if(ref.invoiceDate.slice(0,7)!==previousPeriod(project.period)||row.referenceInvoice!==ref.invoiceNo)return 'Kaynak fatura veya dönem değişti.';
+      if((ref.invoiceDate.slice(0,7)!==previousPeriod(project.period)&&!(row.newHospital&&row.hospitalSource&&row.referenceManuallySelected&&ref.invoiceDate<=project.invoiceDate))||row.referenceInvoice!==ref.invoiceNo)return 'Kaynak fatura veya dönem değişti.';
       if((row.ssno||row.ssnoRequired||ref.ssno)&&(!row.excelSsno||row.ssno!==row.excelSsno))return 'Güncel Excel SS NO doğrulanamadı.';
       if(row.ssno!==ref.ssno&&!(row.referenceManuallySelected&&ref.orderSsnoEditable))return 'SS NO değişti. Şube ile önceki faturanın sipariş referansını kontrol edin.';
       if(!/^\d{10,11}$/.test(row.vkn||'')||row.vkn!==ref.vkn||row.customer!==ref.title||row.address!==ref.address||row.taxOffice!==ref.taxOffice)return ('Alıcı unvanı, adresi, vergi bilgisi kaynak XML ile uyuşmuyor.');
@@ -547,20 +590,21 @@
     function reviewRow(row,errors,isReady){
       const id=escape(row.id),selected=draftSelection.has(row.id),delta=changed(row),confirmed=row.changeConfirmed;
       const status=draftStates.get(project.period+':'+row.referenceInvoice);
-      const state=row.removed?'removed':status==='verified'?'saved':errors.length?'pending':delta&&!confirmed?'changed':isReady?'ready':'pending';
-      const label=({removed:'Silindi',saved:'İzibiz taslağı doğrulandı',changed:'Tutar farkı',ready:'✓ Kaynaklar doğrulandı',pending:!Number.isSafeInteger(row.amountCents)?'Excel tutarı eksik':!row.referencePdf?'Kaynak eşleşmesi gerekli':'Kontrol gerekli'})[state];
+      const needsApproval=hospitalApprovalDue(row,project.invoiceDate);
+      const state=row.removed?'removed':status==='verified'?'saved':needsApproval?'new':errors.length?'pending':delta&&!confirmed?'changed':isReady?'ready':'pending';
+      const label=({new:'Yeni satır · onay bekliyor',removed:'Silindi',saved:'İzibiz taslağı doğrulandı',changed:'Tutar farkı',ready:'✓ Kaynaklar doğrulandı',pending:!Number.isSafeInteger(row.amountCents)?'Excel tutarı eksik':!row.referencePdf?(row.matchReason==='no_title'?'Yeni hastane olabilir · XML gerekli':'Kaynak eşleşmesi gerekli'):'Kontrol gerekli'})[state];
       const tool=(key,text,extra='')=>'<button class="si-text-btn" type="button" data-si-'+key+'="'+id+'" '+extra+'>'+text+'</button>';
       const actions=row.removed?tool('restore','Geri al'):[
         isReady&&status!=='verified'?tool('draft-select',selected?'Seçildi':'Taslağa seç','aria-pressed="'+selected+'"'):'',
-        tool('detail','Önizle'),delta&&!confirmed&&!errors.length?tool('accept','Fark doğru'):'',
+        tool('detail','Önizle'),needsApproval&&!errors.length?tool('approve-hospital','Hastaneyi onayla'):'',!needsApproval&&delta&&!confirmed&&!errors.length?tool('accept','Fark doğru'):'',
         tool('remove','Sil','aria-label="Satırı listeden sil"')
       ].join('');
       const source=row.referenceInvoice?' · '+(row.sourceKind==='xml'?'XML':'Kaynak')+' '+escape(row.referenceInvoice):'';
-      return '<article class="si-row si-review-card" data-state="'+state+'" data-selected="'+selected+'" aria-label="Excel satırı '+escape(row.sourceRow)+'"><header class="si-review-head"><span>Excel satırı <b>'+escape(row.sourceRow)+'</b>'+source+'</span><span class="si-row-status"><strong>'+label+'</strong></span></header><div class="si-review-body">'+reviewFields(row)+'</div><footer class="si-review-foot"><small>'+escape(row.removed?'':errors[0]||(delta?(confirmed?'Tutar farkı onaylandı.':'Yeni matrah için onay gerekiyor.') :''))+'</small><div class="si-row-tools">'+actions+'</div></footer></article>';
+      return '<article class="si-row si-review-card" data-state="'+state+'" data-selected="'+selected+'" aria-label="Excel satırı '+escape(row.sourceRow)+'"><header class="si-review-head"><span>Excel satırı <b>'+escape(row.sourceRow)+'</b>'+source+'</span><span class="si-row-status"><strong>'+label+'</strong></span></header><div class="si-review-body">'+reviewFields(row)+'</div><footer class="si-review-foot"><small>'+escape(row.removed?'':errors[0]||(needsApproval?'Hastane, hizmet ve dönem matrahı için onay bekleniyor.':delta?(confirmed?'Tutar farkı onaylandı.':'Yeni matrah için onay gerekiyor.') :''))+'</small><div class="si-row-tools">'+actions+'</div></footer></article>';
     }
     function renderRows(){
       const sourceNames=names(),byFile=new Map(references.map(ref=>[ref.name,ref])),rowIssues=new Map(project.rows.map(row=>[row,problems(row,sourceNames,byFile.get(row.referencePdf)||null)]));
-      const isReady=row=>!rowIssues.get(row).length&&(!changed(row)||row.changeConfirmed);
+      const isReady=row=>!hospitalApprovalDue(row,project.invoiceDate)&&!rowIssues.get(row).length&&(!changed(row)||row.changeConfirmed);
       for(const id of draftSelection){const row=project.rows.find(r=>r.id===id);if(!row||row.removed||!isReady(row))draftSelection.delete(id);}
       const active=project.rows.filter(r=>!r.removed),q=normalize($('siSearch').value),shown=project.rows.filter(r=>(filter==='removed'?r.removed:!r.removed)&&(filter!=='changed'||changed(r)&&!r.changeConfirmed)&&(filter!=='missing'||!isReady(r))&&(!q||normalize([r.branch,r.excelCustomer,r.customer,r.vkn,r.ssno,r.description].join(' ')).includes(q)));
       $('siTotal').textContent=active.length;$('siListCount').textContent=active.length;$('siBeginning').textContent=active.filter(isReady).length;$('siMonthEnd').textContent=active.filter(r=>changed(r)&&!r.changeConfirmed).length;$('siPending').textContent=active.filter(r=>!isReady(r)).length;const deleted=project.rows.filter(r=>r.removed).length;const deletedButton=page.querySelector('[data-si-filter="removed"]');deletedButton.textContent='Silinenler'+(deleted?' ('+deleted+')':'');
@@ -581,23 +625,46 @@
       $('siListFoot').textContent=project.source?'Excel sütunu · '+project.source.header+'   /   Karşılaştırma · '+periodLabel(previousPeriod(project.period)):'';
     }
     function columns(sheet){const X=window.XLSX,range=X.utils.decode_range(sheet['!ref']||'A1');let customer,branch,channelColumn;for(let r=0;r<=Math.min(7,range.e.r);r++)for(let c=0;c<=Math.min(range.e.c,30);c++){const n=normalize(sheet[X.utils.encode_cell({r,c})]?.v);if(['ticariunvan','cariunvan','caritamunvan','cari','unvan'].includes(n)&&customer===undefined)customer=c;if(['hastaneadi','sube','subeadi'].includes(n)&&branch===undefined)branch=c;if(['faturaturu','kanal','efaturassno'].includes(n)&&channelColumn===undefined)channelColumn=c;}if(customer===undefined)throw Error('Excel’de TİCARİ UNVAN başlığı bulunamadı.');return {customer,branch:branch??customer,channel:channelColumn,period:project.period};}
-    function chooseSheet(){if(!workbook)return '';const candidates=[];for(const name of workbook.SheetNames){try{const options=columns(workbook.Sheets[name]);resolveColumn(workbook.Sheets[name],project.period,window.XLSX);candidates.push({name,options});}catch{}}if(candidates.length===1)return candidates[0].name;const previous=candidates.find(x=>x.name===project.source?.sheet);if(previous)return previous.name;const expected=candidates.find(x=>x.name==='2025-2026');if(expected)return expected.name;throw Error(candidates.length?'Birden fazla satış listesi bulundu. Yalnızca güncel satış sayfasını içeren Excel’i kullan.':'Ticari unvan ve seçilen ayın Bakım-Kira sütunu aynı sayfada bulunamadı.');}
+    function chooseSheet(book=workbook){if(!book)return '';const candidates=[];for(const name of book.SheetNames){try{const options=columns(book.Sheets[name]);resolveColumn(book.Sheets[name],project.period,window.XLSX);candidates.push({name,options});}catch{}}if(candidates.length===1)return candidates[0].name;const previous=candidates.find(x=>x.name===project.source?.sheet);if(previous)return previous.name;const expected=candidates.find(x=>x.name==='2025-2026');if(expected)return expected.name;throw Error(candidates.length?'Birden fazla satış listesi bulundu. Yalnızca güncel satış sayfasını içeren Excel’i kullan.':'Ticari unvan ve seçilen ayın Bakım-Kira sütunu aynı sayfada bulunamadı.');}
+    function eligibleHospitalSource(row,ref){
+      if(!ref||ref.sourceKind!=='xml'||!['TEMELFATURA','TICARIFATURA'].includes(ref.scenario)||!ref.invoiceNo||ref.invoiceDate>project.invoiceDate||ref.currency!==row.currency)return false;
+      // Reuse the normal title, SS NO and service checks for this XML's own
+      // period. An exceptional source is always selected explicitly.
+      const [year,month]=ref.invoiceDate.slice(0,7).split('-').map(Number);
+      const nextPeriod=new Date(Date.UTC(year,month,15)).toISOString().slice(0,7);
+      const match=matchReference({...row,referenceReviewed:false,matchVerified:false,referenceManuallySelected:false},[ref],nextPeriod);
+      return match.candidates.some(c=>c.score>=.78);
+    }
     function reconcile(){
       draftSelection.clear();
-      const matches=project.rows.map(row=>matchReference(row,references,project.period)),uses=new Map();
-      matches.forEach((m,i)=>{const r=project.rows[i],chosen=r.referenceManuallySelected?m.candidates.find(c=>c.ref.name===r.referencePdf&&(c.ref.invoiceDate===m.baselineDate||c.ref.sourceKind==='xml'))?.ref:m.selected;if(chosen)uses.set(chosen.name,(uses.get(chosen.name)||0)+1);});
-      project.rows=project.rows.map((row,i)=>{const m=matches[i],manual=row.referenceManuallySelected?m.candidates.find(c=>c.ref.name===row.referencePdf&&(c.ref.invoiceDate===m.baselineDate||c.ref.sourceKind==='xml'))?.ref:null;let selected=manual||m.selected;if(selected&&uses.get(selected.name)>1&&!manual)selected=null;let next=row;
-        if(selected){if(row.manualEdited&&row.referencePdf===selected.name){next={...row,withholdingReason:row.withholdingReason||selected.withholdingReason};for(const [field,snapshot,source] of [['customer','referenceTitle','title'],['address','referenceAddress','address'],['vkn','referenceVkn','vkn']])if(normalize(row[field])===normalize(row[snapshot])){next[field]=selected[source];next[snapshot]=selected[source];}}if(!(row.manualEdited&&row.referencePdf===selected.name)){next=applyReference(row,selected);if(row.legacyReviewed&&row.referencePdf===selected.name){for(const field of ['customer','vkn','address','ssno','taxType','withholdingCode','withholdingRate','withholdingReason'])if(row[field])next[field]=row[field];if(row.description&&normalize(row.description)!==normalize(next.description)){if(next.lineItems.length===1){next.lineItems[0].description=row.description;next.description=row.description;}else next.noteLines.push({text:row.description,source:'Önceki hazırlık açıklaması',removed:false});}if(row.notes&&!normalize(next.notes).includes(normalize(row.notes)))next.noteLines.push({text:row.notes,source:'Önceki hazırlık notu',removed:false});next.notes=next.noteLines.filter(l=>!l.removed).map(l=>l.text).join('\n');next.manualEdited=true;next.legacyReviewed=false;}if(row.referencePdf===selected.name&&row.previousAmountCents===selected.amountCents){next.changeConfirmed=row.changeConfirmed;next.referenceReviewed=row.referenceReviewed;}}next.referenceManuallySelected=!!manual;next.referenceConflict=(uses.get(selected.name)||0)>1;}
+      const byName=new Map(references.map(ref=>[ref.name,ref])),uses=new Map();
+      const matches=project.rows.map(row=>{
+        const match=matchReference(row,references,project.period);
+        if(row.newHospital&&row.hospitalSource&&row.referenceManuallySelected){
+          const ref=byName.get(row.referencePdf);
+          if(eligibleHospitalSource(row,ref)&&!match.candidates.some(c=>c.ref===ref))match.candidates.push({ref,manualOnly:true});
+        }
+        return match;
+      });
+      matches.forEach((m,i)=>{const r=project.rows[i],chosen=r.referenceManuallySelected?m.candidates.find(c=>c.ref.name===r.referencePdf&&(c.ref.invoiceDate===m.baselineDate||c.ref.sourceKind==='xml'))?.ref:m.selected;if(chosen){const id=chosen.invoiceNo||chosen.name;uses.set(id,(uses.get(id)||0)+1);};});
+      project.rows=project.rows.map((row,i)=>{const m=matches[i],manual=row.referenceManuallySelected?m.candidates.find(c=>c.ref.name===row.referencePdf&&(c.ref.invoiceDate===m.baselineDate||c.ref.sourceKind==='xml'))?.ref:null;let selected=manual||m.selected;if(selected&&uses.get(selected.invoiceNo||selected.name)>1&&!manual)selected=null;let next=row;
+        if(selected){if(row.manualEdited&&row.referencePdf===selected.name){next={...row,withholdingReason:row.withholdingReason||selected.withholdingReason};for(const [field,snapshot,source] of [['customer','referenceTitle','title'],['address','referenceAddress','address'],['vkn','referenceVkn','vkn']])if(normalize(row[field])===normalize(row[snapshot])){next[field]=selected[source];next[snapshot]=selected[source];}}if(!(row.manualEdited&&row.referencePdf===selected.name)){next=applyReference(row,selected);if(row.legacyReviewed&&row.referencePdf===selected.name){for(const field of ['customer','vkn','address','ssno','taxType','withholdingCode','withholdingRate','withholdingReason'])if(row[field])next[field]=row[field];if(row.description&&normalize(row.description)!==normalize(next.description)){if(next.lineItems.length===1){next.lineItems[0].description=row.description;next.description=row.description;}else next.noteLines.push({text:row.description,source:'Önceki hazırlık açıklaması',removed:false});}if(row.notes&&!normalize(next.notes).includes(normalize(row.notes)))next.noteLines.push({text:row.notes,source:'Önceki hazırlık notu',removed:false});next.notes=next.noteLines.filter(l=>!l.removed).map(l=>l.text).join('\n');next.manualEdited=true;next.legacyReviewed=false;}if(row.referencePdf===selected.name&&row.previousAmountCents===selected.amountCents){next.changeConfirmed=row.changeConfirmed;next.referenceReviewed=row.referenceReviewed;}}next.referenceManuallySelected=!!manual;next.hospitalSource=!!manual&&row.hospitalSource===true;next.referenceConflict=(uses.get(selected.invoiceNo||selected.name)||0)>1;}
         else if(row.referencePdf){next={...row,referencePdf:'',referenceDate:'',referenceVkn:'',referenceAddress:'',referenceSsno:'',lineItems:[],referenceReviewed:false,autoMatched:false,manualEdited:false,referenceManuallySelected:false};}
         next.matchReason=manual?'matched':m.reason;next.candidateNames=selected?[]:m.candidates.map(c=>c.ref.name);return next;
       });save();render();for(const row of project.rows.filter(r=>!r.removed&&ready(r)).slice(0,2))checkDraftState(row);
     }
-    function rebuild(){
+    function rebuild(prepared){
       draftSelection.clear();
       if(!workbook||!validDate(project.invoiceDate,project.period)){if(workbook)notice('Üstten kesilecek tarihi seç; Excel’deki ayı otomatik bulacağım.');return;}
-      try{sheetName=chooseSheet();const opts=columns(workbook.Sheets[sheetName]),result=importSheet(workbook.Sheets[sheetName],opts,window.XLSX),previous=project.rows;
-        project.rows=result.rows.map(r=>{const old=previous.find(p=>p.sourceRow===r.sourceRow&&p.sourcePeriod===r.sourcePeriod&&rowIdentity(p)===rowIdentity(r));let next={...r,excelCustomer:r.customer,excelSsno:r.ssno,excelPreviousAmountCents:r.previousAmountCents};if(old){for(const key of ['removed','manualEdited','matchVerified','changeConfirmed','previousAmountCents','previousCurrency','previousPeriod','amountConfirmed','referenceManuallySelected','referencePdf','referenceDate','referenceReviewed','referenceTitle','referenceVkn','referenceAddress','referenceSsno','referenceInvoice','referenceDescription','referenceWrittenAmount','sellerText','sourceKind','referenceWarnings','monthSourcePeriod','monthTargetPeriod','bankLines','customer','vkn','address','taxOffice','description','notes','noteLines','lineItems','taxType','scenario','withholdingCode','withholdingRate','withholdingReason','ssno','logoArpCode','logoServiceCode','logoGlCode'])if(old[key]!==undefined)next[key]=old[key];if(old.sourcePeriod!==r.sourcePeriod||old.sourceAmountCents!==r.sourceAmountCents){const samePeriod=old.sourcePeriod===r.sourcePeriod;next.manualEdited=samePeriod&&old.manualEdited===true;next.referenceManuallySelected=samePeriod&&old.referenceManuallySelected===true;if(next.manualEdited&&next.lineItems?.length===1){next.lineItems=next.lineItems.map(l=>({...l,amountCents:r.amountCents,unitPrice:r.amountCents/100/l.quantity}));}next.referenceReviewed=false;next.changeConfirmed=false;}}
-          next.removed=!!(next.removed||project.removedKeys.includes(deletionKey(next)));return next;});
+      try{sheetName=prepared?.sheetName||chooseSheet();const sheet=workbook.Sheets[sheetName],result=prepared?.result||importSheet(sheet,columns(sheet),window.XLSX),previous=project.rows;
+        const changes=compareRoster(previous,result.rows,result.excluded),hadList=!!project.source;
+        if(changes.departed.length||changes.added.size||project.source?.period!==project.period)project.departed=changes.departed;
+        project.rows=result.rows.map(r=>{const prior=changes.retained.get(r),old=prior?.sourcePeriod===r.sourcePeriod?prior:null;let next={...r,excelCustomer:r.customer,excelSsno:r.ssno,excelPreviousAmountCents:r.previousAmountCents};
+          next.newHospital=!!(old?.newHospital||(hadList?changes.added.has(r):result.hasPrior&&r.amountCents>0&&!(r.previousAmountCents>0)));
+          next.hospitalApproval=old?.hospitalApproval||'';next.hospitalSource=old?.hospitalSource===true;
+          if(old){for(const key of ['removed','manualEdited','matchVerified','changeConfirmed','previousAmountCents','previousCurrency','previousPeriod','amountConfirmed','referenceManuallySelected','referencePdf','referenceDate','referenceReviewed','referenceTitle','referenceVkn','referenceAddress','referenceSsno','referenceInvoice','referenceDescription','referenceWrittenAmount','sellerText','sourceKind','referenceWarnings','monthSourcePeriod','monthTargetPeriod','bankLines','customer','vkn','address','taxOffice','description','notes','noteLines','lineItems','taxType','scenario','withholdingCode','withholdingRate','withholdingReason','ssno','logoArpCode','logoServiceCode','logoGlCode'])if(old[key]!==undefined)next[key]=old[key];if(old.sourcePeriod!==r.sourcePeriod||old.sourceAmountCents!==r.sourceAmountCents||old.currency!==r.currency){const samePeriod=old.sourcePeriod===r.sourcePeriod;next.manualEdited=samePeriod&&old.manualEdited===true;next.referenceManuallySelected=samePeriod&&old.referenceManuallySelected===true;if(next.manualEdited&&next.lineItems?.length===1){next.lineItems=next.lineItems.map(l=>({...l,amountCents:r.amountCents,unitPrice:r.amountCents/100/l.quantity}));}next.referenceReviewed=false;next.changeConfirmed=false;}}
+          next.removed=!!old?.removed;return next;});
+        project.removedKeys=project.rows.filter(r=>r.removed).map(deletionKey);
         project.source={name:workbookName,sheet:sheetName,column:window.XLSX.utils.encode_col(result.binding.column),header:result.binding.header,period:project.period};reconcile();notice(result.rows.length+' fatura satırı hazırlandı. '+result.counts.earchive+' E-Arşiv, '+result.counts.red+' kırmızı hücre ve '+result.counts.zero+' sıfır tutar dışarıda.');
       }catch(error){project.rows.forEach(r=>{r.sourcePeriod='';r.amountCents=null;r.changeConfirmed=false;});save();render();notice(error.message,true);}
     }
@@ -633,7 +700,7 @@
           const issue=xmlReviewIssue(row,ref);
           if(issue)throw Error(issue);
           const sourceXml=decodeXmlBytes(await file.arrayBuffer());
-          const response=await fetch('/api/izibiz/PUSULA/draft',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({sourceXml,sourceInvoice:ref.invoiceNo,customerVkn:row.vkn,issueDate:date,amountCents:source.amountCents,lineAmounts:row.lineItems.map(line=>line.amountCents),excelSsno:source.ssno,referenceSsno:ref.ssno,ssnoChangeReviewed:row.referenceManuallySelected===true,confirmed:true})});
+          const response=await fetch('/api/izibiz/PUSULA/draft',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({sourceXml,sourceInvoice:ref.invoiceNo,customerVkn:row.vkn,issueDate:date,amountCents:source.amountCents,lineAmounts:row.lineItems.map(line=>line.amountCents),excelSsno:source.ssno,referenceSsno:ref.ssno,ssnoChangeReviewed:row.referenceManuallySelected===true,hospitalSourceApproved:!!(row.newHospital&&row.hospitalSource&&row.referenceManuallySelected&&!hospitalApprovalDue(row,date)),confirmed:true})});
           let result;try{result=await response.json();}catch{throw Error('İzibiz yanıtı alınamadı; yeniden denemeden önce taslakları kontrol edin.');}
           if(!response.ok||result.state!=='verified')throw Error(result.error||'İzibiz sonucu doğrulanamadı; yeniden denemeden önce taslakları kontrol edin.');
           const stateKey=project.period+':'+row.referenceInvoice;draftChecks.set(stateKey,(draftChecks.get(stateKey)||0)+1);draftStates.set(stateKey,'verified');draftSelection.delete(row.id);draftMessage=row.customer+' için İzibiz taslağı doğrulandı.';notice(draftMessage);
@@ -641,7 +708,13 @@
       }catch(error){draftMessage=error.message||'Taslak işlemi doğrulanamadı.';notice(draftMessage,true);for(const row of chosen)if(draftSelection.has(row.id))await checkDraftState(row);}finally{setBusy(false);renderRows();}
     };
     $('siInvoiceDate').onchange=()=>{const input=$('siInvoiceDate').value,date=inputDate(input);if(input&&!date){notice('Geçerli bir tarih seç.',true);return;}project.invoiceDate=date;if(date)project.period=date.slice(0,7);if(workbook)rebuild();else{reconcile();if(project.rows.length&&project.rows.some(r=>r.sourcePeriod!==project.period))notice('Bu ayın güncel Excel’ini ekle. Eski ayın tutarları kullanılmaz.',true);}save();render();};
-    async function loadWorkbook(file){if(!file||busy)return;if(!/\.xlsx?$/i.test(file.name)||file.size>25*1024*1024){notice('25 MB’tan küçük .xls veya .xlsx dosyası seç.',true);return;}setBusy(true);try{const bytes=await file.arrayBuffer(),next=window.XLSX.read(bytes,{type:'array',cellStyles:true,cellFormula:true});workbook=next;workbookName=file.name;await store('write','workbook',{name:file.name,data:bytes});rebuild();render();}catch(error){notice(error.message||'Excel okunamadı.',true);}finally{setBusy(false);}}
+    async function loadWorkbook(file){if(!file||busy)return;if(!/\.xlsx?$/i.test(file.name)||file.size>25*1024*1024){notice('25 MB’tan küçük .xls veya .xlsx dosyası seç.',true);return;}setBusy(true);try{const bytes=await file.arrayBuffer(),next=window.XLSX.read(bytes,{type:'array',cellStyles:true,cellFormula:true});let prepared;
+        if(validDate(project.invoiceDate,project.period)){
+          const sheetName=chooseSheet(next),sheet=next.Sheets[sheetName];
+          prepared={sheetName,result:importSheet(sheet,columns(sheet),window.XLSX)};
+        }
+        await store('write','workbook',{name:file.name,data:bytes});
+        workbook=next;workbookName=file.name;rebuild(prepared);render();}catch(error){notice(error.message||'Excel okunamadı.',true);}finally{setBusy(false);}}
     async function readPdf(file){
       if(/\.xml$/i.test(file.name))return parseXmlReference(decodeXmlBytes(await file.arrayBuffer()),file.name);
       const task=window.pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}),doc=await task.promise,pages=[];
@@ -687,12 +760,21 @@
     function openDetail(id){const row=project.rows.find(r=>r.id===id);if(!row||row.removed)return;editId=id;draft=JSON.parse(JSON.stringify(row));const form=$('siDetailForm');$('siDetailTitle').textContent=draft.customer;$('siDetailSource').textContent='EXCEL SATIRI '+row.sourceRow+' · KONTROL AMAÇLI';$('siDetailDate').textContent=displayDate(project.invoiceDate)||'Tarih seçilmedi';
       for(const name of editableFields)form.elements[name].value=draft[name]||(['taxType'].includes(name)?'sale':'');
       $('siSourceIdentity').textContent='Excel ticari unvanı: '+(draft.excelCustomer||draft.customer)+(draft.referenceDate?' · Önceki fatura: '+displayDate(draft.referenceDate):'');
-      const candidates=matchReference({...row,referenceReviewed:false},references,project.period).candidates.map(c=>c.ref).filter(ref=>(ref.invoiceDate===previousPeriod(project.period)+'-01'||ref.sourceKind==='xml'));$('siCandidateList').innerHTML=candidates.length&&(candidates.length>1||!row.referencePdf)?'<details><summary>'+(!row.referencePdf?'Kaynak eşleşmesini incele':'Kaynak eşleşmesini incele')+'</summary><p>Adres, SS NO, hizmet açıklaması ve fatura türüne bakarak seç. Aynı vergi numarasındaki farklı şubeler birleştirilmez.</p>'+candidates.map(ref=>'<button class="si-candidate" type="button" data-si-choose="'+escape(ref.name)+'">'+escape(ref.title)+'<small>VKN '+escape(ref.vkn)+' · SS NO '+escape(ref.ssno||'Belirtilmemiş')+' · Matrah '+money(ref.amountCents)+' · '+(ref.taxType==='withholding'?'Tevkifat':ref.taxType==='basic'?'Temel - Satış':'Ticari - Satış')+'</small><small>'+escape(ref.address)+'</small><small>'+escape(ref.lineItems.map(l=>l.description).join(' / '))+'</small></button>').join('')+'</details>':!row.referencePdf?'<p>Bu unvan için '+escape(periodLabel(previousPeriod(project.period)))+' belgeyi bulunamadı. XML alanına eklediğinde bilgiler otomatik hazırlanır.</p>':'';
+      const candidates=matchReference({...row,referenceReviewed:false},references,project.period).candidates.map(c=>c.ref).filter(ref=>(ref.invoiceDate===previousPeriod(project.period)+'-01'||ref.sourceKind==='xml'));
+      if(row.amountCents>0&&(!row.referencePdf||row.hospitalSource)){
+        const known=new Set(candidates);
+        for(const ref of references)if(!known.has(ref)&&ref.invoiceDate.slice(0,7)!==previousPeriod(project.period)&&eligibleHospitalSource(row,ref))candidates.push(ref);
+      }$('siCandidateList').innerHTML=candidates.length&&(candidates.length>1||!row.referencePdf)?'<details><summary>'+(!row.referencePdf?'Kaynak eşleşmesini incele':'Kaynak eşleşmesini incele')+'</summary><p>Adres, SS NO, hizmet açıklaması ve fatura türüne bakarak seç. Aynı vergi numarasındaki farklı şubeler birleştirilmez.</p>'+candidates.map(ref=>'<button class="si-candidate" type="button" data-si-choose="'+escape(ref.name)+'">'+escape(ref.title)+'<small>'+escape(displayDate(ref.invoiceDate))+' · '+escape(ref.invoiceNo)+' · VKN '+escape(ref.vkn)+' · SS NO '+escape(ref.ssno||'Belirtilmemiş')+' · Matrah '+money(ref.amountCents)+' · '+(ref.taxType==='withholding'?'Tevkifat':ref.taxType==='basic'?'Temel - Satış':'Ticari - Satış')+'</small><small>'+escape(ref.address)+'</small><small>'+escape(ref.lineItems.map(l=>l.description).join(' / '))+'</small></button>').join('')+'</details>':!row.referencePdf?'<p>Bu unvan için '+escape(periodLabel(previousPeriod(project.period)))+' eşleşmesi bulunamadı. Hastaneye ait e-Fatura XML’ini mevcut dosyalara ekleyin ve bu satırdan kontrol edin.</p>':'';
       const ref=references.find(r=>r.name===row.referencePdf);$('siSourceHeading').textContent=ref?.sourceKind==='xml'?'Önceki ay · XML’den PDF görünümü':'Önceki ay · Özgün PDF';$('siRawText').textContent=ref?.rawText||'';$('siDownloadXml').hidden=ref?.sourceKind!=='xml';$('siOpenReference').disabled=!pdfs.some(f=>f.name===row.referencePdf);renderLineEditor();renderNoteEditor();refreshDetail();if(!$('siDetail').open)$('siDetail').showModal();renderPreviews();
     }
-    $('siRows').onclick=e=>{const pick=e.target.closest('[data-si-draft-select]');if(pick){const row=project.rows.find(r=>r.id===pick.dataset.siDraftSelect);if(!row||row.removed||!ready(row))return;draftMessage='';if(draftSelection.has(row.id))draftSelection.delete(row.id);else if(draftSelection.size<2){draftSelection.add(row.id);checkDraftState(row);}else notice('İlk deneme için en fazla iki fatura seçilebilir.',true);renderRows();return;}const detail=e.target.closest('[data-si-detail]');if(detail){openDetail(detail.dataset.siDetail);return;}const button=e.target.closest('[data-si-remove],[data-si-restore],[data-si-accept]');if(!button)return;const row=project.rows.find(r=>r.id===(button.dataset.siRemove||button.dataset.siRestore||button.dataset.siAccept));if(!row)return;if(button.hasAttribute('data-si-accept')){if(problems(row).length){openDetail(row.id);return;}row.changeConfirmed=true;row.referenceReviewed=true;row.matchVerified=true;}else{row.removed=button.hasAttribute('data-si-remove');const id=deletionKey(row);project.removedKeys=project.removedKeys.filter(k=>k!==id);if(row.removed){project.removedKeys.push(id);lastRemovedId=row.id;notice('Satır silindi. Hemen alttaki Geri al düğmesiyle geri getirebilirsin.');}}save();renderRows();};
+    $('siRows').onclick=e=>{const approval=e.target.closest('[data-si-approve-hospital]');
+      if(approval){const row=project.rows.find(r=>r.id===approval.dataset.siApproveHospital);if(!row||row.removed||!hospitalApprovalDue(row,project.invoiceDate)||problems(row).length)return;
+        row.hospitalApproval=hospitalReviewKey(row,project.invoiceDate);row.changeConfirmed=true;save();renderRows();return;}
+      const pick=e.target.closest('[data-si-draft-select]');if(pick){const row=project.rows.find(r=>r.id===pick.dataset.siDraftSelect);if(!row||row.removed||!ready(row))return;draftMessage='';if(draftSelection.has(row.id))draftSelection.delete(row.id);else if(draftSelection.size<2){draftSelection.add(row.id);checkDraftState(row);}else notice('İlk deneme için en fazla iki fatura seçilebilir.',true);renderRows();return;}const detail=e.target.closest('[data-si-detail]');if(detail){openDetail(detail.dataset.siDetail);return;}const button=e.target.closest('[data-si-remove],[data-si-restore],[data-si-accept]');if(!button)return;const row=project.rows.find(r=>r.id===(button.dataset.siRemove||button.dataset.siRestore||button.dataset.siAccept));if(!row)return;if(button.hasAttribute('data-si-accept')){if(problems(row).length){openDetail(row.id);return;}row.changeConfirmed=true;row.referenceReviewed=true;row.matchVerified=true;}else{row.removed=button.hasAttribute('data-si-remove');const id=deletionKey(row);project.removedKeys=project.removedKeys.filter(k=>k!==id);if(row.removed){project.removedKeys.push(id);lastRemovedId=row.id;notice('Satır silindi. Hemen alttaki Geri al düğmesiyle geri getirebilirsin.');}}save();renderRows();};
     $('siUndoLast').onclick=()=>{const row=project.rows.find(r=>r.id===lastRemovedId&&r.removed);if(!row)return;row.removed=false;project.removedKeys=project.removedKeys.filter(k=>k!==deletionKey(row));lastRemovedId=null;save();renderRows();notice('Satır geri alındı.');};
-    $('siCandidateList').onclick=e=>{const b=e.target.closest('[data-si-choose]');if(!b)return;const ref=references.find(r=>r.name===b.dataset.siChoose),index=project.rows.findIndex(r=>r.id===editId);if(!ref||index<0)return;project.rows[index]={...applyReference(project.rows[index],ref),referenceManuallySelected:true,matchVerified:true,manualEdited:false,candidateNames:[]};save();reconcile();openDetail(editId);};
+    $('siCandidateList').onclick=e=>{const b=e.target.closest('[data-si-choose]');if(!b)return;const ref=references.find(r=>r.name===b.dataset.siChoose),index=project.rows.findIndex(r=>r.id===editId);if(!ref||index<0)return;const current=project.rows[index],exceptional=ref.invoiceDate.slice(0,7)!==previousPeriod(project.period);
+      if(exceptional&&!eligibleHospitalSource(current,ref))return;
+      project.rows[index]={...applyReference(current,ref),newHospital:current.newHospital||exceptional,hospitalSource:exceptional,hospitalApproval:'',referenceManuallySelected:true,matchVerified:true,manualEdited:false,candidateNames:[]};save();reconcile();openDetail(editId);};
     $('siDetailForm').addEventListener('input',()=>{readDraft();refreshDetail();});$('siDetailForm').addEventListener('change',()=>{readDraft();refreshDetail();});
     $('siRememberRow').onclick=()=>{if(!draft)return;readDraft();try{const saved={};for(const name of editableFields)saved[name]=draft[name];saved.lineItems=draft.lineItems;saved.noteLines=draft.noteLines;storage.setItem('pusula_sales_row_memory_v1:'+deletionKey(draft),JSON.stringify(saved));notice('Bu satırın bilgileri bu tarayıcıda hafızaya kaydedildi.');}catch{notice('Satır hafızaya kaydedilemedi.',true);}};
     $('siRecallRow').onclick=()=>{if(!draft)return;try{const raw=storage.getItem('pusula_sales_row_memory_v1:'+deletionKey(draft));if(!raw){notice('Bu Excel satırı için kayıtlı bilgi bulunamadı.',true);return;}const saved=JSON.parse(raw);for(const name of editableFields)if(typeof saved[name]==='string')draft[name]=clean(saved[name],4000);if(Array.isArray(saved.lineItems))draft.lineItems=saved.lineItems;if(Array.isArray(saved.noteLines))draft.noteLines=saved.noteLines;draft.referenceReviewed=false;draft.matchVerified=false;draft.changeConfirmed=false;for(const name of editableFields)$('siDetailForm').elements[name].value=draft[name]||(name==='taxType'?'sale':'');renderLineEditor();renderNoteEditor();readDraft();refreshDetail();notice('Hafıza geri alındı. Excel tutarı korunuyor; bilgileri yeniden kontrol edin.');}catch{notice('Satır hafızası okunamadı.',true);}};
@@ -708,7 +790,7 @@
     $('siClear').onclick=async()=>{if(busy||!await confirmAction('Tümünü Temizle','Bu sayfadaki Excel, XML/PDF dosyaları, hazırlanan faturalar, silinen satırlar, arama ve tarih tamamen temizlenecek.'))return;setBusy(true);try{await store('clear');storage.removeItem(key);originalReadFailed=false;project=empty();workbook=null;workbookName='';sheetName='';pdfs=[];references=[];pdfErrors=[];draft=null;editId=null;lastRemovedId=null;filter='all';previewToken++;clearTimeout(previewTimer);sourcePreviewName='';$('siSearch').value='';for(const id of ['siWorkbookFile','siPdfFiles','siBackupFile'])$(id).value='';for(const id of ['siSourcePages','siDraftPages','siRawText','siCandidateList'])$(id).replaceChildren();page.querySelectorAll('[data-si-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.siFilter==='all')));if($('siDetail').open)$('siDetail').close();save();render();notice('Bu sayfadaki dosyalar ve hazırlık tamamen temizlendi.');}catch(error){notice('Temizleme tamamlanamadı: '+error.message,true);}finally{setBusy(false);render();}};
     try{const raw=storage.getItem(key);if(raw)project=readBackup(JSON.parse(raw));}catch{originalReadFailed=true;notice('Önceki hazırlık okunamadı. Mevcut kayıt üzerine yazılmadı; hazırlık yedeğini açabilirsin.',true);}
     try{setTheme(storage.getItem('pusula_sales_preparation_theme')||'dark');page.querySelector('.si-help').open=storage.getItem('pusula_sales_help_open')==='1';}catch{setTheme('dark');}render();setBusy(true);
-    (async()=>{try{const [saved,files]=await Promise.all([store('read','workbook'),store('read','PUSULA')]);if(saved?.data){workbook=window.XLSX.read(saved.data,{type:'array',cellStyles:true,cellFormula:true});workbookName=saved.name;}pdfs=(files||[]).map(f=>f instanceof Blob&&typeof f.name==='string'?f:f?.data instanceof ArrayBuffer?new File([f.data],f.name,{type:f.type||'application/pdf',lastModified:f.lastModified}):null).filter(Boolean);if(pdfs.length)await parseFiles();if(workbook&&project.rows.length)rebuild();else render();}catch{notice('Kaynak dosyalar bu cihazda açılamadı; hazırlık kayıtları korunuyor.',true);}finally{setBusy(false);}})();
+    (async()=>{try{const [saved,files]=await Promise.all([store('read','workbook'),store('read','PUSULA')]);if(saved?.data){workbook=window.XLSX.read(saved.data,{type:'array',cellStyles:true,cellFormula:true});workbookName=saved.name;}pdfs=(files||[]).map(f=>f instanceof Blob&&typeof f.name==='string'?f:f?.data instanceof ArrayBuffer?new File([f.data],f.name,{type:f.type||'application/pdf',lastModified:f.lastModified}):null).filter(Boolean);if(pdfs.length)await parseFiles();if(workbook&&validDate(project.invoiceDate,project.period))rebuild();else render();}catch{notice('Kaynak dosyalar bu cihazda açılamadı; hazırlık kayıtları korunuyor.',true);}finally{setBusy(false);}})();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
