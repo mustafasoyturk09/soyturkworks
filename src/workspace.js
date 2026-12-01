@@ -46,11 +46,11 @@
     const aside=document.querySelector('aside');
     if(aside){
       if(window.SW_CONTEXT){const follow=document.createElement('a');follow.className='nav-item';follow.href='/workspace/'+companyId+'/takip/';follow.innerHTML='<svg class="nav-home-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4"/></svg> Gelen E-Fatura İzibiz';follow.style.textDecoration='none';const expenses=document.createElement('a');expenses.className='nav-item';expenses.href='/workspace/'+companyId+'/masraf/';expenses.innerHTML='<svg class="nav-home-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3ZM9 7h6M9 11h6M9 15h3"/></svg> Masraf Fişleri';expenses.style.textDecoration='none';const incoming=aside.querySelector('[data-page=efatura]');if(incoming)incoming.after(follow,expenses);else aside.querySelector('nav')?.prepend(follow,expenses);}
-      const box=document.createElement('section');box.className='sw-workspace-card';
-      const label=document.createElement('span');label.textContent='AKTİF FİRMA';
+      const box=document.createElement(window.SW_CONTEXT?'button':'section');box.className='sw-workspace-card';
+      if(window.SW_CONTEXT){box.type='button';box.setAttribute('aria-label','Firma de?i?tir');box.addEventListener('click',openCompanyPicker);}
+      const label=document.createElement('span');label.textContent='AKT?F F?RMA';
       const title=document.createElement('strong');title.textContent=names[companyId];
       box.append(label,title);
-      if(window.SW_CONTEXT){const change=document.createElement('a');change.href='/companies';change.textContent='Firma değiştir ↗';change.addEventListener('click',event=>{if(!confirm('Firma seçimine dönülsün mü? Açık PDF ve Excel dosyaların bu ekranda tutulur; gerekiyorsa önce çıktını indir. Kaydedilmiş kayıtların korunur.'))event.preventDefault();});box.append(change);}
       aside.querySelector('nav')?.before(box);
       const foot=aside.querySelector('.sidebar-foot');if(foot){const legacy=document.createElement('button');legacy.type='button';legacy.textContent='Eski yerel kayıtları aktar';legacy.onclick=legacyDialog;foot.append(legacy);if(window.SW_CONTEXT){const account=document.createElement('a');account.href='/account';account.textContent='Hesabım';const out=document.createElement('button');out.type='button';out.textContent='Çıkış yap';out.onclick=logout;foot.append(account,out);}}
     }
@@ -71,6 +71,28 @@
       const page=document.getElementById('page-yevmiye');if(page){const note=document.createElement('div');note.className='sw-configuration-note';note.setAttribute('role','status');note.textContent=names[companyId]+' için doğrulanmış hesap planı henüz tanımlı değil. Başka firmanın kodları kullanılmaz. Hesap kodları tanımlanmadan muhasebe çıktısı oluşturulamaz.';page.querySelector('header')?.after(note);}
     }
     if(window.SW_CONTEXT){let verifying=false;const check=async()=>{if(verifying||document.hidden)return;verifying=true;try{const r=await fetch('/api/session',{cache:'no-store'});if(r.ok){const session=await r.json();if(!session.account)location.replace('/login');else if(!session.companies.some(c=>c.id===companyId&&c.active&&!c.deleted))location.replace('/companies');}}catch{}finally{verifying=false;}};document.addEventListener('visibilitychange',check);window.addEventListener('pageshow',check);setInterval(check,120000);}
+  }
+  async function openCompanyPicker(){
+    let dialog=document.getElementById('swCompanyPicker');
+    if(!dialog){
+      dialog=document.createElement('dialog');dialog.id='swCompanyPicker';dialog.className='sw-company-picker';
+      const heading=document.createElement('h2');heading.textContent='Hangi firmaya ge?mek istiyorsunuz?';
+      const note=document.createElement('p');note.textContent='A??k dosyalar ve kaydedilmemi? i?lemler bu sayfada kal?r.';
+      const list=document.createElement('div');list.className='sw-company-options';list.setAttribute('aria-live','polite');
+      const close=document.createElement('button');close.type='button';close.className='sw-company-close';close.textContent='Vazge?';close.onclick=()=>dialog.close();
+      dialog.append(heading,note,list,close);document.body.append(dialog);
+      dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
+    }
+    const list=dialog.querySelector('.sw-company-options');list.textContent='Firmalar y?kleniyor?';dialog.showModal();
+    try{
+      const response=await fetch('/api/session',{cache:'no-store',credentials:'same-origin'});
+      if(!response.ok)throw Error();
+      const session=await response.json();
+      const companies=(session.companies||[]).filter(c=>c.id!==companyId&&c.active&&!c.deleted&&Object.hasOwn(names,c.id));
+      list.replaceChildren();
+      if(!companies.length){list.textContent='Ge?i? yap?labilecek ba?ka firma bulunamad?.';return;}
+      for(const company of companies){const link=document.createElement('a');link.href='/workspace/'+encodeURIComponent(company.id)+'/';link.textContent=names[company.id];list.append(link);}
+    }catch{list.textContent='Firmalar y?klenemedi. L?tfen tekrar deneyin.';}
   }
   function legacyDialog(){
     let dialog=document.getElementById('swLegacyDialog');if(dialog){dialog.showModal();return;}
