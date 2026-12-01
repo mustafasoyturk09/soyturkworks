@@ -740,9 +740,9 @@
   .nav-home-icon{ width:14px; height:14px; flex-shrink:0; }
   aside nav .nav-item{gap:5px;padding-left:4px;padding-right:4px;white-space:nowrap}
   aside nav .nav-item.active{font-weight:400}
-  aside nav:has(.nav-item.active) .nav-item:not(.active):not(.disabled) .sw-nav-text{filter:blur(.45px);opacity:.7}
-  aside nav:has(.nav-item.active) .nav-item:not(.active):not(.disabled) .nav-home-icon{background:transparent;box-shadow:none;opacity:.6}
   @media (hover:hover){
+    aside nav:hover:not(:has(.nav-item:not(.disabled):hover)) .nav-item:not(.disabled) .sw-nav-text{filter:blur(.45px);opacity:.7}
+    aside nav:hover:not(:has(.nav-item:not(.disabled):hover)) .nav-item:not(.disabled) .nav-home-icon{background:transparent;box-shadow:none;opacity:.6}
     aside nav:has(.nav-item:not(.disabled):hover) .nav-item:not(:hover):not(.disabled) .sw-nav-text{filter:blur(.45px);opacity:.7}
     aside nav:has(.nav-item:not(.disabled):hover) .nav-item:not(:hover):not(.disabled) .nav-home-icon{background:transparent;box-shadow:none;opacity:.6}
     aside nav:has(.nav-item:not(.disabled):hover) .nav-item:hover .sw-nav-text{filter:none;opacity:1}
