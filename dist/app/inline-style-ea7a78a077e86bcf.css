@@ -39,6 +39,8 @@
   nav{display:flex; flex-direction:column; gap:4px;}
   .nav-label{font-size:10.5px; text-transform:uppercase; letter-spacing:.12em; color:#7686a3; margin:18px 10px 6px;}
   .nav-item{display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; font-size:13.5px; color:#c6d1e3; cursor:pointer; border:1px solid transparent;}
+  @media (hover:hover){aside .nav-item:not(.disabled):hover{background:rgba(184,134,46,.13);border-color:rgba(184,134,46,.35);color:#f6e9cf;animation:sw-nav-hover .22s ease-out} @keyframes sw-nav-hover{0%,100%{transform:translateX(0)} 35%{transform:translateX(2px)} 70%{transform:translateX(-1px)}}}
+  @media (prefers-reduced-motion:reduce){aside .nav-item:hover{animation:none!important}}
   .nav-item.active{background:rgba(184,134,46,.16); border-color:rgba(184,134,46,.35); color:#f6e9cf; font-weight:600;}
   .nav-item.disabled{color:#56637f; cursor:default;}
   .nav-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0;}
