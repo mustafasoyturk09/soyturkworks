@@ -740,7 +740,15 @@
   .nav-home-icon{ width:14px; height:14px; flex-shrink:0; }
   aside nav .nav-item{gap:5px;padding-left:4px;padding-right:4px;white-space:nowrap}
   aside nav .nav-item.active{font-weight:400}
-  @media (hover:hover){aside nav:has(.nav-item:not(.disabled):hover) .nav-item:not(.active):not(:hover):not(.disabled) .sw-nav-text{filter:blur(.35px);opacity:.8}}
+  aside nav:has(.nav-item.active) .nav-item:not(.active):not(.disabled) .sw-nav-text{filter:blur(.45px);opacity:.7}
+  aside nav:has(.nav-item.active) .nav-item:not(.active):not(.disabled) .nav-home-icon{background:transparent;box-shadow:none;opacity:.6}
+  @media (hover:hover){
+    aside nav:has(.nav-item:not(.disabled):hover) .nav-item:not(:hover):not(.disabled) .sw-nav-text{filter:blur(.45px);opacity:.7}
+    aside nav:has(.nav-item:not(.disabled):hover) .nav-item:not(:hover):not(.disabled) .nav-home-icon{background:transparent;box-shadow:none;opacity:.6}
+    aside nav:has(.nav-item:not(.disabled):hover) .nav-item:hover .sw-nav-text{filter:none;opacity:1}
+    aside nav:has(.nav-item:not(.disabled):hover) .nav-item:hover .nav-home-icon{background:var(--nav-icon-glow,#8ca8cb);box-shadow:0 0 10px 2px var(--nav-icon-glow,#8ca8cb);opacity:1}
+    aside nav:has(.nav-item:not(.disabled):hover) .nav-item.active:not(:hover){background:transparent;border-color:transparent;box-shadow:none;color:#c6d1e3}
+  }
   aside nav .nav-home-icon{border-radius:4px;background:var(--nav-icon-glow,#8ca8cb);box-shadow:0 0 10px 2px var(--nav-icon-glow,#8ca8cb);color:#e9f3ff}
   aside nav [data-page="efatura"]{--nav-icon-glow:#429bf088}
   aside nav a[href*="/takip/"]{--nav-icon-glow:#ad70ed88}
