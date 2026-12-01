@@ -46,12 +46,12 @@
       "sha256": "de4a7661b2d1553918b5fe70b2c39aad939857b61a201a9b176fa48cea03c018"
     },
     {
-      "file": "app/inline-style-57109452258c6ef2.css",
-      "sha256": "57109452258c6ef2b30200af80edc7e594e79a17f53232655160b955791e3d50"
-    },
-    {
       "file": "app/inline-style-5b1ac1266f60f414.css",
       "sha256": "5b1ac1266f60f41420069919059d84a8346b7e79389b0f5b0225ac77e55399ab"
+    },
+    {
+      "file": "app/inline-style-7db60dbd6ad07d82.css",
+      "sha256": "7db60dbd6ad07d8216a21fc595a11bc7bae61e0688f19ebbf2e051e0109a762e"
     },
     {
       "file": "app/izibiz.css",
@@ -74,8 +74,8 @@
       "sha256": "bc937a7477242263402010aae265b937bad2580323e2df281814953395544965"
     },
     {
-      "file": "app/portable-template-13d46d564e4df219.json",
-      "sha256": "13d46d564e4df219b061d2943160fbdd98dc0cbc626bad6daa07f36d74f060ac"
+      "file": "app/portable-template-881ae127fb02b4a9.json",
+      "sha256": "881ae127fb02b4a9155f79a7954ddd3b328bb4c7b92a1562303689732d81a314"
     },
     {
       "file": "app/runtime.js",
@@ -111,7 +111,7 @@
     },
     {
       "file": "app/workspace.js",
-      "sha256": "fade877dfd83ac6e55426e2b6f2c8db1130bfaa92e682282db8046195cc6511c"
+      "sha256": "4dc1e833fcbac5141546f801cab1e0d0afa56746bfff5acf86d856f2b75f9020"
     },
     {
       "file": "assets/brand/apple-touch-icon.png",
@@ -299,7 +299,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "5fce39ef25615b7c61c0bcd77bb04083917c0be88b54a8a04cf94c7eeab6de9d"
+      "sha256": "88acf76befd6cbba3bbd5213b83a44232858be2818f1ea2ffe43b756ea67c509"
     },
     {
       "file": "manifest.webmanifest",
@@ -307,7 +307,7 @@
     },
     {
       "file": "portal/index.html",
-      "sha256": "d703d876f0f87d9c1b45820a027d014079290163765ccbeb845c2be08faa479a"
+      "sha256": "6092da5cd1e96049ef259200ee1d4b5deeab7af532b173edfd2703e06d78957d"
     },
     {
       "file": "portal/passkeys.js",

@@ -46,6 +46,12 @@
     const aside=document.querySelector('aside');
     if(aside){
       if(window.SW_CONTEXT){const follow=document.createElement('a');follow.className='nav-item';follow.href='/workspace/'+companyId+'/takip/';follow.innerHTML='<svg class="nav-home-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4"/></svg> Gelen E-Fatura İzibiz';follow.style.textDecoration='none';const expenses=document.createElement('a');expenses.className='nav-item';expenses.href='/workspace/'+companyId+'/masraf/';expenses.innerHTML='<svg class="nav-home-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3ZM9 7h6M9 11h6M9 15h3"/></svg> Masraf Fişleri';expenses.style.textDecoration='none';const incoming=aside.querySelector('[data-page=efatura]');if(incoming)incoming.after(follow,expenses);else aside.querySelector('nav')?.prepend(follow,expenses);}
+      aside.querySelectorAll('nav .nav-item').forEach(item=>{
+        for(const node of [...item.childNodes]){
+          if(node.nodeType!==Node.TEXT_NODE||!node.textContent.trim())continue;
+          const label=document.createElement('span');label.className='sw-nav-text';label.textContent=node.textContent.trim();node.replaceWith(label);
+        }
+      });
       const box=document.createElement(window.SW_CONTEXT?'button':'section');box.className='sw-workspace-card';
       if(window.SW_CONTEXT){box.type='button';box.setAttribute('aria-label','Firma değiştir');box.addEventListener('click',openCompanyPicker);}
       const label=document.createElement('span');label.textContent='AKTİF FİRMA';
