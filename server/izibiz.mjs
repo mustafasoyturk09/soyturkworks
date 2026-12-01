@@ -1,7 +1,7 @@
 import {randomBytes, createCipheriv, createDecipheriv, createHmac, timingSafeEqual} from 'node:crypto';
-import {sourceInvoiceIdentity,prepareSingleLineDraft,draftPayableCents} from './sales-draft-ubl.mjs';
-import {reserveDraft,finishDraft,draftState} from './sales-draft-lock.mjs';
-import {loadDraftOnly} from './izibiz-draft-soap.mjs';
+import {sourceInvoiceIdentity,prepareInvoiceDraft,draftPayableCents} from './sales-draft-ubl.mjs';
+import {reserveDraft,finishDraft,draftState,reconcileDraft} from './sales-draft-lock.mjs';
+import {loadDraftOnly,lookupDraft} from './izibiz-draft-soap.mjs';
 
 const ORIGIN='https://api.izibiz.com.tr';
 const error=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
@@ -97,7 +97,11 @@ export class IzibizConnector {
     const saved=await this.storage.get('izibiz:config:'+company);
     if(action==='draft-status'&&method==='POST'){
       if(company!=='PUSULA')error('Firma bulunamadı.',403);
-      const state=await draftState(this.storage,{company,sourceInvoice:body.sourceInvoice,period:body.period});
+      const input={company,sourceInvoice:body.sourceInvoice,period:body.period};
+      let state=await draftState(this.storage,input);
+      if(saved&&['unknown','reserved'].includes(state)){
+        state=await reconcileDraft(this.storage,input,uuid=>lookupDraft({...this.unseal(company,saved),uuid,fetcher:this.fetcher}));
+      }
       return json({state,connected:!!saved});
     }
     if(action==='status'&&method==='GET')return json({connected:!!saved,company,configured:!!this.secret,...saved?{name:saved.name,identifier:saved.identifier}:{}});
@@ -120,21 +124,25 @@ export class IzibizConnector {
     const config=this.unseal(company,saved);
     if(action==='draft'&&method==='POST'){
       if(company!=='PUSULA'||body.confirmed!==true)error('Taslak için Pusula firması ve satır onayı gereklidir.',403);
-      const source=sourceInvoiceIdentity(body.sourceXml),date=String(body.issueDate||'');
+      let source;
+      try{source=sourceInvoiceIdentity(body.sourceXml);}catch(cause){error(cause.message,422);}
+      const date=String(body.issueDate||'');
       validPeriod(date,date);
       const previous=new Date(Date.UTC(Number(date.slice(0,4)),Number(date.slice(5,7))-2,15)).toISOString().slice(0,7);
       if(source.supplier!==config.identifier||source.customer!==body.customerVkn||source.id!==body.sourceInvoice||source.date.slice(0,7)!==previous)error('Kaynak fatura, alıcı veya dönem doğrulanamadı.',409);
-      const data={issueDate:date,amountCents:body.amountCents,uuid:'00000000-0000-4000-8000-000000000000'};
-      prepareSingleLineDraft(body.sourceXml,data);
+      const data={issueDate:date,amountCents:body.amountCents,lineAmounts:body.lineAmounts,uuid:'00000000-0000-4000-8000-000000000000'};
+      try{prepareInvoiceDraft(body.sourceXml,data);}catch(cause){error(cause.message,422);}
       const lock=await reserveDraft(this.storage,{company,sourceInvoice:source.id,period:date.slice(0,7)});
       try{
-        const xml=prepareSingleLineDraft(body.sourceXml,{...data,uuid:lock.uuid});
+        const xml=prepareInvoiceDraft(body.sourceXml,{...data,uuid:lock.uuid});
         const result=await loadDraftOnly({username:config.username,password:config.password,xml,uuid:lock.uuid,recipient:source.customer,issueDate:date,payableCents:draftPayableCents(xml),fetcher:this.fetcher});
         await finishDraft(this.storage,lock.key,result);
         return json({state:result.verified?'verified':'unknown',uuid:lock.uuid});
       }catch(cause){
-        const duplicate=cause?.duplicate===true;await finishDraft(this.storage,lock.key,{verified:false,duplicate});
-        return json({state:duplicate?'duplicate':'unknown',uuid:lock.uuid,error:duplicate?'İzibiz’de aynı alıcı, tarih ve tutarda kayıt var. Tekrar oluşturulmadı.':'İzibiz sonucu doğrulanamadı. Tekrar denemeden kayıtları kontrol edin.'},duplicate?409:502);
+        const duplicate=cause?.duplicate===true,beforeUpload=cause?.beforeUpload===true;
+        await finishDraft(this.storage,lock.key,{verified:false,duplicate,beforeUpload});
+        if(beforeUpload)return json({state:'none',error:cause.message},502);
+        return json({state:duplicate?'duplicate':'unknown',uuid:lock.uuid,error:duplicate?'İzibiz’de aynı alıcı, tarih ve tutarda kayıt var. Tekrar oluşturulmadı.':'Taslak yükleme sonucu doğrulanamadı'+(cause.providerCode||'')+'. Tekrar yükleme kapalı.'},duplicate?409:502);
       }
     }
     if(action==='list'&&method==='POST'){

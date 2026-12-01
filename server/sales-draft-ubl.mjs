@@ -19,9 +19,9 @@ export function draftPayableCents(xml){
   if(!Number.isSafeInteger(value)||value<=0)throw Error('Ödenecek tutar doğrulanamadı.');return value;
 }
 
-// Only the narrow, regular one-line case is currently supported. Unsupported
-// UBL structures fail closed; in particular a signed source is never submitted.
-export function prepareSingleLineDraft(xml, input){
+// Retain source line order and tax schemes. Only homogeneous VAT and a single
+// source withholding scheme can be recomputed without additional accounting input.
+export function prepareInvoiceDraft(xml, input){
   if(typeof xml!=='string'||xml.length>5_000_000||/<!DOCTYPE|<!ENTITY/i.test(xml)||XMLValidator.validate(xml)!==true)throw Error('Kaynak XML geçersiz.');
   if(!input||!/^\d{4}-\d{2}-\d{2}$/.test(input.issueDate)||new Date(input.issueDate).toISOString().slice(0,10)!==input.issueDate||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.uuid||'')||!Number.isSafeInteger(input.amountCents)||input.amountCents<=0)throw Error('Yeni fatura tarihi, kimliği veya tutarı geçersiz.');
   const parser=new XMLParser({ignoreAttributes:false,attributeNamePrefix:'@_',parseTagValue:false,trimValues:false});
@@ -29,20 +29,42 @@ export function prepareSingleLineDraft(xml, input){
   const one=(value)=>value&&!Array.isArray(value)&&typeof value==='object';
   const val=(node)=>typeof node==='object'?node?.['#text']:node;
   const set=(parent,key,value)=>{if(parent[key]===undefined)throw Error('Zorunlu UBL alanı eksik: '+key);if(one(parent[key]))parent[key]['#text']=value;else parent[key]=value;};
-  if(String(val(root['cbc:InvoiceTypeCode']))!=='SATIS'||String(val(root['cbc:DocumentCurrencyCode']))!=='TRY'||!one(root['cac:InvoiceLine'])||root['cac:WithholdingTaxTotal']||root['cac:AllowanceCharge'])throw Error('Bu fatura türü henüz desteklenmiyor.');
-  const line=root['cac:InvoiceLine'],tax=root['cac:TaxTotal'],lineTax=line['cac:TaxTotal'],mon=root['cac:LegalMonetaryTotal'];
-  if(!one(tax)||!one(lineTax)||!one(tax['cac:TaxSubtotal'])||!one(lineTax['cac:TaxSubtotal'])||!one(mon)||!one(line['cac:Price'])||!one(line['cac:Item'])||String(val(line['cbc:InvoicedQuantity'])).trim()!=='1'||line['cac:AllowanceCharge'])throw Error('Fatura yapısı otomatik hazırlamaya uygun değil.');
-  const subtotal=tax['cac:TaxSubtotal'],lineSubtotal=lineTax['cac:TaxSubtotal'],rate=Number(val(subtotal['cbc:Percent']));
-  if(!Number.isFinite(rate)||rate<0||rate>100||rate!==Number(val(lineSubtotal['cbc:Percent']))||String(val(subtotal['cac:TaxCategory']?.['cac:TaxScheme']?.['cbc:TaxTypeCode']))!=='0015')throw Error('KDV bilgisi doğrulanamadı.');
+  const type=val(root['cbc:InvoiceTypeCode']),profile=val(root['cbc:ProfileID']);
+  if((profile&&!['TEMELFATURA','TICARIFATURA'].includes(profile))||!['SATIS','TEVKIFAT'].includes(type)||val(root['cbc:DocumentCurrencyCode'])!=='TRY'||root['cac:AllowanceCharge'])throw Error('Bu fatura türü henüz desteklenmiyor.');
+  const sourceLines=root['cac:InvoiceLine'],lines=Array.isArray(sourceLines)?sourceLines:[sourceLines];
+  const tax=root['cac:TaxTotal'],mon=root['cac:LegalMonetaryTotal'],withholding=root['cac:WithholdingTaxTotal'];
+  const sub=t=>t?.['cac:TaxSubtotal'],code=t=>val(sub(t)?.['cac:TaxCategory']?.['cac:TaxScheme']?.['cbc:TaxTypeCode']);
+  const rate=t=>{const value=val(sub(t)?.['cbc:Percent']);return /^\d{1,3}(?:\.0+)?$/.test(value)?Number(value):NaN;};
+  const vatRate=rate(tax),withheldRate=rate(withholding);
+  if(!one(mon)||!one(tax)||!one(sub(tax))||code(tax)!=='0015'||!(vatRate>=0&&vatRate<=100))throw Error('KDV bilgisi doğrulanamadı.');
+  const withheld=type==='TEVKIFAT';
+  if(withheld?!(one(withholding)&&one(sub(withholding))&&/^6\d{2}$/.test(code(withholding))&&withheldRate>0&&withheldRate<=100):withholding!==undefined)throw Error('Kaynak tevkifat kodu veya oranı doğrulanamadı.');
   for(const k of ['cbc:AllowanceTotalAmount','cbc:ChargeTotalAmount','cbc:PrepaidAmount','cbc:PayableRoundingAmount'])if(mon[k]!==undefined&&Number(val(mon[k]))!==0)throw Error('İndirim veya ek tutar otomatik işlenemez.');
-  const amount=n=>(n/100).toFixed(2),net=input.amountCents,vat=Math.round(net*rate/100),gross=net+vat;
+  const net=input.amountCents,allocation=input.lineAmounts??(lines.length===1?[net]:[]);
+  if(!lines.length||!Array.isArray(allocation)||allocation.length!==lines.length||allocation.some(n=>!Number.isSafeInteger(n)||n<=0)||allocation.reduce((sum,n)=>sum+n,0)!==net||!Number.isSafeInteger(net*100))throw Error('Hizmet satırlarının tutarları Excel matrahına eşit olmalı.');
+  const originalNet=Number(val(mon['cbc:TaxExclusiveAmount']));
+  const notes=[root['cbc:Note']||[]].flat();
+  if(Math.round(originalNet*100)!==net&&notes.some(note=>/^\s*#?yaln[ıi]z\b/iu.test(String(val(note)))))throw Error('Kaynak XML notunda eski tutar yazıyla belirtilmiş. Tutar değiştiği için taslak kontrol gerektiriyor.');
+  const amount=n=>(n/100).toFixed(2);
+  function updateTax(t,base,value){
+    set(t,'cbc:TaxAmount',amount(value));set(sub(t),'cbc:TaxableAmount',amount(base));set(sub(t),'cbc:TaxAmount',amount(value));
+  }
+  let vat=0,retained=0;
+  for(const [index,line] of lines.entries()){
+    const lineTax=line?.['cac:TaxTotal'],lineWithheld=line?.['cac:WithholdingTaxTotal'];
+    if(!one(line)||!one(line['cac:Price'])||!one(line['cac:Item'])||!one(lineTax)||!one(sub(lineTax))||rate(lineTax)!==vatRate||(code(lineTax)&&code(lineTax)!=='0015')||String(val(line['cbc:InvoicedQuantity'])).trim()!=='1'||line['cac:AllowanceCharge'])throw Error('Hizmet satırının miktarı, KDV bilgisi veya indirimi doğrulanamadı.');
+    if(typeof val(line['cac:Item']['cbc:Name'])!=='string'||!val(line['cac:Item']['cbc:Name']).trim())throw Error('Kaynak hizmet açıklaması eksik.');
+    if(withheld?(!one(lineWithheld)||!one(sub(lineWithheld))||code(lineWithheld)!==code(withholding)||rate(lineWithheld)!==withheldRate):lineWithheld!==undefined)throw Error('Satırın tevkifat bilgileri fatura toplamıyla uyuşmuyor.');
+    const base=allocation[index],lineVat=Math.round(base*vatRate/100);
+    set(line,'cbc:LineExtensionAmount',amount(base));set(line['cac:Price'],'cbc:PriceAmount',amount(base));updateTax(lineTax,base,lineVat);vat+=lineVat;
+    if(withheld){const retention=Math.round(lineVat*withheldRate/100);retained+=retention;updateTax(lineWithheld,lineVat,retention);}
+  }
+  updateTax(tax,net,vat);if(withheld)updateTax(withholding,vat,retained);
+  const gross=net+vat;
+  for(const k of ['cbc:LineExtensionAmount','cbc:TaxExclusiveAmount'])set(mon,k,amount(net));
+  set(mon,'cbc:TaxInclusiveAmount',amount(gross));set(mon,'cbc:PayableAmount',amount(gross-retained));
   set(root,'cbc:UUID',input.uuid);set(root,'cbc:IssueDate',input.issueDate);set(root,'cbc:ID','');
   if(!one(root['ext:UBLExtensions'])||!one(root['ext:UBLExtensions']['ext:UBLExtension'])||!one(root['ext:UBLExtensions']['ext:UBLExtension']['ext:ExtensionContent']))throw Error('İmza alanı doğrulanamadı.');
   root['ext:UBLExtensions']['ext:UBLExtension']['ext:ExtensionContent']='';delete root['cac:Signature'];
-  set(line,'cbc:LineExtensionAmount',amount(net));set(line['cac:Price'],'cbc:PriceAmount',amount(net));
-  for(const t of [tax,lineTax]){set(t,'cbc:TaxAmount',amount(vat));set(t['cac:TaxSubtotal'],'cbc:TaxableAmount',amount(net));set(t['cac:TaxSubtotal'],'cbc:TaxAmount',amount(vat));}
-  for(const k of ['cbc:LineExtensionAmount','cbc:TaxExclusiveAmount'])set(mon,k,amount(net));
-  for(const k of ['cbc:TaxInclusiveAmount','cbc:PayableAmount'])set(mon,k,amount(gross));
-  if(typeof val(line['cac:Item']['cbc:Name'])!=='string'||!val(line['cac:Item']['cbc:Name']).trim())throw Error('Kaynak hizmet açıklaması eksik.');
   return new XMLBuilder({ignoreAttributes:false,attributeNamePrefix:'@_',format:false,suppressEmptyNode:false}).build(obj);
 }
