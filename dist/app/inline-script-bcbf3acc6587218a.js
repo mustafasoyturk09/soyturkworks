@@ -282,8 +282,9 @@ function referenceNumbers(wb){
 }
 
 /* ============ HELPERS ============ */
-function toast(msg){
+function toast(msg, options = {}){
   const t = document.getElementById('toast');
+  t.classList.toggle('toast-top', !!options.top);
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(t._h);
@@ -1518,7 +1519,7 @@ function resetYevmiyeModule(opts){
       fcUpdateCompanyUI();
     }
 
-    if(!opts.silent){toast('Yurt Dışı Yevmiye Kaydı temizlendi.');window.SWClearDone?.('yevmiyeClearBtn');}
+    if(!opts.silent){toast('Yurt Dışı Yevmiye Kaydı temizlendi.', {top:true});window.SWClearDone?.('yevmiyeClearBtn');}
   }catch(e){
     console.error('resetYevmiyeModule hata:', e);
   }

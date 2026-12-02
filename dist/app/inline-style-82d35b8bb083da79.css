@@ -424,6 +424,7 @@
   .fc-clear-btn:hover{ background:#43464a; }
   .fc-clear-btn:active{ transform:translateY(1px); }
 
+  .toast.toast-top{top:max(18px,env(safe-area-inset-top));bottom:auto;z-index:9999;max-width:min(420px,calc(100vw - 32px));}
   .toast{position:fixed; bottom:26px; right:26px; background:var(--ink); color:#f0ead2; padding:12px 18px; border-radius:9px; font-size:13px; box-shadow:var(--shadow); opacity:0; transform:translateY(8px); transition:.25s; pointer-events:none; max-width:340px;}
   .toast.show{opacity:1; transform:translateY(0);}
 

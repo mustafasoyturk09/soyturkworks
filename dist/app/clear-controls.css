@@ -32,7 +32,7 @@ button.sw-trash-clear::after {
   content: attr(data-clear-label);
   position: absolute;
   z-index: 20;
-  top: calc(100% + 8px);
+  bottom: calc(100% + 8px);
   right: 0;
   padding: 6px 9px;
   border: 1px solid #546d80;
