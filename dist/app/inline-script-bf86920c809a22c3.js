@@ -822,6 +822,12 @@ function resetEfaturaModule(){
   }
 }
 document.getElementById('efaturaClearBtn').addEventListener('click', resetEfaturaModule);
+let efTrashFeedbackTimer;
+document.addEventListener('sw-efatura-reset',()=>{
+  const button=document.getElementById('efaturaClearBtn');
+  button.classList.add('is-cleared');button.querySelector('.ef-trash-tip').textContent='Temizlendi';
+  clearTimeout(efTrashFeedbackTimer);efTrashFeedbackTimer=setTimeout(()=>{button.classList.remove('is-cleared');button.querySelector('.ef-trash-tip').textContent='Temizle';},1800);
+});
 
 /* ============ STEP 3: export styled xlsx ============ */
 document.getElementById('exportBtn').addEventListener('click', async ()=>{
