@@ -23,7 +23,7 @@
     },
     {
       "file": "app/clear-controls.css",
-      "sha256": "9bcd47f0d454de8e8756cac35dc9c26e4b7e5a170eab4bc8094a3c131d95f645"
+      "sha256": "464825cb30697a2e508570e9c2d5aa235104a34adb2cdb7eaccf205f7a5eaf04"
     },
     {
       "file": "app/clear-controls.js",
@@ -82,8 +82,8 @@
       "sha256": "bc937a7477242263402010aae265b937bad2580323e2df281814953395544965"
     },
     {
-      "file": "app/portable-template-61b91301bbd6d3c8.json",
-      "sha256": "61b91301bbd6d3c821628a2b7d4516d49b9a9a9bfb3a19b9e9bec29614af4a27"
+      "file": "app/portable-template-12ef5f2d1fea668c.json",
+      "sha256": "12ef5f2d1fea668c0143a5861bb23cd0f5c423aced0bd7f7eeeb5a9bb50de4ca"
     },
     {
       "file": "app/runtime.js",
@@ -255,7 +255,7 @@
     },
     {
       "file": "automation/index.html",
-      "sha256": "998ecb28d69117a6a9a3e1a52bda450133e327e68b3e3e43556f2b8d2f083e2b"
+      "sha256": "58a1a5ad451dbf82e22b812a5333f0a7c477536a3743b74d70549c6b053f9089"
     },
     {
       "file": "automation/redesign.css",
@@ -279,7 +279,7 @@
     },
     {
       "file": "expenses/index.html",
-      "sha256": "fcfcbf549904e85f972afd476bfed548d6f38b809a140d6151ffa5a6edce9f62"
+      "sha256": "db16e9b0e9847b25d24c53b5c6f454b27450916f413d20624f3c1b62107eecf0"
     },
     {
       "file": "expenses/model.mjs",
@@ -307,7 +307,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "16f1a6fafb3b1c7db953a4da70d7ca3eddf39cf9419322c3ca343f222b357c48"
+      "sha256": "e5d2d5fd74382ef8ce1d90a50dd91f9c7794ee3ee88ece67c24049fd37f59529"
     },
     {
       "file": "manifest.webmanifest",
