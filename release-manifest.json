@@ -22,12 +22,24 @@
       "sha256": "2bbd70e4e33d639bcbdbfcce893878a4801c1bb1b4bf9f0cd0c893a3529cabe6"
     },
     {
-      "file": "app/inline-script-2da854a6ddba829c.js",
-      "sha256": "2da854a6ddba829ce31aafb22a395be87b5caaf870df15179c505f8d16f1e595"
+      "file": "app/clear-controls.css",
+      "sha256": "9bcd47f0d454de8e8756cac35dc9c26e4b7e5a170eab4bc8094a3c131d95f645"
     },
     {
-      "file": "app/inline-script-33002214c690e9e8.js",
-      "sha256": "33002214c690e9e8437121d04e8d2f638be75f4589117d4d58143bd7767fe433"
+      "file": "app/clear-controls.js",
+      "sha256": "f007c42a3a103b04bfc2880f0910aaf6961629738c78e648c46136960a1e923a"
+    },
+    {
+      "file": "app/inline-script-10d89e0ceec95931.js",
+      "sha256": "10d89e0ceec95931c506d3e33a7e179872f332de1f01a2ab1d83d92be1a02048"
+    },
+    {
+      "file": "app/inline-script-1ac1990d75fefc9b.js",
+      "sha256": "1ac1990d75fefc9b2c216d3b8013b84aa4c75689daadf3f70fc406430d5979ab"
+    },
+    {
+      "file": "app/inline-script-53b982f70b8c9f18.js",
+      "sha256": "53b982f70b8c9f183c882aea110bfdea6d26adcd6895726f2ff43d7b54399223"
     },
     {
       "file": "app/inline-script-54e63816b09f9121.js",
@@ -38,12 +50,8 @@
       "sha256": "b27fe8453274c0101374179909ef2c310dfb638dbd01e23c2ea3c1e059c51d2a"
     },
     {
-      "file": "app/inline-script-bf86920c809a22c3.js",
-      "sha256": "bf86920c809a22c3c934d834d6a5ffac633350e13ab605da8d706b41b0815307"
-    },
-    {
-      "file": "app/inline-script-de4a7661b2d15539.js",
-      "sha256": "de4a7661b2d1553918b5fe70b2c39aad939857b61a201a9b176fa48cea03c018"
+      "file": "app/inline-script-b56f5397044fd1b7.js",
+      "sha256": "b56f5397044fd1b77c80f5dc894bc866330df96a02dc677644211fb86b704ac9"
     },
     {
       "file": "app/inline-style-5b1ac1266f60f414.css",
@@ -74,8 +82,8 @@
       "sha256": "bc937a7477242263402010aae265b937bad2580323e2df281814953395544965"
     },
     {
-      "file": "app/portable-template-52ef00399fe85a53.json",
-      "sha256": "52ef00399fe85a5313ba7e37de463f70dcab52a37fbbeb4c7fe2349b00bb7101"
+      "file": "app/portable-template-61b91301bbd6d3c8.json",
+      "sha256": "61b91301bbd6d3c821628a2b7d4516d49b9a9a9bfb3a19b9e9bec29614af4a27"
     },
     {
       "file": "app/runtime.js",
@@ -87,7 +95,7 @@
     },
     {
       "file": "app/sales-issue.js",
-      "sha256": "2595f4cc19b9027bcbf0d25afbf0468ba3cfc194d41cf21a23f2e42368018e22"
+      "sha256": "2350c2b1c096f23df8fa4e5d6dcda616bcf8f535da3ada6ae0161abef66a68a8"
     },
     {
       "file": "app/sfOcrCoreData.js",
@@ -235,7 +243,7 @@
     },
     {
       "file": "automation/app.js",
-      "sha256": "cd72cade3a5ac0f79ef37b127770a60bfb20709e64bf4c28d0a89991a8647e4d"
+      "sha256": "b739c7c1773c3463f9916f133c598ce84d6633d33b5618f8d89ab1403fcbb857"
     },
     {
       "file": "automation/assets/iphone15.png",
@@ -247,7 +255,7 @@
     },
     {
       "file": "automation/index.html",
-      "sha256": "445431be20803b4b549ef95ef2829a3685f769d2b0447f828ee5342bb691b5d4"
+      "sha256": "998ecb28d69117a6a9a3e1a52bda450133e327e68b3e3e43556f2b8d2f083e2b"
     },
     {
       "file": "automation/redesign.css",
@@ -259,7 +267,7 @@
     },
     {
       "file": "expenses/app.mjs",
-      "sha256": "d1a3613693c6588329776aec530e7c5fedcded560dbc991744639fa46eaf6a26"
+      "sha256": "0f02dfd78f1a3a43a90130eb7201225b122e65d89ae7bcaa8225a353b6c030b1"
     },
     {
       "file": "expenses/crop.mjs",
@@ -271,7 +279,7 @@
     },
     {
       "file": "expenses/index.html",
-      "sha256": "d6f179f8e1bc0bdbd66dbbb514259336f2d70706d1ccb810313a8e1dbea49321"
+      "sha256": "fcfcbf549904e85f972afd476bfed548d6f38b809a140d6151ffa5a6edce9f62"
     },
     {
       "file": "expenses/model.mjs",
@@ -299,7 +307,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "8c7bd398961c20c0650f87aecf6de01c3a1bb2f88ab0c5a73903706ab0e0dc8e"
+      "sha256": "16f1a6fafb3b1c7db953a4da70d7ca3eddf39cf9419322c3ca343f222b357c48"
     },
     {
       "file": "manifest.webmanifest",
@@ -307,7 +315,7 @@
     },
     {
       "file": "portal/index.html",
-      "sha256": "2ecbc59eaf676a9bd8fe12342a84a240c039a2ac3baad6e0dde169f803cab009"
+      "sha256": "2bf9607cc7c7a7d06dd92e54e574f2dfd27793b6659bbc2cda6cabff65ab95c0"
     },
     {
       "file": "portal/passkeys.js",

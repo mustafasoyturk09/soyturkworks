@@ -1305,7 +1305,7 @@
       cmRenderQueue();
       cmRenderForm();
       cmClearPreview();
-      cmToast('Cari Mutabakat temizlendi.');
+      cmToast('Cari Mutabakat temizlendi.');window.SWClearDone?.('cmClearBtn');
     }catch(e){
       console.error('resetMutabakatModule hata:', e);
     }

@@ -383,7 +383,7 @@ async function sendInstantStatus(){
 async function resetAll(){
   if(resetting||!confirm(companyContext.name+' firmasının TÜM AYLARDAKİ faturaları ve arşiv dosyaları temizlensin mi?\nİzibiz bağlantısı, bildirim izni ve işlenmiş fatura bilgisi korunur. Tüm Firmaları Güncelle’ye basınca son faturalar yeniden alınır ve telefon bildirimi yeniden oluşturulur.'))return;
   resetting=true;++invoiceRequest;++folderRequest;++refreshRequest;loading=false;clearTimeout(typeRefreshTimer);selected.clear();updateButtons();
-  try{await api(apiURL(company,'clear-all'),{confirm:true});undoEntries=[];renderUndo();month=localMonth();periodPinned=false;status='all';query='';$('searchInput').value='';view='invoices';if($('folderDialog').open)$('folderDialog').close();toast(companyContext.name+' temizlendi. Tüm Firmaları Güncelle’ye bir kez basman yeterli.');await refresh(true);}catch(e){notice(e.message);}finally{resetting=false;updateButtons();}
+  try{await api(apiURL(company,'clear-all'),{confirm:true});undoEntries=[];renderUndo();month=localMonth();periodPinned=false;status='all';query='';$('searchInput').value='';view='invoices';if($('folderDialog').open)$('folderDialog').close();toast(companyContext.name+' temizlendi. Tüm Firmaları Güncelle’ye bir kez basman yeterli.');await refresh(true);window.SWClearDone?.('clearAllButton');}catch(e){notice(e.message);}finally{resetting=false;updateButtons();}
 }
 async function handleNavigation(e){
   const go=e.target.closest('[data-go-view]'),filter=e.target.closest('[data-invoice-filter]'),toggle=e.target.closest('[data-toggle]');
@@ -395,7 +395,7 @@ $('trackingStatus').onclick=e=>handleNavigation(e).catch(e=>notice(e.message));$
 $('openNotifications').onclick=()=>changeView('notifications');$('refreshButton').onclick=()=>busy($('refreshButton'),()=>refresh());
 $('previousYear').onclick=()=>{monthSpotlight=false;selectPeriod((Number(month.slice(0,4))-1)+month.slice(4)).catch(e=>notice(e.message));};$('nextYear').onclick=()=>{monthSpotlight=false;selectPeriod((Number(month.slice(0,4))+1)+month.slice(4)).catch(e=>notice(e.message));};
 $('yearSelect').onchange=()=>{monthSpotlight=false;selectPeriod($('yearSelect').value+month.slice(4)).catch(e=>notice(e.message));};$('monthGrid').onclick=e=>{const b=e.target.closest('[data-month]');if(!b)return;monthSpotlight=!(monthSpotlight&&b.dataset.month===month);$('monthGrid').classList.toggle('spotlight',monthSpotlight);selectPeriod(b.dataset.month).catch(e=>notice(e.message));};
-$('statusFilters').onclick=e=>{const b=e.target.closest('[data-status]');if(!b)return;status=b.dataset.status;renderFilters();loadInvoices().catch(e=>notice(e.message));};
+$('statusFilters').onclick=e=>{const b=e.target.closest('[data-status]');if(!b)return;status=b.dataset.status;renderFilters();loadInvoices().then(()=>window.SWClearDone?.('clearInvoiceFilters')).catch(e=>notice(e.message));};
 $('searchInput').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{query=$('searchInput').value.trim();loadInvoices().catch(e=>notice(e.message));},250);};
 for(const id of ['invoiceFrom','invoiceTo','invoiceType','invoiceCurrency','invoiceSort'])$(id).onchange=()=>loadInvoices().catch(e=>notice(e.message));
 for(const id of ['invoiceType','invoiceCurrency'])$(id).onfocus=()=>populateInvoiceFilters().catch(e=>notice(e.message));

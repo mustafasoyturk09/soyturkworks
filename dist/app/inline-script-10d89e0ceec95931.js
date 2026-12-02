@@ -661,13 +661,13 @@ function ef115Init(){
  const status=document.createElement('div');status.id='ef115Status';page.append(status);
  const layout=document.createElement('div');layout.id='ef115Layout';const main=document.createElement('div');main.id='ef115Main';const side=document.createElement('div');side.id='ef115Side';layout.append(main,side);page.append(layout);
  for(const id of ['countPanel','summaryRow','titleEdit','bulkBtns','tableWrap'])main.append(document.getElementById(id));
- const tabs=document.createElement('div');tabs.id='ef115Tabs';const select=document.createElement('div');select.id='ef115Selection';select.innerHTML='<label><input type="checkbox" id="ef115PageAll"> Bu sayfayı seç</label><span id="ef115Selected"></span><button id="ef115ClearSelection">Seçimi Temizle</button>';main.insertBefore(tabs,document.getElementById('tableWrap'));main.insertBefore(select,document.getElementById('tableWrap'));const pages=document.createElement('div');pages.id='ef115Pages';main.append(pages);
+ const tabs=document.createElement('div');tabs.id='ef115Tabs';const select=document.createElement('div');select.id='ef115Selection';select.innerHTML='<label><input type="checkbox" id="ef115PageAll"> Bu sayfayı seç</label><span id="ef115Selected"></span><button id="ef115ClearSelection" class="sw-trash-clear" data-clear-label="Seçimi temizle" aria-label="Seçimi temizle">Seçimi Temizle</button>';main.insertBefore(tabs,document.getElementById('tableWrap'));main.insertBefore(select,document.getElementById('tableWrap'));const pages=document.createElement('div');pages.id='ef115Pages';main.append(pages);
  const settings=document.querySelector('#step2 .settings');if(settings)main.append(settings);
  side.append(document.getElementById('step1'),document.getElementById('step2'),document.getElementById('step3'));
  [['ref','ESKİ (İŞLENMİŞ) E-FATURALAR'],['ham','YENİ (İŞLENECEK) E-FATURALAR'],['done2','TOPLAM İŞLENEN E-FATURALAR'],['yeni','YENİ GELEN E-FATURALAR']].forEach(([cls,text])=>document.querySelector('#countPanel .'+cls+' .cb-k').textContent=text);
  ['Eski (İşlenmiş) Excel Faturaları','Yeni Gelen Excel Faturaları'].forEach((s,i)=>{document.querySelector('#step'+(i+1)+' .step-title').textContent=s;const n=document.createElement('div');n.id='ef115Loaded'+(i+1);n.className='ef115-loaded';n.setAttribute('role','status');n.setAttribute('aria-live','polite');document.getElementById('step'+(i+1)).append(n);});
  document.getElementById('ledgerTable').querySelector('thead tr').innerHTML='<th>Seçim</th><th>Fatura No</th><th>Firma</th><th>Tarih</th><th>Fatura Tipi</th><th>Tutar</th><th>BİRİM</th><th>Durum</th>';
- page.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.status){ef115.status=t.dataset.status;ef115.page=0;if(ef115.status==='new'||window.SWWorkspace.companyId==='PUSULA')ef115.tab='all';}else if(t.dataset.tab){ef115.tab=t.dataset.tab;ef115.page=0;}else if(t.hasAttribute('data-clearfilter')){ef115.status='all';ef115.tab='all';ef115.page=0;}else if(t.hasAttribute('data-first'))ef115.page=0;else if(t.hasAttribute('data-last'))ef115.page=Number(t.dataset.last);else if(t.hasAttribute('data-prev'))ef115.page--;else if(t.hasAttribute('data-next'))ef115.page++;else if(t.id==='ef115ClearSelection')ef115.selected.clear();else return;ef115Render();});
+ page.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.status){ef115.status=t.dataset.status;ef115.page=0;if(ef115.status==='new'||window.SWWorkspace.companyId==='PUSULA')ef115.tab='all';}else if(t.dataset.tab){ef115.tab=t.dataset.tab;ef115.page=0;}else if(t.hasAttribute('data-clearfilter')){ef115.status='all';ef115.tab='all';ef115.page=0;}else if(t.hasAttribute('data-first'))ef115.page=0;else if(t.hasAttribute('data-last'))ef115.page=Number(t.dataset.last);else if(t.hasAttribute('data-prev'))ef115.page--;else if(t.hasAttribute('data-next'))ef115.page++;else if(t.id==='ef115ClearSelection'){ef115.selected.clear();window.SWClearDone?.('ef115ClearSelection');}else return;ef115Render();});
  page.addEventListener('change',e=>{const t=e.target;if(t.id==='efMonthlyPeriod'){efMonthlySelected=t.value==='current'?'':t.value;updateCounts();}else if(t.id==='ef124Size'){ef115.size=Number(t.value);ef115.page=0;ef115Render();}else if(t.id==='ef115PageAll'){ef115.visible.forEach(x=>t.checked?ef115.selected.add(x.key):ef115.selected.delete(x.key));ef115Render();}else if(t.hasAttribute('data-select')){const i=+t.dataset.select,k=ef115Key(parsedRows[i],i);t.checked?ef115.selected.add(k):ef115.selected.delete(k);ef115Render();}else if(t.hasAttribute('data-done')){parsedRows[+t.dataset.done].islendi=t.checked;buildLedgerTable();}});
  const ef122Counts=document.getElementById('countPanel');for(const cls of ['ref','yeni','ham','month-previous','done2'])ef122Counts.append(ef122Counts.querySelector('.'+cls));
  ef115Render();
@@ -769,6 +769,7 @@ document.getElementById('checkAll').addEventListener('click', ()=>{
 document.getElementById('uncheckAll').addEventListener('click', ()=>{
   parsedRows.forEach(r=>{ if(!r.isRet) r.islendi=false; });
   buildLedgerTable();
+  window.SWClearDone?.('uncheckAll');
 });
 
 /* =====================================================================
@@ -1517,7 +1518,7 @@ function resetYevmiyeModule(opts){
       fcUpdateCompanyUI();
     }
 
-    if(!opts.silent) toast('Yurt Dışı Yevmiye Kaydı temizlendi.');
+    if(!opts.silent){toast('Yurt Dışı Yevmiye Kaydı temizlendi.');window.SWClearDone?.('yevmiyeClearBtn');}
   }catch(e){
     console.error('resetYevmiyeModule hata:', e);
   }
@@ -2229,7 +2230,7 @@ function fcUpdateCompanyUI(){
       if(files.length) lxHandleGlFiles(files);
     });
     var clearBtn = document.getElementById('lxGlClearBtn');
-    if(clearBtn) clearBtn.addEventListener('click', function(){ window._fcResetLogoXml(); toast('Yüklenen muhasebe fişi XML\'leri temizlendi.'); });
+    if(clearBtn) clearBtn.addEventListener('click', function(){ window._fcResetLogoXml(); toast('Yüklenen muhasebe fişi XML\'leri temizlendi.');window.SWClearDone?.('lxGlClearBtn'); });
     var bulkBtn = document.getElementById('lxGlBulkDlBtn');
     if(bulkBtn) bulkBtn.addEventListener('click', lxBulkDownload);
   }
