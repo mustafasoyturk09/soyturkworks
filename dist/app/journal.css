@@ -146,3 +146,17 @@
   #page-yevmiye .yj-steps button[aria-current]:not(:last-child)::after {display: none}
   #page-yevmiye .yj-steps button[aria-current]:not(:last-child) {border-radius: 8px}
 }
+
+#page-yevmiye .fc-company-picker .sw-yev-summary-actions {position:static!important; inset:auto!important; transform:none!important}
+#page-yevmiye .yj-filterbar {display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:16px 0 8px}
+#page-yevmiye #yFile1chip:not(:empty) {margin:0 auto 0 0}
+#page-yevmiye .yj-filters {display:flex; gap:6px; flex-wrap:wrap}
+#page-yevmiye .yj-filters button {padding:6px 10px; border:1px solid #c8bba5; border-radius:20px; background:#fff; color:#142337; cursor:pointer}
+#page-yevmiye .yj-filters button[aria-pressed=true] {background:#ffe1a0; border-color:#d5a34f}
+#page-yevmiye .yj-search {position:relative; display:flex; align-items:center}
+#page-yevmiye .yj-search input {width:190px; max-width:100%; padding:7px 32px 7px 10px; border:1px solid #c8bba5; border-radius:7px; color:#142337; background:#fff}
+#page-yevmiye .yj-search svg {position:absolute; right:9px; width:17px; height:17px; color:#536174; pointer-events:none}
+#page-yevmiye .yj-visually-hidden {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+#page-yevmiye #yjUploads input[aria-label="Logo sat?r a??klamas?"] {width:20ch}
+#page-yevmiye #yjUploads input[aria-label="Fatura numaras?"] {width:16ch}
+#page-yevmiye #yjUploads select {width:19ch}

@@ -1269,12 +1269,53 @@ for (const button of yjSteps) {
 }
 yjShowStep('yStep1');
 
+let yjFilter = 'all';
+function yjFilterRows() {
+  const rows = [...document.querySelectorAll('#yjUploads tr')];
+  const query = document.getElementById('yjSearch').value.trim().toLocaleLowerCase('tr');
+  const counts = {all: rows.length, ready: 0, missing: 0};
+  for (const row of rows) {
+    const status = row.dataset.status || 'missing';
+    counts[status]++;
+    const search = (row.dataset.search || '').toLocaleLowerCase('tr');
+    row.hidden = (yjFilter !== 'all' && status !== yjFilter) || !search.includes(query);
+  }
+  document.querySelectorAll('[data-yj-filter]').forEach(button => {
+    button.querySelector('span').textContent = counts[button.dataset.yjFilter];
+    button.setAttribute('aria-pressed', String(button.dataset.yjFilter === yjFilter));
+  });
+}
+document.querySelectorAll('[data-yj-filter]').forEach(button => button.addEventListener('click', () => {
+  yjFilter = button.dataset.yjFilter;
+  yjFilterRows();
+}));
+document.getElementById('yjSearch').addEventListener('input', yjFilterRows);
+
 function yjAddSummaryRows(entry, index) {
   const upload = document.getElementById('yjUploads').insertRow();
   upload.id = 'yj-upload-' + entry.id;
   upload.innerHTML = '<td></td><td class="yj-file"></td><td></td><td></td><td></td><td class="yj-money"></td><td class="yj-state"><span class="yj-tag"></span></td><td><button type="button" class="y-preview-btn" aria-label="PDF önizleme" title="PDF önizleme"><svg class="yj-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></td>';
   upload.cells[0].textContent = index;
   upload.querySelector('button').addEventListener('click', () => openYPreview(entry));
+  for (const [cell, key, label] of [[1,'belgeNo','Fatura numaras?'],[2,'tarih','Fatura tarihi'],[3,'aciklama','Logo sat?r a??klamas?']]) {
+    const input = document.createElement('input');
+    input.type = 'text'; input.setAttribute('aria-label', label);
+    upload.cells[cell].append(input);
+    input.addEventListener('input', () => {
+      const source = document.getElementById('lx-'+entry.id+'-'+key);
+      if (source) {source.value = input.value; source.dispatchEvent(new Event('input',{bubbles:true}));}
+    });
+  }
+  const select = document.createElement('select');
+  select.setAttribute('aria-label','Fatura kredi kart?');
+  select.add(new Option('? Kart se? ?',''));
+  fcCurrentCompany().cards.forEach(card => select.add(new Option(card.label,card.uiCode)));
+  upload.cells[4].append(select);
+  select.addEventListener('change', () => {
+    const source = document.getElementById('lx-'+entry.id+'-kart');
+    if (source) {source.value=select.value; source.dispatchEvent(new Event('change',{bubbles:true}));}
+  });
+
   const output = document.getElementById('yjExports').insertRow();
   output.id = 'yj-export-' + entry.id;
   output.innerHTML = '<td></td><td class="yj-file"></td><td></td><td class="yj-money"></td><td class="y-status"></td>';
@@ -1288,11 +1329,17 @@ function yjRefreshSummary(entry, issues) {
   const lx = entry.lx || {};
   const amount = entry.tutar > 0 ? formatMoney(entry.tutar) : '—';
   const card = lx.kart || '—';
-  const values = [lx.belgeNo || entry.name, lx.tarih, lx.aciklama, card, amount];
-  values.forEach((value,i) => {
-    const cell = upload.cells[i+1];
-    if (cell.textContent !== (value || '—')) cell.textContent = value || '—';
+  [lx.belgeNo, lx.tarih, lx.aciklama, lx.kart].forEach((value,i) => {
+    const field = upload.cells[i+1].firstElementChild;
+    if (field) {
+      const keys = ['belgeNo','tarih','aciklama','kart'];
+      field.disabled = !document.getElementById('lx-'+entry.id+'-'+keys[i]);
+      field.title = field.disabled ? '?nce TL tutar?n? girin.' : '';
+      if (field !== document.activeElement && field.value !== (value || '')) field.value = value || '';
+    }
   });
+  upload.cells[5].textContent = amount;
+  upload.dataset.search = [entry.name,lx.belgeNo,lx.aciklama].join(' ');
   upload.cells[1].title = entry.name;
   output.cells[1].textContent = entry.name;
   output.cells[1].title = entry.name;
@@ -1304,6 +1351,8 @@ function yjRefreshSummary(entry, issues) {
   else if (lx.y108Reading) {label = 'Okunuyor'; tone = 'off';}
   else if (issues.aciklama) {label = 'Açıklama eksik'; tone = 'error';}
   else if (Object.keys(issues).length) {label = 'Kontrol gerekli'; tone = 'warn';}
+  upload.dataset.status = tone === 'ok' ? 'ready' : 'missing';
+  yjFilterRows();
   for (const tag of [upload.querySelector('.yj-tag'), document.querySelector('#lxcard-'+entry.id+' .yj-tag')]) {
     if (tag) {tag.textContent = label; tag.dataset.tone = tone;}
   }
@@ -1511,6 +1560,7 @@ document.addEventListener('keydown', (e)=>{
 // mesajını gösterecekse, örn. firma değiştirme onayından sonra).
 function resetYevmiyeModule(opts){
   for (const id of ['yjUploads','yjExports']) document.getElementById(id).replaceChildren();
+  document.getElementById('yjSearch').value=''; yjFilter='all'; yjFilterRows();
   yjShowStep('yStep1');
   opts = opts || {};
   try{
