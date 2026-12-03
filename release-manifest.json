@@ -1,5 +1,5 @@
 {
-  "version": 213,
+  "version": 214,
   "files": [
     {
       "file": "404.html",
@@ -19,7 +19,7 @@
     },
     {
       "file": "app/calculator-ui.js",
-      "sha256": "2bbd70e4e33d639bcbdbfcce893878a4801c1bb1b4bf9f0cd0c893a3529cabe6"
+      "sha256": "12d2259fcccef0307a45f83ebda45c502cfe38e4e6dad98ea915c4c9e240f9ac"
     },
     {
       "file": "app/clear-controls.css",
@@ -50,8 +50,8 @@
       "sha256": "b56f5397044fd1b77c80f5dc894bc866330df96a02dc677644211fb86b704ac9"
     },
     {
-      "file": "app/inline-script-bcbf3acc6587218a.js",
-      "sha256": "bcbf3acc6587218a30f378cc6732f79e6e827f0d3a070bba6ee4cbaf03e2da63"
+      "file": "app/inline-script-f9e851bed8ce5830.js",
+      "sha256": "f9e851bed8ce583017f5e364ac53ee4858e79bf81e65af339ae6b8879b083b74"
     },
     {
       "file": "app/inline-style-5b1ac1266f60f414.css",
@@ -70,6 +70,10 @@
       "sha256": "d5892267d3c6b9455f3b338a08af0a801efc9877008cc99a724e479a6d59db4b"
     },
     {
+      "file": "app/journal.css",
+      "sha256": "79c027cc7c5da0c4befe804bc88b82c460b937963e6d0eb8e2fa9450fc6a2b24"
+    },
+    {
       "file": "app/mobile.css",
       "sha256": "da36292b4a07ec0c9a320ca43652b6679ab0ed3f6e5a496057d96440cb8644d2"
     },
@@ -82,8 +86,8 @@
       "sha256": "bc937a7477242263402010aae265b937bad2580323e2df281814953395544965"
     },
     {
-      "file": "app/portable-template-d6615bc07997dd97.json",
-      "sha256": "d6615bc07997dd976f297d6cb8c63410e290e46286ae075d594bfa405e14b75f"
+      "file": "app/portable-template-5ea2acbc8542855f.json",
+      "sha256": "5ea2acbc8542855f935180e5b60e7a68e5939b890d6594b1cac4bb6ff8d3c050"
     },
     {
       "file": "app/runtime.js",
@@ -307,7 +311,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "49319962d59cfd91a3f09bc04771d9f4db0138f00f997bae0ba0c34c92b736c3"
+      "sha256": "47af58723a1349f100227777472fa3560cef785dcc15bd83c5d434ceec1dad2d"
     },
     {
       "file": "manifest.webmanifest",
@@ -315,7 +319,7 @@
     },
     {
       "file": "portal/index.html",
-      "sha256": "884474aa63c435dc0d97e8280c490703ebbf02aa38334313e6c21dfb11b6fa97"
+      "sha256": "2c07a6d797a5e56229f660c4575b71ed1dc2e697d99d19b37e4b2c6cb09e1edd"
     },
     {
       "file": "portal/passkeys.js",

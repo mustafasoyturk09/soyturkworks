@@ -1,0 +1,148 @@
+/* The existing workspace supplies the page background. */
+#page-yevmiye {
+  --yj-panel: #192e45;
+  --yj-border: #53677d;
+  --yj-paper: #faf7f1;
+  --yj-ink: #142337;
+  --yj-line: #d8cebe;
+  --yj-accent: #f0c875;
+  --yj-action: linear-gradient(180deg,#ffe1a0,#e8b85d);
+  container-type: inline-size;
+  min-width: 0;
+}
+#page-yevmiye .page-head {margin-bottom: 20px}
+#page-yevmiye .page-head h1 {font-size: clamp(28px,2.2vw,32px); margin-block: 6px}
+#page-yevmiye .page-desc {max-width: 85ch; font-size: 13px; line-height: 1.55}
+#page-yevmiye .yj-icon {width: 20px; height: 20px; flex: none; vertical-align: middle}
+#page-yevmiye .fc-company-picker {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  padding: 10px 14px; margin: 0 0 12px; min-height: 60px;
+  background: var(--yj-panel); border: 1px solid var(--yj-border); border-radius: 12px;
+}
+#page-yevmiye .fc-company-picker-label {display: inline-flex; align-items: center; gap: 7px; color: #f5f7fa}
+#page-yevmiye .fc-company-picker-label svg {color: var(--yj-accent)}
+#page-yevmiye .sw-yev-card-tools {border-left: 1px solid var(--yj-border); padding-left: 14px; margin-left: 4px}
+#page-yevmiye .fc-company-picker .sw-yev-summary-actions {position: static; width: auto; margin: 0 0 0 auto}
+#page-yevmiye #fcCompanySeg button {margin: 0; box-shadow: none; min-height: 36px; padding: 5px 13px; color: #f5f7fa; background: #263b50; border-color: var(--yj-border)}
+#page-yevmiye #swCalculatorOpen {min-height: 36px; padding: 7px 12px; background: #10243b; border-color: #d8ad62; box-shadow: none}
+#page-yevmiye .yj-steps {
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0; padding: 4px;
+  margin: 0 0 16px; border-radius: 12px; border: 1px solid var(--yj-border); background: var(--yj-panel);
+}
+#page-yevmiye .yj-steps button {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 9px;
+  min-height: 48px; border: 0; background: transparent; color: #f5f7fa;
+  font-size: 14px; line-height: 1.25; font-family: inherit; font-weight: 600; cursor: pointer;
+}
+#page-yevmiye .yj-steps button + button::before {content: ''; position: absolute; left: -5px; width: 7px; height: 7px; border: solid #8998aa; border-width: 1px 1px 0 0; transform: rotate(45deg)}
+#page-yevmiye .yj-steps span {display: grid; flex: none; place-items: center; width: 26px; height: 26px; border: 1px solid #8998aa; border-radius: 50%; font-variant-numeric: tabular-nums}
+#page-yevmiye .yj-steps button[aria-current] {background: var(--yj-action); border-radius: 8px; color: #10243b}
+#page-yevmiye .yj-steps button[aria-current] span {border-color: #a87825}
+#page-yevmiye .yj-steps button:disabled {color: #b8c5d4; cursor: default}
+#page-yevmiye .yj-steps button:enabled:hover:not([aria-current]) {background: #263b50; border-radius: 8px}
+#page-yevmiye .yevmiye-layout {display: grid; grid-template-columns: minmax(0,1fr) clamp(335px,28%,440px); gap: 16px; align-items: start}
+#page-yevmiye .yevmiye-main, #page-yevmiye .yevmiye-side {min-width: 0; width: 100%; max-width: none; margin: 0}
+#page-yevmiye .yevmiye-side {position: sticky; top: 12px}
+#page-yevmiye .step {margin: 0; padding: clamp(14px,1.4vw,22px); background: var(--yj-paper); color: var(--yj-ink); border: 1px solid var(--yj-line); border-radius: 12px}
+#page-yevmiye .step[hidden], #page-yevmiye .yj-table tr[hidden] {display: none}
+#page-yevmiye .step-head {display: flex; gap: 9px; align-items: center}
+#page-yevmiye .step-title {color: var(--yj-ink); font-size: 19px}
+#page-yevmiye .step-head svg {color: #a87825}
+#page-yevmiye .step-sub, #page-yevmiye .btn-row, #page-yevmiye .lx-body, #page-yevmiye .lx-tabs {margin-left: 0 !important}
+#page-yevmiye .step-sub, #page-yevmiye .lx-substage-sub {color: #536174; font-size: 13px}
+#page-yevmiye :is(#yDz1,#lxDz) {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  margin: 0; min-height: 168px; padding: 16px; background: var(--yj-paper); color: var(--yj-ink);
+  border: 1.5px dashed #c69a4d; border-radius: 10px; cursor: pointer; text-align: center;
+}
+#page-yevmiye :is(#yDz1,#lxDz):is(.drag,:hover,:focus-visible) {background: #f3ebdd; border-color: #a87825}
+#page-yevmiye :is(#yDz1,#lxDz) > svg {color: #a87825; width: 34px; height: 34px}
+#page-yevmiye :is(#yDz1,#lxDz) input {display: none}
+#page-yevmiye #yDz1 h2 {margin: 0; font-weight: 700; line-height: 1.3; font-family: inherit; font-size: 21px; color: var(--yj-ink)}
+#page-yevmiye #yDz1 p {margin: 0; font-size: 13px; color: #536174}
+#page-yevmiye .yj-pick {padding: 6px 16px; margin-top: 3px; font-size: 13px; font-weight: 650; border: 1px solid #d8ad62; border-radius: 7px; background: #f3ebdd}
+#page-yevmiye #yFile1chip:not(:empty) {font-size: 16px; font-weight: 700; margin: 18px 0 9px}
+#page-yevmiye .yj-scroll {max-width: 100%; max-height: min(58vh,700px); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--yj-line); border-radius: 8px}
+#page-yevmiye .yj-scroll:has(tbody:empty) {display: none}
+#page-yevmiye .yj-table {width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; color: var(--yj-ink); font-variant-numeric: tabular-nums; text-align: left}
+#page-yevmiye .yj-table th {position: sticky; z-index: 1; top: 0; background: #1c3046; color: #f5f7fa; font-size: 12px; line-height: 1.25; padding: 10px; white-space: nowrap}
+#page-yevmiye .yj-table td {padding: 7px 9px; height: 43px; border-bottom: 1px solid var(--yj-line); vertical-align: middle; background: #f5f0e6}
+#page-yevmiye .yj-table tr:nth-child(even) td {background: #f3ebdd}
+#page-yevmiye .yj-table tr:hover td {background: #ede0ca}
+#page-yevmiye .yj-table tr:focus-within td {background: #f1dfc0}
+#page-yevmiye .yj-table td:first-child {text-align: center}
+#page-yevmiye .yj-file, #page-yevmiye .y-card-name {min-width: 135px; max-width: 260px; overflow-wrap: anywhere; font: inherit}
+#page-yevmiye .y-card-name > span {display: inline-block; max-width: 19ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle}
+#page-yevmiye .y-card-name:focus-within > span, #page-yevmiye .y-card-name:hover > span {white-space: normal; overflow-wrap: anywhere}
+#page-yevmiye .yj-table .yj-money {text-align: right; font-weight: 650; white-space: nowrap}
+#page-yevmiye .yj-table :is(input[type=text],select) {box-sizing: border-box; min-height: 34px; width: 110px; border: 1px solid #c8bba5; border-radius: 6px; background: white; color: #142337; font: inherit; padding: 5px 7px}
+#page-yevmiye .yj-table input[id$="-aciklama"] {width: 22ch}
+#page-yevmiye .yj-table select {width: 17ch}
+#page-yevmiye .yj-table input[id$="-tutar"] {text-align: right; font-variant-numeric: tabular-nums}
+#page-yevmiye :is(input,select,button,[tabindex]):focus-visible {outline: 2px solid #a87825; outline-offset: 2px}
+#page-yevmiye .yj-state {text-align: center}
+#page-yevmiye .yj-tag, #page-yevmiye .yj-table .y104-check:not([hidden]) {display: inline-flex; justify-content: center; align-items: center; min-height: 24px; padding: 2px 9px; border-radius: 100px; font-weight: 600; line-height: 1.35; font-family: inherit; font-size: 12px; white-space: nowrap; border: 1px solid #c6d0dc; background: #e8edf3; color: #536174}
+#page-yevmiye :is(.yj-tag[data-tone=ok],.yj-table .y104-ok:not([hidden])) {color: #236b35; background: #dceedc; border-color: #a6d2a9}
+#page-yevmiye :is(.yj-tag[data-tone=error],.yj-table .y104-error:not([hidden])) {color: #b4232c; background: #fbe1e1; border-color: #e9a0a4}
+#page-yevmiye .yj-tag[data-tone=warn] {color: #925a0c; background: #fff0cc; border-color: #e7bc69}
+#page-yevmiye .yj-table .y104-icon {width: auto; height: auto; border: 0; background: none}
+#page-yevmiye .yj-table .y-preview-btn {padding: 5px; background: #faf7f1; border: 1px solid #c8bba5; color: var(--yj-ink); border-radius: 6px}
+#page-yevmiye .yj-table .y-preview-btn svg {width: 16px; height: 16px}
+#page-yevmiye :is(#yExportBtn,#lxBulkBuildBtn,#lxGlBulkDlBtn,.lx-tab[aria-selected=true]) {background: var(--yj-action); color: #10243b; border: 1px solid #d8ad62; font-weight: 700}
+#page-yevmiye :is(#yExportBtn,#lxBulkBuildBtn,#lxGlBulkDlBtn) {min-height: 42px; border-radius: 8px; padding-inline: 17px}
+#page-yevmiye #yStep3 .btn-row {margin: 12px 0}
+#page-yevmiye .lx-tabs {flex-direction: row; border-color: var(--yj-border); border-width: 1px}
+#page-yevmiye .lx-tab {min-height: 44px; padding: 8px; background: var(--yj-panel); color: #f5f7fa}
+#page-yevmiye .lx-tab:hover:not([aria-selected=true]) {background: #263b50}
+#page-yevmiye :is(.kur-block,.mah-block) {box-sizing: border-box; width: 100%; max-width: none; padding: 10px; margin-bottom: 12px; border: 1px solid var(--yj-border); background: #10243b; border-radius: 12px; overflow: auto}
+#page-yevmiye .kur-head {display: flex; align-items: center; gap: 9px; padding: 2px 2px 11px; font: 650 16px/1.35 'IBM Plex Sans',sans-serif; background: none; border: 0; color: #f5f7fa; text-align: left}
+#page-yevmiye .kur-head svg, #page-yevmiye .kdv-copy {color: var(--yj-accent)}
+#page-yevmiye .kur-tbl, #page-yevmiye .mah-tbl {border-radius: 6px; overflow: hidden; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums}
+#page-yevmiye .kur-tbl th {border: 0; padding: 7px 2px}
+#page-yevmiye .kur-tbl .g {background: #287a3c}
+#page-yevmiye .kur-tbl .r {background: #b80000}
+#page-yevmiye .kur-tbl td {background: #f5f7fa; border: 0; border-inline-end: 1px solid #c6d0dc}
+#page-yevmiye .mah-tbl {min-width: 285px; table-layout: auto; background: #f5f7fa}
+#page-yevmiye .mah-tbl col {width: auto !important}
+#page-yevmiye .mah-tbl td {height: 28px; padding: 5px; border: 0; border-bottom: 1px solid #c6d0dc; line-height: 1.35; color: #142337}
+#page-yevmiye .mah-tbl tr:nth-child(even) {background: #e8edf3}
+#page-yevmiye .mah-tbl .mah-head {background: #dfe5ed; font-weight: 700}
+#page-yevmiye .mah-tbl .num {text-align: right}
+#page-yevmiye .mah-tbl .ind {white-space: normal}
+#page-yevmiye .mah-tbl .lbltxt {margin-left: 8px}
+#page-yevmiye .mah-tbl .mah-toplam td {color: #b00000; background: #f3ebdd}
+#page-yevmiye .kdv-copy {font-weight: 600; line-height: 1.4; font-size: 12px; padding: 9px 0 0}
+#page-yevmiye .kdv-copy svg {width: 14px; height: 14px; margin-right: 4px}
+@container (max-width: 960px) {
+  #page-yevmiye .yevmiye-layout {grid-template-columns: minmax(0,1fr)}
+  #page-yevmiye .yevmiye-side {position: static; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px}
+}
+@container (max-width: 640px) {
+  #page-yevmiye .yj-steps {grid-template-columns: repeat(2,minmax(0,1fr)); gap: 3px}
+  #page-yevmiye .yj-steps button {font-size: 12px; justify-content: flex-start; padding: 5px 7px; gap: 6px}
+  #page-yevmiye .yj-steps button + button::before {display: none}
+  #page-yevmiye .sw-yev-card-tools {width: 100%; padding: 0; margin: 0; border: 0; gap: 7px}
+  #page-yevmiye .sw-yev-card-tools > label {flex-basis: auto}
+  #page-yevmiye .fc-company-picker .sw-yev-summary-actions {position: absolute; top: 8px; right: 10px}
+  #page-yevmiye .fc-company-picker {position: relative; padding: 10px}
+  #page-yevmiye .yevmiye-side {display: block}
+  #page-yevmiye .yj-scroll {max-height: 62svh}
+}
+
+#page-yevmiye .yj-steps button[aria-current]:not(:last-child)::after {
+  content: ''; position: absolute; z-index: 1; left: calc(100% - 2px); top: 0; bottom: 0;
+  width: 12px; background: var(--yj-action); clip-path: polygon(0 0,100% 50%,0 100%);
+}
+#page-yevmiye .yj-steps button[aria-current]:not(:last-child) {border-radius: 8px 0 0 8px}
+#page-yevmiye .yj-steps button[aria-current]::before {display: none}
+#page-yevmiye .yj-steps svg {width: 17px; height: 17px}
+#page-yevmiye .lx-tab svg {margin-inline-end: 6px; width: 17px; height: 17px}
+#page-yevmiye .yj-table .yj-state .y104-ok {background: #dceedc; color: #236b35; border-color: #a6d2a9}
+#page-yevmiye .yj-table .yj-state .y104-error {background: #fbe1e1; color: #b4232c; border-color: #e9a0a4}
+#page-yevmiye #yjExports .y-status:empty::after {content: '—'}
+#page-yevmiye #lxGlList {max-height: 58vh; overflow: auto}
+@container (max-width: 700px) {
+  #page-yevmiye .yj-steps svg {display: none}
+  #page-yevmiye .yj-steps button[aria-current]:not(:last-child)::after {display: none}
+  #page-yevmiye .yj-steps button[aria-current]:not(:last-child) {border-radius: 8px}
+}

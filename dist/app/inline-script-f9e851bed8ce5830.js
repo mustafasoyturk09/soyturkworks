@@ -1128,8 +1128,9 @@ function calcYevmiye(matrah){
   return {matrah, gider:gross, kdv, stopaj, total};
 }
 
-setupDropzone('yDz1','yFile1', ()=>{}); // gercek isleme change listener'da, coklu dosya icin ozel yapiyoruz
-document.getElementById('yFile1').addEventListener('change', (e)=> handleYevmiyeFiles([...e.target.files]));
+// Read the full FileList before the shared dropzone clears its input.
+document.getElementById('yFile1').addEventListener('change', e => handleYevmiyeFiles([...e.target.files]));
+setupDropzone('yDz1','yFile1', () => {});
 document.getElementById('yDz1').addEventListener('drop', (e)=>{
   const files = [...(e.dataTransfer.files||[])].filter(f=>f.name.toLowerCase().endsWith('.pdf'));
   if(files.length) handleYevmiyeFiles(files);
@@ -1194,20 +1195,20 @@ function y163WireName(entry, card, input){
     return match?{text:match[1],start:match.index+match[0].length-match[1].length}:null;
   }
   function paintName(){
-    const amount=amountInfo();name.replaceChildren();
+    const amount=amountInfo();name.title=entry.name;name.replaceChildren();
     if(!amount){name.textContent=entry.name;return;}
     const part=document.createElement('span');part.className='y164-name-amount';part.textContent=amount.text;
     name.append(document.createTextNode(entry.name.slice(0,amount.start)),part,document.createTextNode(entry.name.slice(amount.start+amount.text.length)));
   }
   function selectText(node){const range=document.createRange();range.selectNodeContents(node);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);}
-  paintName();line.replaceChildren(document.createTextNode('📄 '),name,button);
+  paintName();line.replaceChildren(name,button);
   function edit(amountOnly){
     if(line.querySelector('input'))return;
     const amount=amountOnly?amountInfo():null;
     const field=document.createElement('input');field.type='text';field.value=amount?amount.text:entry.name;field.className='y163-name-input';field.setAttribute('aria-label',amount?'Düzeltilecek dosya tutarı':'Düzeltilecek dosya adı');
     const save=document.createElement('button');save.type='button';save.textContent='Kaydet';save.className='y163-name-edit';
     const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Vazgeç';cancel.className='y163-name-edit';
-    function close(){line.replaceChildren(document.createTextNode('📄 '),name,button);}
+    function close(){line.replaceChildren(name,button);}
     function commit(){
       const value=field.value.trim();if(!value){field.focus();return;}
       if(amount){
@@ -1251,67 +1252,103 @@ function y163WireName(entry, card, input){
   if(!document.getElementById('y163NameStyle')){const style=document.createElement('style');style.id='y163NameStyle';style.textContent='#page-yevmiye .y163-name-edit{padding:2px 6px;margin-left:6px;border:1px solid #b5bea9;border-radius:4px;background:#fff;color:#526349;cursor:pointer;font:12px Arial}#page-yevmiye .y163-name-input{width:min(75%,720px);padding:5px;border:1px solid #9ba98e;border-radius:4px;font:12px monospace}#page-yevmiye .y164-name-amount{cursor:text;user-select:text}.y164-name-menu{position:fixed;z-index:100000;min-width:115px;padding:4px;background:#fff;border:1px solid #b5bea9;border-radius:6px;box-shadow:0 3px 12px #0003}.y164-name-menu button{display:block;width:100%;border:0;border-radius:3px;padding:7px 12px;background:#fff;color:#263526;text-align:left;cursor:pointer;font:13px Arial}.y164-name-menu button:hover,.y164-name-menu button:focus{background:#edf2e8}';document.head.append(style);}
 }
 
+const yjSteps = [...document.querySelectorAll('#page-yevmiye .yj-steps button')];
+function yjShowStep(id) {
+  for (const button of yjSteps) {
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    panel.hidden = panel.id !== id;
+    if (panel.hidden) button.removeAttribute('aria-current');
+    else button.setAttribute('aria-current', 'step');
+  }
+}
+for (const button of yjSteps) {
+  const panel = document.getElementById(button.getAttribute('aria-controls'));
+  button.addEventListener('click', () => yjShowStep(panel.id));
+  new MutationObserver(() => { button.disabled = panel.dataset.locked === 'true'; })
+    .observe(panel, {attributes:true, attributeFilter:['data-locked']});
+}
+yjShowStep('yStep1');
+
+function yjAddSummaryRows(entry, index) {
+  const upload = document.getElementById('yjUploads').insertRow();
+  upload.id = 'yj-upload-' + entry.id;
+  upload.innerHTML = '<td></td><td class="yj-file"></td><td></td><td></td><td></td><td class="yj-money"></td><td class="yj-state"><span class="yj-tag"></span></td><td><button type="button" class="y-preview-btn" aria-label="PDF önizleme" title="PDF önizleme"><svg class="yj-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></td>';
+  upload.cells[0].textContent = index;
+  upload.querySelector('button').addEventListener('click', () => openYPreview(entry));
+  const output = document.getElementById('yjExports').insertRow();
+  output.id = 'yj-export-' + entry.id;
+  output.innerHTML = '<td></td><td class="yj-file"></td><td></td><td class="yj-money"></td><td class="y-status"></td>';
+  output.cells[0].textContent = index;
+  output.cells[4].id = entry.id + '-status';
+}
+function yjRefreshSummary(entry, issues) {
+  const upload = document.getElementById('yj-upload-' + entry.id);
+  if (!upload) return;
+  const output = document.getElementById('yj-export-' + entry.id);
+  const lx = entry.lx || {};
+  const amount = entry.tutar > 0 ? formatMoney(entry.tutar) : '—';
+  const card = lx.kart || '—';
+  const values = [lx.belgeNo || entry.name, lx.tarih, lx.aciklama, card, amount];
+  values.forEach((value,i) => {
+    const cell = upload.cells[i+1];
+    if (cell.textContent !== (value || '—')) cell.textContent = value || '—';
+  });
+  upload.cells[1].title = entry.name;
+  output.cells[1].textContent = entry.name;
+  output.cells[1].title = entry.name;
+  output.cells[2].textContent = card;
+  output.cells[3].textContent = amount;
+  output.hidden = entry.atla;
+  let label = 'Hazır', tone = 'ok';
+  if (entry.atla || !lx.dahil) {label = entry.atla ? 'Atlandı' : 'XML dışı'; tone = 'off';}
+  else if (lx.y108Reading) {label = 'Okunuyor'; tone = 'off';}
+  else if (issues.aciklama) {label = 'Açıklama eksik'; tone = 'error';}
+  else if (Object.keys(issues).length) {label = 'Kontrol gerekli'; tone = 'warn';}
+  for (const tag of [upload.querySelector('.yj-tag'), document.querySelector('#lxcard-'+entry.id+' .yj-tag')]) {
+    if (tag) {tag.textContent = label; tag.dataset.tone = tone;}
+  }
+}
 async function handleYevmiyeFiles(files){
   if(!files.length) return;
-  document.getElementById('yFile1chip').innerHTML =
-    `<div class="file-chip">📄 ${files.length} PDF seçildi</div>`;
   document.getElementById('yStep2').removeAttribute('data-locked');
   document.getElementById('yStep3').removeAttribute('data-locked');
   // v69: 4. adım ("Logo'ya Aktar") artık gerçek bir .step kartı — en az bir
   // işlenebilir PDF olduğunda diğer kilitli adımlar gibi aktifleşir (madde 4).
   document.getElementById('yStep4').removeAttribute('data-locked');
   const cardsWrap = document.getElementById('yCards');
+  const batch = yevmiyeFiles;
   for(const file of files){
     const id = 'y' + Math.random().toString(36).slice(2);
     const buf = await file.arrayBuffer();
+    if (batch !== yevmiyeFiles) return;
     const entry = {id, file, name:file.name, arrayBuffer:buf, tutar:null, atla:false};
     yevmiyeFiles.push(entry);
 
-    const card = document.createElement('div');
-    card.className = 'y-card';
+    const card = document.createElement('tr');
     card.id = id;
     card.innerHTML = `
-      <div class="y-card-body">
-        <div class="y-card-name"></div>
-        <div class="y-card-row">
-          <span style="font-size:12.5px;">El yazısı TL tutarı:</span>
-          <input type="text" id="${id}-tutar" inputmode="decimal" placeholder="TL tutarı">
-          <label style="font-size:12px; display:flex; align-items:center; gap:5px; cursor:pointer;">
-            <input type="checkbox" id="${id}-atla"> Atla
-          </label>
-        </div>
-        <div class="y-breakdown" id="${id}-breakdown"></div>
-        <div class="y-status" id="${id}-status"></div>
-      </div>`;
+      <td>${yevmiyeFiles.length}</td><td class="y-card-name"></td>
+      <td><input type="text" id="${id}-tutar" aria-label="El yazısı TL tutarı" inputmode="decimal"></td>
+      <td class="yj-money"></td><td class="yj-money"></td><td class="yj-money"></td><td class="yj-money"></td>
+      <td class="yj-state"></td><td><input type="checkbox" id="${id}-atla" aria-label="Faturayı atla"></td>`;
     cardsWrap.appendChild(card);
+    yjAddSummaryRows(entry, yevmiyeFiles.length);
     const y103Input=document.getElementById(id+'-tutar');
     y103Input.placeholder=y103AmountHint(file.name);
+    document.getElementById('yFile1chip').textContent = 'Yüklenen Faturalar (' + yevmiyeFiles.length + ')';
     y104BindCheck(y103Input,file.name);
+    card.querySelector('.yj-state').append(document.getElementById(y103Input.id+'-check'));
     y163WireName(entry,card,y103Input);
     y103Input.addEventListener('keydown',e=>{if(e.key!=='Tab'||e.ctrlKey||e.altKey||e.metaKey)return;const inputs=Array.from(document.querySelectorAll('#yCards input[id$="-tutar"]')).filter(el=>!el.disabled);const next=inputs[inputs.indexOf(y103Input)+(e.shiftKey?-1:1)];if(next){e.preventDefault();next.focus();next.select();}});
     y103Input.addEventListener('blur',()=>{if(entry.tutar!==null&&Number.isFinite(entry.tutar)&&y103Input.value.trim())y103Input.value=formatMoney(entry.tutar);});
 
-    // v70: "PDF'yi Önizle" düğmesi artık burada değil — 4. adımdaki
-    // ("Logo'ya Aktar" → "Satın Almaya Aktar") ilgili Logo kartının başlık
-    // satırında (bkz. lxRenderCard). entry.arrayBuffer burada değişmeden
-    // saklanmaya devam eder, önizleme mantığı (openYPreview) aynen
-    // kullanılır — yalnızca düğmenin yeri değişti (madde 1-2).
-
     document.getElementById(id+'-tutar').addEventListener('input', (e)=>{
       const val = y103ReadAmount(e.target);
       entry.tutar = val;
-      const bd = document.getElementById(id+'-breakdown');
-      if(val && val > 0){
-        const r = calcYevmiye(val);
-        bd.style.display = 'block';
-        bd.innerHTML = `
-          <div><span>Gider (brüt)</span><b>${formatMoney(r.gider)}</b></div>
-          <div><span>KDV (%20)</span><b>${formatMoney(r.kdv)}</b></div>
-          <div><span>Stopaj</span><b>${formatMoney(r.stopaj)}</b></div>
-          <div><span>Toplam</span><b>${formatMoney(r.total)}</b></div>`;
-      } else {
-        bd.style.display = 'none';
-      }
+      const amounts = val > 0 ? calcYevmiye(val) : null;
+      ['gider','kdv','stopaj','total'].forEach((key, index) => {
+        card.cells[index+3].textContent = amounts ? formatMoney(amounts[key]) : '—';
+      });
     });
     document.getElementById(id+'-atla').addEventListener('change', (e)=>{ entry.atla = e.target.checked; if(window._y163RefreshEntry)window._y163RefreshEntry(entry); });
     if(y103Input.placeholder!=='TL tutarı'){y103Input.value=y103Input.placeholder;y103Input.dispatchEvent(new Event('input',{bubbles:true}));}
@@ -1448,7 +1485,7 @@ async function openYPreview(entry){
     if(myToken !== yPreviewToken) return;
     closeYLightbox();
     const msg = 'Önizleme açılamadı: ' + (err && err.message ? err.message : err);
-    if(errEl){ errEl.textContent = msg; errEl.style.display = 'block'; }
+    if(errEl && !errEl.closest('[hidden]')){ errEl.textContent = msg; errEl.style.display = 'block'; }
     else toast(msg);
   }finally{
     if(pdf)try{await pdf.destroy();}catch{}
@@ -1473,6 +1510,8 @@ document.addEventListener('keydown', (e)=>{
 // opts.silent: true -> "temizlendi" toast'ını gösterme (çağıran taraf kendi
 // mesajını gösterecekse, örn. firma değiştirme onayından sonra).
 function resetYevmiyeModule(opts){
+  for (const id of ['yjUploads','yjExports']) document.getElementById(id).replaceChildren();
+  yjShowStep('yStep1');
   opts = opts || {};
   try{
     yevmiyeFiles = [];
@@ -1497,7 +1536,7 @@ function resetYevmiyeModule(opts){
     yPreviewToken++; // sürmekte olan bir önizleme render'ı varsa sonucunu geçersiz kıl
 
     const exportBtn = document.getElementById('yExportBtn');
-    if(exportBtn){ exportBtn.disabled = false; exportBtn.textContent = '⬇ Hepsini işle ve indir'; }
+    if(exportBtn){ exportBtn.disabled = false; exportBtn.textContent = 'Hepsini işle ve indir'; }
 
     // KUR HESAPLAMA panelini ilk açılış değerlerine döndür (formüllere dokunmaz)
     if(typeof window._fcResetYevmiyeKur === 'function') window._fcResetYevmiyeKur();
@@ -1740,7 +1779,10 @@ function fcUpdateCompanyUI(){
     var msg=issues[key]||'';el.classList.toggle('y108-invalid',!!msg);el.setAttribute('aria-invalid',String(!!msg));
     var id='y108-msg-'+entry.id+'-'+key,note=document.getElementById(id);if(!note){note=document.createElement('small');note.id=id;note.className='y108-field-error';el.after(note);}
     note.textContent=msg;note.hidden=!msg;el.setAttribute('aria-describedby',id);
-  });return issues;}
+  });
+    yjRefreshSummary(entry,issues);
+    return issues;
+  }
   function y108Wire(entry){var card=document.getElementById('lxcard-'+entry.id);if(card&&!card.dataset.y108Bound){card.dataset.y108Bound='1';for(var event of ['input','change','focusout'])card.addEventListener(event,function(){queueMicrotask(function(){y108Paint(entry);});});}y108Paint(entry);}
   var y108Style=document.createElement('style');y108Style.textContent='#page-yevmiye .y108-invalid{background:#fff0ed!important;border-color:#c94036!important;box-shadow:0 0 0 1px #c9403622}#page-yevmiye .y108-field-error{display:block;color:#a62c25;font-size:11px;line-height:1.4;margin-top:4px}#page-yevmiye .y108-field-error[hidden]{display:none}';document.head.append(y108Style);
 
@@ -2003,15 +2045,12 @@ function fcUpdateCompanyUI(){
       if(btn) btn.addEventListener('click', function(){ openYPreview(entry); });
     }
 
-    var html = '<div class="lx-card lx-card-compact" id="lxcard-'+entry.id+'">';
-    html += '<div class="lx-card-title-row">'
-      + '<span class="lx-card-title-left">📄 ' + lxXmlEscape(entry.name) + ' ' + companyBadge + '</span>'
-      + '<button type="button" class="y-preview-btn" id="'+previewBtnId+'">👁 PDF\'yi Önizle</button>'
-      + '</div>';
-    html += '<div class="y-preview-err" id="'+previewErrId+'" style="display:none;"></div>';
+    const fileCell = '<td class="yj-file" title="'+lxXmlEscape(entry.name)+'">'+lxXmlEscape(entry.name)+' '+companyBadge+'<div class="y-preview-err" id="'+previewErrId+'" style="display:none"></div></td>';
+    const previewCell = '<td><button class="y-preview-btn" type="button" id="'+previewBtnId+'" aria-label="PDF önizleme" title="PDF önizleme"><svg class="yj-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg></button></td>';
+    var html = '<tr id="lxcard-'+entry.id+'">';
     if(!hasTutar){
-      html += '<div class="lx-note" style="margin:0;">Bu faturaya ait Logo kartını doldurmak için önce 2. adımda TL tutarını gir.</div></div>';
-      if(old) old.outerHTML = html; else wrap.insertAdjacentHTML('beforeend', html);
+      html += '<td></td>'+fileCell+'<td colspan="6">Bu faturaya ait Logo kartını doldurmak için önce 2. adımda TL tutarını gir.</td>'+previewCell+'</tr>';
+      if(old) old.outerHTML=html; else wrap.insertAdjacentHTML('beforeend',html);
       lxWirePreviewBtn();y108Wire(entry);
       return;
     }
@@ -2031,21 +2070,13 @@ function fcUpdateCompanyUI(){
     // gösterilmiyor (lx.firma state'te kalmaya devam eder, yalnızca autoFill
     // dolu bulursa açıklama önerisine katkıda bulunur). Satın Alma XML
     // şeması ve alan eşlemesi DEĞİŞMEDİ.
-    html += '<div class="lx-row">';
-    html += lxField(entry.id,'belgeNo','Fatura/belge numarası', lx.belgeNo);
-    html += lxField(entry.id,'tarih','Fatura tarihi (gg.aa.yyyy)', lx.tarih);
-    html += '</div>';
-    html += '<div class="lx-row">';
-    html += lxField(entry.id,'aciklama','Logo Satır Açıklaması', lx.aciklama || lxSuggestAciklama(lx), 260);
-    html += '<div class="lx-field"><label>Kart</label><select id="lx-'+entry.id+'-kart">'
-          + '<option value="">— seç —</option>'
-          + company.cards.map(function(c){ return '<option value="'+c.uiCode+'"'+(lx.kart===c.uiCode?' selected':'')+'>'+lxXmlEscape(c.label)+'</option>'; }).join('')
-          + '</select></div>';
-    html += '<div class="lx-field readonly"><label>XML\'e dahil et</label>'
-          + '<input type="checkbox" id="lx-'+entry.id+'-dahil" '+(lx.dahil?'checked':'')+' style="width:18px;height:18px;align-self:flex-start;"></div>';
-    html += '</div>';
-
-    html += '</div>';
+    html += '<td><input type="checkbox" aria-label="XML’e dahil et" id="lx-'+entry.id+'-dahil" '+(lx.dahil?'checked':'')+'></td>'+fileCell;
+    html += lxField(entry.id,'belgeNo','Fatura/belge numarası',lx.belgeNo);
+    html += lxField(entry.id,'tarih','Fatura tarihi (gg.aa.yyyy)',lx.tarih);
+    html += lxField(entry.id,'aciklama','Logo satır açıklaması',lx.aciklama || lxSuggestAciklama(lx));
+    html += '<td><select aria-label="Fatura kartı" id="lx-'+entry.id+'-kart"><option value="">— seç —</option>'
+      + company.cards.map(function(c){return '<option value="'+c.uiCode+'"'+(lx.kart===c.uiCode?' selected':'')+'>'+lxXmlEscape(c.label)+'</option>';}).join('')
+      + '</select></td><td class="yj-money">'+formatMoney(entry.tutar)+'</td><td class="yj-state"><span class="yj-tag"></span></td>'+previewCell+'</tr>';
 
     if(old) old.outerHTML = html; else wrap.insertAdjacentHTML('beforeend', html);
     lxWirePreviewBtn();
@@ -2066,11 +2097,8 @@ function fcUpdateCompanyUI(){
     y108Wire(entry);
   }
 
-  function lxField(id, key, label, val, width){
-    return '<div class="lx-field" style="'+(width?('flex:'+width+' 1 0;'):'')+'">'
-      + '<label>'+lxXmlEscape(label)+'</label>'
-      + '<input type="text" id="lx-'+id+'-'+key+'" value="'+lxXmlEscape(val||'')+'">'
-      + '</div>';
+  function lxField(id,key,label,value){
+    return '<td><input type="text" id="lx-'+id+'-'+key+'" aria-label="'+lxXmlEscape(label)+'" value="'+lxXmlEscape(value||'')+'"></td>';
   }
 
   function lxTogglePreview(entry){
@@ -2124,7 +2152,7 @@ function fcUpdateCompanyUI(){
     var items = yevmiyeFiles.filter(function(e){ return !e.atla && e.lx && e.lx.dahil; });
     if(items.some(function(e){return e.lx.y108Reading;})){report.textContent='PDF bilgileri kontrol ediliyor. Lütfen birkaç saniye sonra yeniden deneyin.';return;}
     var invalid=items.filter(function(e){return Object.keys(y108Paint(e)).length;});
-    if(invalid.length){report.textContent=invalid.length+' faturada eksik veya uyuşmayan alan var. Renkli alanları düzeltin veya ilgili faturayı XML kapsamından çıkarın.';report.classList.add('lx-warn');var first=document.querySelector('#page-yevmiye .y108-invalid');if(first){first.scrollIntoView({block:'center'});first.focus();}return;}
+    if(invalid.length){report.textContent=invalid.length+' faturada eksik veya uyuşmayan alan var. Renkli alanları düzeltin veya ilgili faturayı XML kapsamından çıkarın.';report.classList.add('lx-warn');var first=document.querySelector('#page-yevmiye .y108-invalid');if(first){const panel=first.closest('#page-yevmiye .step');if(panel && panel.hidden)yjShowStep(panel.id);first.scrollIntoView({block:'center'});first.focus();}return;}
     report.classList.remove('lx-warn');
     items.sort(function(a,b){return y108DateKey(a.lx.tarih)-y108DateKey(b.lx.tarih)||String(a.lx.belgeNo).localeCompare(String(b.lx.belgeNo),'tr',{numeric:true});});
     var ok = [], skipped = [];
@@ -2221,7 +2249,8 @@ function fcUpdateCompanyUI(){
     var dz = document.getElementById('lxDz');
     var input = document.getElementById('lxGlFile');
     if(!dz || !input) return;
-    dz.addEventListener('click', function(){ input.click(); });
+    dz.addEventListener('click', function(e){ if(e.target!==input) input.click(); });
+    dz.addEventListener('keydown', function(e){if(e.target===dz && (e.key==='Enter'||e.key===' ')){e.preventDefault();input.click();}});
     input.addEventListener('change', function(e){ lxHandleGlFiles([...e.target.files]); input.value=''; });
     dz.addEventListener('dragover', function(e){ e.preventDefault(); dz.classList.add('drag'); });
     dz.addEventListener('dragleave', function(){ dz.classList.remove('drag'); });
@@ -2858,7 +2887,7 @@ function fcUpdateCompanyUI(){
   function y163ScheduleMatch(){clearTimeout(y163MatchTimer);y163MatchTimer=setTimeout(function(){lxRunMatchAll();lxRenderGlList();},120);}
   window._y163RefreshEntry=function(entry){
     if(!yevmiyeFiles.includes(entry))return;
-    if(entry.atla){var old=document.getElementById('lxcard-'+entry.id);if(old)old.remove();y163ScheduleMatch();return;}
+    if(entry.atla){yjRefreshSummary(entry,{});var old=document.getElementById('lxcard-'+entry.id);if(old)old.remove();y163ScheduleMatch();return;}
     lxEnsure(entry);lxRenderCard(entry);
     lxAutoFill(entry).then(function(){if(!yevmiyeFiles.includes(entry)||entry.atla)return;lxRenderCard(entry);y163ScheduleMatch();});
   };
@@ -3079,7 +3108,7 @@ document.getElementById('yExportBtn').addEventListener('click', async ()=>{
       console.error(err);
     }
   }
-  btn.disabled = false; btn.textContent = '⬇ Hepsini işle ve indir';
+  btn.disabled = false; btn.textContent = 'Hepsini işle ve indir';
   toast(`${ok} fatura işlendi, ${fail} başarısız.`);
 });
 

@@ -16,7 +16,7 @@
   open.setAttribute('aria-controls','swCalculatorDialog'); open.setAttribute('aria-expanded','false');
   tools.append(open);
   const actions=document.createElement('div'); actions.className='sw-yev-summary-actions';
-  actions.append(clear); side.prepend(actions); clear.style.removeProperty('right');
+  actions.append(clear); tools.parentElement.append(actions); clear.style.removeProperty('right');
 
   const dialog=document.createElement('dialog'); dialog.id='swCalculatorDialog';
   dialog.setAttribute('aria-labelledby','swCalculatorTitle');
