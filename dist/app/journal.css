@@ -160,3 +160,18 @@
 #page-yevmiye #yjUploads input[aria-label="Logo satır açıklaması"] {width:20ch}
 #page-yevmiye #yjUploads input[aria-label="Fatura numarası"] {width:16ch}
 #page-yevmiye #yjUploads select {width:19ch}
+
+
+/* Align each journal table heading with the contents below it. */
+#page-yevmiye :is(.yj-table,.kur-tbl,.mah-tbl) :is(th,td) {
+  text-align: center;
+  vertical-align: middle;
+}
+#page-yevmiye .yj-table .yj-money,
+#page-yevmiye .mah-tbl :is(.acc,.lbl,.num,.ind,.tl),
+#page-yevmiye .mah-head :is(.borc-h,.alacak-h),
+#page-yevmiye .kur-tbl input,
+#page-yevmiye .yj-table :is(input[type=text],select) {
+  text-align: center;
+}
+#page-yevmiye .mah-tbl .acc.ind {padding-left: 5px; padding-right: 5px}
