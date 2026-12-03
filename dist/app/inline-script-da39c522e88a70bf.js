@@ -1034,17 +1034,34 @@ function fcGlCodeForKart(companyId, uiCode){
 // v165: a separate in-memory selection for each company; account mapping stays in COMPANY_CONFIG.
 let fc165SelectedCards={PUSULA:'',KIB:''};
 function fc165ActiveCard(){return fcCardByUiCode(fcCurrentCompanyId,fc165SelectedCards[fcCurrentCompanyId]);}
+// Only explicit four-digit card references in the filename are used.
+function yjFilenameCard(name, company) {
+  const text = String(name || '').replace(/\.pdf$/i, '');
+  const marker = /(?:\bKK\s*[:#-]?\s*(\d{4})(?![\d.,])|(?<![A-Za-z0-9-])(\d{4})\s*[-_ ]*KK\b(?!\s*[:#-]?\s*\d{4}(?!\d)))/gi;
+  const numbers = [...text.matchAll(marker)].map(match => match[1] || match[2]);
+  const unique = [...new Set(numbers)];
+  const markerCount = [...text.matchAll(/\bKK\b/gi)].length;
+  const cards = company.cards.filter(card => {
+    const label = card.label.match(/\((\d{4})\s*KK\)/i);
+    return label && unique.includes(label[1]);
+  });
+  if (!unique.length) return {status:/\bKK\b/i.test(text)?'unresolved':'absent', card:null};
+  if (numbers.length !== markerCount || unique.length !== 1 || cards.length !== 1) return {status:'unresolved', card:null};
+  return {status:'matched', card:cards[0]};
+}
 function fc165CardCaption(card){const match=card&&card.label.match(/\(([^)]+)\)/);return match?'Kredi Kartı ('+match[1]+')':card?card.desc:'—';}
 function fc165RenderPicker(){
   const select=document.getElementById('fc165CardSelect');if(!select)return;
   select.replaceChildren(new Option('— Kart seç —',''));
   fcCurrentCompany().cards.forEach(card=>{const option=new Option(card.label,card.uiCode);option.selected=card.uiCode===fc165SelectedCards[fcCurrentCompanyId];select.add(option);});
+  if(['PUSULA','KIB'].includes(fcCurrentCompanyId) && fcCurrentCompany().cards.length>1){const mixed=new Option('Karışık Kart','__mixed__');mixed.selected=fc165SelectedCards[fcCurrentCompanyId]==='__mixed__';select.add(mixed);}
 }
 function fc165SelectCard(uiCode,applyAll){
-  if(uiCode&&!fcCardByUiCode(fcCurrentCompanyId,uiCode))return false;
+  if(uiCode && uiCode!=='__mixed__' && !fcCardByUiCode(fcCurrentCompanyId,uiCode))return false;
+  if(uiCode==='__mixed__' && (!['PUSULA','KIB'].includes(fcCurrentCompanyId) || fcCurrentCompany().cards.length<2))return false;
   fc165SelectedCards[fcCurrentCompanyId]=uiCode;fc165RenderPicker();
   if(typeof window._fcRefreshCompanyTable==='function')window._fcRefreshCompanyTable();
-  if(applyAll&&uiCode&&typeof window._fc165ApplyCard==='function')window._fc165ApplyCard(uiCode);
+  if(applyAll&&typeof window._fc165ApplyCard==='function')window._fc165ApplyCard(uiCode);
   return true;
 }
 document.getElementById('fc165CardSelect').addEventListener('change',function(){fc165SelectCard(this.value,true);});
@@ -1215,6 +1232,7 @@ function y163WireName(entry, card, input){
         if(!/^\d[\d.,]*$/.test(value)){field.setCustomValidity('Yalnızca tutarı yazın (örnek: 610,37).');field.reportValidity();return;}
         entry.name=entry.name.slice(0,amount.start)+value+entry.name.slice(amount.start+amount.text.length);
       }else entry.name=/\.pdf$/i.test(value)?value:value+'.pdf';
+      if(entry.lx){const match=yjFilenameCard(entry.name,fcCurrentCompany());if(fc165SelectedCards[fcCurrentCompanyId]==='__mixed__' && entry.lx.yjFilenameReference!==JSON.stringify(match)){entry.lx.yjCardInitialized=false;entry.lx.kart='';if(window._yjCardFilenameChanged)window._yjCardFilenameChanged(entry);}}
       paintName();input.dataset.y163Name=entry.name;const hint=y103AmountHint(entry.name);input.placeholder=hint;
       if(hint!=='TL tutarı')input.value=hint;
       close();input.dispatchEvent(new Event('input',{bubbles:true}));
@@ -1314,6 +1332,7 @@ function yjAddSummaryRows(entry, index) {
   select.addEventListener('change', () => {
     const source = document.getElementById('lx-'+entry.id+'-kart');
     if (source) {source.value=select.value; source.dispatchEvent(new Event('change',{bubbles:true}));}
+    else if (window._yjSetCard) window._yjSetCard(entry,select.value);
   });
 
   const output = document.getElementById('yjExports').insertRow();
@@ -1328,12 +1347,13 @@ function yjRefreshSummary(entry, issues) {
   const output = document.getElementById('yj-export-' + entry.id);
   const lx = entry.lx || {};
   const amount = entry.tutar > 0 ? formatMoney(entry.tutar) : '—';
-  const card = lx.kart || '—';
+  const chosenCard = fcCardByUiCode(fcCurrentCompanyId,lx.kart);
+  const card = chosenCard ? chosenCard.label : 'Kart seçilmeli';
   [lx.belgeNo, lx.tarih, lx.aciklama, lx.kart].forEach((value,i) => {
     const field = upload.cells[i+1].firstElementChild;
     if (field) {
       const keys = ['belgeNo','tarih','aciklama','kart'];
-      field.disabled = !document.getElementById('lx-'+entry.id+'-'+keys[i]);
+      field.disabled = i !== 3 && !document.getElementById('lx-'+entry.id+'-'+keys[i]);
       field.title = field.disabled ? 'Önce TL tutarını girin.' : '';
       if (field !== document.activeElement && field.value !== (value || '')) field.value = value || '';
     }
@@ -1344,11 +1364,14 @@ function yjRefreshSummary(entry, issues) {
   output.cells[1].textContent = entry.name;
   output.cells[1].title = entry.name;
   output.cells[2].textContent = card;
+  const checkCard = document.getElementById(entry.id)?.querySelector('.yj-card-display');
+  if (checkCard) checkCard.textContent = card;
   output.cells[3].textContent = amount;
   output.hidden = entry.atla;
   let label = 'Hazır', tone = 'ok';
   if (entry.atla || !lx.dahil) {label = entry.atla ? 'Atlandı' : 'XML dışı'; tone = 'off';}
   else if (lx.y108Reading) {label = 'Okunuyor'; tone = 'off';}
+  else if (issues.kart) {label = 'Kart kontrol edilmeli'; tone = 'warn';}
   else if (issues.aciklama) {label = 'Açıklama eksik'; tone = 'error';}
   else if (Object.keys(issues).length) {label = 'Kontrol gerekli'; tone = 'warn';}
   upload.dataset.status = tone === 'ok' ? 'ready' : 'missing';
@@ -1379,7 +1402,7 @@ async function handleYevmiyeFiles(files){
       <td>${yevmiyeFiles.length}</td><td class="y-card-name"></td>
       <td><input type="text" id="${id}-tutar" aria-label="El yazısı TL tutarı" inputmode="decimal"></td>
       <td class="yj-money"></td><td class="yj-money"></td><td class="yj-money"></td><td class="yj-money"></td>
-      <td class="yj-state"></td><td><input type="checkbox" id="${id}-atla" aria-label="Faturayı atla"></td>`;
+      <td class="yj-card-display"></td><td class="yj-state"></td><td><input type="checkbox" id="${id}-atla" aria-label="Faturayı atla"></td>`;
     cardsWrap.appendChild(card);
     yjAddSummaryRows(entry, yevmiyeFiles.length);
     const y103Input=document.getElementById(id+'-tutar');
@@ -1815,7 +1838,7 @@ function fcUpdateCompanyUI(){
     if(!String(lx.belgeNo||'').trim())issues.belgeNo='Fatura/belge numarasını girin.';
     if(!fcIsValidTRDate(lx.tarih))issues.tarih='Geçerli bir tarih girin (gg.aa.yyyy).';
     if(!String(lx.aciklama||lxSuggestAciklama(lx)||'').trim())issues.aciklama='Açıklamayı girin.';
-    if(!fcCardByUiCode(fcCurrentCompanyId,lx.kart))issues.kart='Bu firmaya ait kartı seçin.';
+    if(!fcCardByUiCode(fcCurrentCompanyId,lx.kart))issues.kart=lx.yjCardSource==='unresolved'?'Dosya adındaki kart belirlenemedi. Kartı seçin.':'Bu firmaya ait kartı seçin.';
     if(!Number.isFinite(entry.tutar)||entry.tutar<=0)issues.tutar='TL tutarını girin.';
     var hint=y103AmountHint(entry.name),expected=parseTLAmount(hint);
     if(Number.isFinite(entry.tutar)&&entry.tutar>0&&hint!=='TL tutarı'&&Number.isFinite(expected)&&expected>0&&Math.round(entry.tutar*100)!==Math.round(expected*100))issues.tutar='Tutar eşleşmedi. Dosya adındaki tutar: '+hint;
@@ -1838,8 +1861,13 @@ function fcUpdateCompanyUI(){
 
   function lxEnsure(entry){
     if(!entry.lx) entry.lx = {firma:'', belgeNo:'', tarih:'', aciklama:'', kart:'', dahil:true, autoTried:false, showPreview:false, showRaw:false};
-    if(!entry.lx.kart){
-      var chosen=fc165ActiveCard();
+    if(!entry.lx.yjCardInitialized){
+      const match=yjFilenameCard(entry.name,fcCurrentCompany());
+      const mixed=fc165SelectedCards[fcCurrentCompanyId]==='__mixed__';
+      const chosen=mixed?(match.status==='matched'?match.card:null):fc165ActiveCard();
+      entry.lx.yjFilenameReference=JSON.stringify(match);
+      entry.lx.yjCardSource=mixed?(match.status==='matched'?'matched':'unresolved'):'single';
+      entry.lx.yjCardInitialized=true;
       if(chosen){entry.lx.kart=chosen.uiCode;entry.lx.y165CardChosen=true;}
     }
     return entry.lx;
@@ -2139,7 +2167,7 @@ function fcUpdateCompanyUI(){
     var tarihInp = document.getElementById('lx-'+entry.id+'-tarih');
     if(tarihInp) fcWireDateMask(tarihInp, function(masked){ lx.tarih = masked;(lx.y163Manual||(lx.y163Manual={})).tarih=true;y163ScheduleMatch(); });
     var kartSel = document.getElementById('lx-'+entry.id+'-kart');
-    if(kartSel) kartSel.addEventListener('change', function(){ lx.kart=kartSel.value;lx165SetEntryCard(entry,kartSel.value);fc165SelectCard(kartSel.value,false);y163ScheduleMatch(); });
+    if(kartSel) kartSel.addEventListener('change', function(){ lx165SetEntryCard(entry,kartSel.value,true);y163ScheduleMatch(); });
     var dahilChk = document.getElementById('lx-'+entry.id+'-dahil');
     if(dahilChk) dahilChk.addEventListener('change', function(){ lx.dahil = dahilChk.checked; });
     y108Wire(entry);
@@ -2360,17 +2388,37 @@ function fcUpdateCompanyUI(){
     var pattern=parts.map(function(part){return part.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).join('[\\s\\-\\u2010-\\u2015/._]*');
     return new RegExp('(?:^|[^a-z0-9/-])'+pattern+'(?=$|[^a-z0-9/-])','i').test(String(text||''));
   }
-  function lx165SetEntryCard(entry,uiCode){
-    var card=fcCardByUiCode(fcCurrentCompanyId,uiCode);if(!card)return;
-    var lx=lxEnsure(entry);lx.kart=uiCode;lx.y165CardChosen=true;
+  function lx165SetEntryCard(entry,uiCode,manual){
+    var card=fcCardByUiCode(fcCurrentCompanyId,uiCode);
+    if(uiCode && !card)return;
+    var lx=lxEnsure(entry);lx.kart=uiCode;lx.y165CardChosen=!!card;
+    if(manual)lx.yjCardSource='manual';
     lxVouchers.forEach(function(v){
       if(!v.initialized||v.matchedEntryId!==entry.id)return;
       v.header.kartKey=uiCode;
-      v.rows.filter(function(row){return !row.deleted&&row.code.indexOf('309.')===0;}).forEach(function(row){row.code=card.glCode;row.codeDesc=fc165CardCaption(card);});
+      if(card)v.rows.filter(function(row){return !row.deleted&&row.code.indexOf('309.')===0;}).forEach(function(row){row.code=card.glCode;row.codeDesc=fc165CardCaption(card);});
     });
   }
+  window._yjCardFilenameChanged=function(entry){
+    const lx=lxEnsure(entry);
+    lx165SetEntryCard(entry,lx.kart,false);
+    y163ScheduleMatch();
+  };
+  window._yjSetCard=function(entry,uiCode){
+    lx165SetEntryCard(entry,uiCode,true);
+    lxRenderCard(entry);
+    y163ScheduleMatch();
+  };
   window._fc165ApplyCard=function(uiCode){
-    yevmiyeFiles.forEach(function(entry){lx165SetEntryCard(entry,uiCode);});
+    yevmiyeFiles.forEach(function(entry){
+      var lx=lxEnsure(entry);
+      const match=yjFilenameCard(entry.name,fcCurrentCompany());
+      const mixed=uiCode==='__mixed__';
+      const chosen=mixed?(match.status==='matched'?match.card:null):fcCardByUiCode(fcCurrentCompanyId,uiCode);
+      lx.yjFilenameReference=JSON.stringify(match);
+      lx.yjCardSource=mixed?(chosen?'matched':'unresolved'):'single';
+      lx165SetEntryCard(entry,chosen?chosen.uiCode:'',false);
+    });
     lxRenderAll();lxRunMatchAll();lxRenderGlList();
   };
 
@@ -2901,8 +2949,7 @@ function fcUpdateCompanyUI(){
       kartSel.addEventListener('change', function(){
         v.header.kartKey = kartSel.value;
         var entry=yevmiyeFiles.find(function(x){return x.id===v.matchedEntryId;});
-        if(entry){entry.lx.kart=kartSel.value;lx165SetEntryCard(entry,kartSel.value);lxRenderCard(entry);}
-        fc165SelectCard(kartSel.value,false);
+        if(entry){lx165SetEntryCard(entry,kartSel.value,true);lxRenderCard(entry);}
         lxRenderGlCard(v);lxRenderBulkSummary();
       });
     }
