@@ -1297,7 +1297,7 @@ function yjAddSummaryRows(entry, index) {
   upload.innerHTML = '<td></td><td class="yj-file"></td><td></td><td></td><td></td><td class="yj-money"></td><td class="yj-state"><span class="yj-tag"></span></td><td><button type="button" class="y-preview-btn" aria-label="PDF önizleme" title="PDF önizleme"><svg class="yj-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></td>';
   upload.cells[0].textContent = index;
   upload.querySelector('button').addEventListener('click', () => openYPreview(entry));
-  for (const [cell, key, label] of [[1,'belgeNo','Fatura numaras?'],[2,'tarih','Fatura tarihi'],[3,'aciklama','Logo sat?r a??klamas?']]) {
+  for (const [cell, key, label] of [[1,'belgeNo','Fatura numarası'],[2,'tarih','Fatura tarihi'],[3,'aciklama','Logo satır açıklaması']]) {
     const input = document.createElement('input');
     input.type = 'text'; input.setAttribute('aria-label', label);
     upload.cells[cell].append(input);
@@ -1307,8 +1307,8 @@ function yjAddSummaryRows(entry, index) {
     });
   }
   const select = document.createElement('select');
-  select.setAttribute('aria-label','Fatura kredi kart?');
-  select.add(new Option('? Kart se? ?',''));
+  select.setAttribute('aria-label','Fatura kredi kartı');
+  select.add(new Option('— Kart seç —',''));
   fcCurrentCompany().cards.forEach(card => select.add(new Option(card.label,card.uiCode)));
   upload.cells[4].append(select);
   select.addEventListener('change', () => {
@@ -1334,7 +1334,7 @@ function yjRefreshSummary(entry, issues) {
     if (field) {
       const keys = ['belgeNo','tarih','aciklama','kart'];
       field.disabled = !document.getElementById('lx-'+entry.id+'-'+keys[i]);
-      field.title = field.disabled ? '?nce TL tutar?n? girin.' : '';
+      field.title = field.disabled ? 'Önce TL tutarını girin.' : '';
       if (field !== document.activeElement && field.value !== (value || '')) field.value = value || '';
     }
   });

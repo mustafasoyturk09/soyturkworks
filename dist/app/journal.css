@@ -157,6 +157,6 @@
 #page-yevmiye .yj-search input {width:190px; max-width:100%; padding:7px 32px 7px 10px; border:1px solid #c8bba5; border-radius:7px; color:#142337; background:#fff}
 #page-yevmiye .yj-search svg {position:absolute; right:9px; width:17px; height:17px; color:#536174; pointer-events:none}
 #page-yevmiye .yj-visually-hidden {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
-#page-yevmiye #yjUploads input[aria-label="Logo sat?r a??klamas?"] {width:20ch}
-#page-yevmiye #yjUploads input[aria-label="Fatura numaras?"] {width:16ch}
+#page-yevmiye #yjUploads input[aria-label="Logo satır açıklaması"] {width:20ch}
+#page-yevmiye #yjUploads input[aria-label="Fatura numarası"] {width:16ch}
 #page-yevmiye #yjUploads select {width:19ch}

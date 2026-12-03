@@ -1,5 +1,5 @@
 {
-  "version": 216,
+  "version": 217,
   "files": [
     {
       "file": "404.html",
@@ -30,10 +30,6 @@
       "sha256": "f007c42a3a103b04bfc2880f0910aaf6961629738c78e648c46136960a1e923a"
     },
     {
-      "file": "app/inline-script-18d10f5b6b0d8518.js",
-      "sha256": "18d10f5b6b0d85184024db4ba11da8264f3eeed66b2aa86f87254798a0a76b94"
-    },
-    {
       "file": "app/inline-script-1ac1990d75fefc9b.js",
       "sha256": "1ac1990d75fefc9b2c216d3b8013b84aa4c75689daadf3f70fc406430d5979ab"
     },
@@ -44,6 +40,10 @@
     {
       "file": "app/inline-script-54e63816b09f9121.js",
       "sha256": "54e63816b09f912124b455f3855bbd36d75246ce31e00847b5834033ec9b0809"
+    },
+    {
+      "file": "app/inline-script-840577e75198272f.js",
+      "sha256": "840577e75198272ff42083a15f67acce259302b36bf4bc244a2d70baef36bc9e"
     },
     {
       "file": "app/inline-script-b27fe8453274c010.js",
@@ -71,7 +71,7 @@
     },
     {
       "file": "app/journal.css",
-      "sha256": "be46f7f7eca81d35d4bcd40f77a2a3354190c73c39d44622d2058997cdb72ebc"
+      "sha256": "1ba6418765e5f51329088b54b8e08891557b3c307967d4e5b8de7cfa1a0795d3"
     },
     {
       "file": "app/mobile.css",
@@ -86,8 +86,8 @@
       "sha256": "bc937a7477242263402010aae265b937bad2580323e2df281814953395544965"
     },
     {
-      "file": "app/portable-template-3b0dbbbd29ef4d1c.json",
-      "sha256": "3b0dbbbd29ef4d1cb8d1611770134bdfb0f60fca50778d73d91f27990b82019f"
+      "file": "app/portable-template-c2303183903c671d.json",
+      "sha256": "c2303183903c671dace4357c96e7329098a833203eb5ab8d011bbe76846920fe"
     },
     {
       "file": "app/runtime.js",
@@ -311,7 +311,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "1e552e8b6eb444691dff1e28e630f08169f0beabab62e70343ef8bf90bd7620c"
+      "sha256": "5112f6c1ea21afe170b342892389ed0bfc11aa5339d142c9aefc417f052eb554"
     },
     {
       "file": "manifest.webmanifest",
@@ -319,7 +319,7 @@
     },
     {
       "file": "portal/index.html",
-      "sha256": "e65a04e98fdb91fc7333801f86e620f15af440c7aa10942e65d07d70aeed4781"
+      "sha256": "5913c780fe1cda9257d136410acc9a977c83dea414c70fbc83cf0c81a0f7db43"
     },
     {
       "file": "portal/passkeys.js",
