@@ -1854,7 +1854,7 @@ function fcUpdateCompanyUI(){
       if(!row){row={y:y,items:[]};rows.push(row);}row.items.push({x:x,text:it.str});
     });
     return rows.sort(function(a,b){return b.y-a.y;}).map(function(row){
-      return row.items.sort(function(a,b){return a.x-b.x;}).map(function(it){return it.text;}).join(' ').replace(/[\u2010-\u2015\u2212]/g,'-').replace(/\s*([-\/])\s*/g,'$1').replace(/\s+/g,' ').trim();
+      return row.items.sort(function(a,b){return a.x-b.x;}).map(function(it){return it.text;}).join(' ').replace(/([A-Za-z0-9])\s*\x00\s*(?=[A-Za-z0-9])/g,'$1-').replace(/[\u2010-\u2015\u2212]/g,'-').replace(/\s*([-\/])\s*/g,'$1').replace(/\s+/g,' ').trim();
     });
   }
   function y163Date(value){
@@ -1873,7 +1873,7 @@ function fcUpdateCompanyUI(){
   function y163NameParts(name){
     var stem=String(name||'').replace(/\.pdf$/i,'').replace(/(?:_yevmiye_(?:islenmis|işlenmiş)(?:\s*\(\d+\))?)+$/iu,'').trim();
     stem=stem.replace(/[\s_-]+\d[\d.,\s]*\s*(?:TL|₺)$/i,'').replace(/[-_\s]+\d[\d.]*,\d{2}$/,'').trim();
-    var vendor=stem.split(/[_]|\s+(?:invoice|fatura|receipt)\b|[- ]invoice\b/i)[0].trim();
+    var vendor=/^(?:invoice|fatura|receipt)[\s_:-]/i.test(stem)?'':stem.split(/[_]|\s+(?:invoice|fatura|receipt)\b|[- ]invoice\b/i)[0].trim();
     var rest=stem.slice(vendor.length).replace(/^[\s_:-]*(?:invoice|fatura|receipt)?[\s_:#-]*/i,'');
     var no=rest.match(/\b[A-Z0-9]+(?:[-/][A-Z0-9]+)+\b/i)||rest.match(/\b(?:INV)?\d{5,}\b/i);
     var number=no?no[0]:'';if(y163Date(number))number='';
@@ -1901,18 +1901,16 @@ function fcUpdateCompanyUI(){
     var date=dates.length===1?dates[0]:'';
     var vendor='';
     // User's requested display name; accounting codes are never inferred from a supplier.
-    if(/\bOpenAI\b/i.test(flat))vendor='OpenAI, LLC.';
-    else {
+    {
       var brand=parts.vendor.replace(/[^a-z0-9]/gi,'').toLowerCase();
       var legal=/(?:^|\s)(?:LLC\.?|L\.L\.C\.?|Inc\.?|Ltd\.?|Limited|PBC\.?|GmbH|Corporation|Corp\.?|B\.V\.?|S\.A\.?)(?:\s|$|,)/i;
       var candidates=lines.map(function(line){return line.split(/\bBill\s+to\b|\bShip\s+to\b|\bSold\s+to\b/i)[0].trim();}).filter(function(line){return line.length<100&&legal.test(line)&&!/@|https?:|\b(?:tax|vat|invoice|copyright|payment)\b/i.test(line);});
       vendor=candidates.find(function(line){return brand.length>2&&line.replace(/[^a-z0-9]/gi,'').toLowerCase().includes(brand);})||'';
       if(!vendor){
         var recipientAt=lines.findIndex(function(line){return /\b(?:Bill\s+to|Ship\s+to|Sold\s+to)\b/i.test(line);});
-        var upper=lines.slice(0,recipientAt<0?Math.min(lines.length,16):recipientAt).filter(function(line){return line.length<100&&legal.test(line)&&!/@|https?:|\b(?:tax|vat|invoice|copyright|payment)\b/i.test(line);});
+        var upper=lines.slice(0,recipientAt<0?Math.min(lines.length,16):recipientAt+1).map(function(line){return line.split(/\bBill\s+to\b|\bShip\s+to\b|\bSold\s+to\b/i)[0].trim();}).filter(function(line){return line.length<100&&legal.test(line)&&!/@|https?:|\b(?:tax|vat|invoice|copyright|payment)\b/i.test(line);});
         if(upper.length===1)vendor=upper[0];
       }
-      if(!vendor&&brand.length>2&&lines.some(function(line){return line.replace(/[^a-z0-9]/gi,'').toLowerCase().includes(brand);}))vendor=parts.vendor;
     }
     return {belgeNo:number,tarih:date,firma:vendor,aciklama:vendor&&number?vendor+' - '+number:''};
   }
