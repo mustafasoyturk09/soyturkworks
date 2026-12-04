@@ -1,5 +1,5 @@
 {
-  "version": 220,
+  "version": 221,
   "files": [
     {
       "file": "404.html",
@@ -19,7 +19,7 @@
     },
     {
       "file": "app/calculator-ui.js",
-      "sha256": "12d2259fcccef0307a45f83ebda45c502cfe38e4e6dad98ea915c4c9e240f9ac"
+      "sha256": "57f5fa1c8224c24273c4be3c0bea67b333ac924cddeb35ef7f1717d6b67e5bd6"
     },
     {
       "file": "app/clear-controls.css",
@@ -32,6 +32,10 @@
     {
       "file": "app/inline-script-1ac1990d75fefc9b.js",
       "sha256": "1ac1990d75fefc9b2c216d3b8013b84aa4c75689daadf3f70fc406430d5979ab"
+    },
+    {
+      "file": "app/inline-script-31bf93c256d285d5.js",
+      "sha256": "31bf93c256d285d5d9909db9b81e11674419822511fc283472b61c0c96a1aabd"
     },
     {
       "file": "app/inline-script-53b982f70b8c9f18.js",
@@ -48,10 +52,6 @@
     {
       "file": "app/inline-script-b56f5397044fd1b7.js",
       "sha256": "b56f5397044fd1b77c80f5dc894bc866330df96a02dc677644211fb86b704ac9"
-    },
-    {
-      "file": "app/inline-script-da39c522e88a70bf.js",
-      "sha256": "da39c522e88a70bf442109782973ce793f18e527fa468578f0e848be3b1d43e6"
     },
     {
       "file": "app/inline-style-5b1ac1266f60f414.css",
@@ -71,7 +71,7 @@
     },
     {
       "file": "app/journal.css",
-      "sha256": "927afe56d4e5a33ae0ba669132cf2474308d9e38e4f1436b1f3d1af01b2919f8"
+      "sha256": "4a05159da8e59018a9aee16bda170de5e61e50cfb4e74c6906cfed8fcd4bf11c"
     },
     {
       "file": "app/mobile.css",
@@ -86,8 +86,8 @@
       "sha256": "bc937a7477242263402010aae265b937bad2580323e2df281814953395544965"
     },
     {
-      "file": "app/portable-template-e08509761546b897.json",
-      "sha256": "e08509761546b897e02c755a15a8113804abc04b6c3e6ac408982f73ab433f44"
+      "file": "app/portable-template-26eb21e9777d2b61.json",
+      "sha256": "26eb21e9777d2b6127e44b59e3025fcd0f0daefa27713079b2823b0a04dec1be"
     },
     {
       "file": "app/runtime.js",
@@ -311,7 +311,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "412f9d2a8fc11f411dbf8ca63e8923cc7e6de63b3b8d5dbf5556d230550b6140"
+      "sha256": "2f0d03926102262e8b631fbd651dff98b183eb38c7b9d0ac16632077ae3f907c"
     },
     {
       "file": "manifest.webmanifest",
@@ -319,7 +319,7 @@
     },
     {
       "file": "portal/index.html",
-      "sha256": "ba27cb3a6bad2878c9712ef16298a1f8d2854371227e62d9e3006f473637dfdc"
+      "sha256": "3989d643e0c8f3b1ea7e98f579ebb3fe8fdb253e8515466532a932e5ffd4ac1e"
     },
     {
       "file": "portal/passkeys.js",

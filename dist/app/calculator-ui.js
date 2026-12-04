@@ -15,6 +15,82 @@
   open.textContent='Hesap Makinesi'; open.setAttribute('aria-haspopup','dialog');
   open.setAttribute('aria-controls','swCalculatorDialog'); open.setAttribute('aria-expanded','false');
   tools.append(open);
+
+  // Keep the existing select as the source of company-specific card values.
+  const cardButton=document.createElement('button');
+  cardButton.type='button';
+  cardButton.id='yjCardPickerButton';
+  cardButton.className='yj-card-picker-button';
+  cardButton.setAttribute('aria-haspopup','dialog');
+  cardButton.setAttribute('aria-controls','yjCardPickerDialog');
+  cardButton.setAttribute('aria-expanded','false');
+  card.hidden=true;
+  card.after(cardButton);
+  if(cardLabel)cardLabel.htmlFor=cardButton.id;
+
+  const picker=document.createElement('dialog');
+  picker.id='yjCardPickerDialog';
+  picker.setAttribute('aria-labelledby','yjCardPickerTitle');
+  picker.innerHTML='<div class="yj-picker-head"><div><span class="yj-picker-eyebrow">KREDİ KARTI</span><h2 id="yjCardPickerTitle">Kart seçin</h2></div><button type="button" class="yj-picker-close" aria-label="Kapat">×</button></div><div class="yj-picker-options"></div>';
+  page.append(picker);
+  const optionList=picker.querySelector('.yj-picker-options');
+  const closePicker=()=>picker.close();
+  function updateCardButton(){
+    const selected=card.selectedOptions[0];
+    cardButton.textContent=selected?.textContent || 'Kart seçin';
+    cardButton.disabled=card.disabled;
+    cardButton.dataset.selected=card.value?'true':'false';
+    cardButton.dataset.tone=card.value==='__mixed__'?'mixed':String(Math.max(0,[...card.options].filter(option=>option.value).findIndex(option=>option.value===card.value))%4);
+  }
+  function renderCardOptions(){
+    optionList.replaceChildren();
+    [...card.options].filter(option=>option.value).forEach((option,index)=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='yj-picker-option';
+      button.dataset.tone=option.value==='__mixed__'?'mixed':String(index%4);
+      button.setAttribute('aria-pressed',String(card.value===option.value));
+      const icon=document.createElement('span');icon.className='yj-picker-icon';icon.setAttribute('aria-hidden','true');
+      icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>';
+      const text=document.createElement('span');text.className='yj-picker-label';text.textContent=option.textContent;
+      const check=document.createElement('span');check.className='yj-picker-check';check.setAttribute('aria-hidden','true');check.textContent=card.value===option.value?'✓':'›';
+      button.append(icon,text,check);
+      button.addEventListener('click',()=>{
+        card.value=option.value;
+        card.dispatchEvent(new Event('change',{bubbles:true}));
+        closePicker();
+      });
+      optionList.append(button);
+    });
+    if(card.value){
+      const clearSelection=document.createElement('button');
+      clearSelection.type='button';
+      clearSelection.className='yj-picker-reset';
+      clearSelection.textContent='Seçimi temizle';
+      clearSelection.addEventListener('click',()=>{
+        card.value='';
+        card.dispatchEvent(new Event('change',{bubbles:true}));
+        closePicker();
+      });
+      optionList.append(clearSelection);
+    }
+  }
+  cardButton.addEventListener('click',()=>{
+    renderCardOptions();
+    picker.showModal();
+    cardButton.setAttribute('aria-expanded','true');
+    const selected=optionList.querySelector('[aria-pressed="true"]');
+    (selected || optionList.querySelector('button') || picker.querySelector('.yj-picker-close')).focus();
+  });
+  picker.querySelector('.yj-picker-close').addEventListener('click',closePicker);
+  picker.addEventListener('click',event=>{if(event.target===picker)closePicker();});
+  picker.addEventListener('close',()=>{
+    cardButton.setAttribute('aria-expanded','false');
+    cardButton.focus();
+  });
+  card.addEventListener('change',updateCardButton);
+  new MutationObserver(updateCardButton).observe(card,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
+  updateCardButton();
   const actions=document.createElement('div'); actions.className='sw-yev-summary-actions';
   actions.append(clear); tools.parentElement.append(actions); clear.style.removeProperty('right');
 

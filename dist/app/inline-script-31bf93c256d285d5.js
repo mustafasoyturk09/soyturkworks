@@ -1300,6 +1300,7 @@ function yjFilterRows() {
   }
   document.querySelectorAll('[data-yj-filter]').forEach(button => {
     button.querySelector('span').textContent = counts[button.dataset.yjFilter];
+    button.dataset.nonzero = String(counts[button.dataset.yjFilter] > 0);
     button.setAttribute('aria-pressed', String(button.dataset.yjFilter === yjFilter));
   });
 }
