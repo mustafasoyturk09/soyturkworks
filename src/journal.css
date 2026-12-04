@@ -251,7 +251,9 @@
 #page-yevmiye .yj-filters [data-yj-filter=ready]:is(:hover,:focus-visible) {background:linear-gradient(135deg,#38d79a,#098d59);box-shadow:0 0 22px 4px #18c47f99;transform:translateY(-1px)}
 #page-yevmiye .yj-filters [data-yj-filter=missing]:is(:hover,:focus-visible) {background:linear-gradient(135deg,#ff7380,#ca3452);box-shadow:0 0 22px 4px #ee4c6499;transform:translateY(-1px)}
 #page-yevmiye .yj-filters button[aria-pressed=true]:is(:hover,:focus-visible) {filter:brightness(1.18)}
-#page-yevmiye .yj-filters button[aria-pressed=true] {outline:2px solid #233c5d;outline-offset:2px}
+#page-yevmiye .yj-filters button[data-yj-filter=all][aria-pressed=true] {box-shadow:0 0 18px 3px #258cff80}
+#page-yevmiye .yj-filters button[data-yj-filter=ready][aria-pressed=true] {box-shadow:0 0 18px 3px #18c47f80}
+#page-yevmiye .yj-filters button[data-yj-filter=missing][aria-pressed=true] {box-shadow:0 0 18px 3px #ee4c6480}
 #page-yevmiye .yj-search input {min-height:36px;box-sizing:border-box;border-radius:10px;background:#f0eafa;border-color:#a78ac9;color:#302044;transition:background .18s,border-color .18s,box-shadow .18s}
 #page-yevmiye .yj-search input::placeholder {color:#625075;opacity:1}
 #page-yevmiye .yj-search:is(:hover,:focus-within) input {background:#fff;border-color:#a356da;box-shadow:0 0 22px 4px #a856dc85}

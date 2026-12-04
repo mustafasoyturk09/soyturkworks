@@ -42,7 +42,7 @@
     visual.setAttribute('aria-hidden','true');
     visual.dataset.bank=number==='3915'?'akbank':['4288','6298','9190'].includes(number)?'isbank':mixed?'mixed':'other';
     const bank=document.createElement('span');bank.className='yj-bank-name';
-    bank.textContent=visual.dataset.bank==='akbank'?'Akbank':visual.dataset.bank==='isbank'?'İŞ BANKASI':mixed?'KARTLAR':'KREDİ KARTI';
+    bank.textContent=visual.dataset.bank==='akbank'?'Akbank':visual.dataset.bank==='isbank'?'İş Bankası':mixed?'KARTLAR':'KREDİ KARTI';
     const chip=document.createElement('span');chip.className='yj-bank-chip';
     const digits=document.createElement('span');digits.className='yj-bank-digits';digits.textContent=mixed?'•••• '+([...card.options].filter(item=>item.value && item.value!=='__mixed__').map(cardNumber).filter(Boolean).join('/') || '••••'):number?'•••• '+number:'•••• ••••';
     visual.append(bank,chip,digits);
