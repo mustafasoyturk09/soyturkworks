@@ -19,7 +19,7 @@
     },
     {
       "file": "app/calculator-ui.js",
-      "sha256": "57f5fa1c8224c24273c4be3c0bea67b333ac924cddeb35ef7f1717d6b67e5bd6"
+      "sha256": "d2fce43a1c9b1294a48cd98230d7b34bcf07bb8d764447aaa1e12d9180e82e86"
     },
     {
       "file": "app/clear-controls.css",
@@ -71,7 +71,7 @@
     },
     {
       "file": "app/journal.css",
-      "sha256": "4a05159da8e59018a9aee16bda170de5e61e50cfb4e74c6906cfed8fcd4bf11c"
+      "sha256": "256feeffcfa13c06359a97cf26b6978bb1c573da00c6b7d627069490d8d1c605"
     },
     {
       "file": "app/mobile.css",

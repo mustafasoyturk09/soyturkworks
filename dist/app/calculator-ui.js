@@ -35,6 +35,19 @@
   page.append(picker);
   const optionList=picker.querySelector('.yj-picker-options');
   const closePicker=()=>picker.close();
+  function cardNumber(option){return option.textContent.match(/\((\d{4})\s*KK\)/i)?.[1] || '';}
+  function cardVisual(number, mixed){
+    const visual=document.createElement('span');
+    visual.className='yj-bank-card';
+    visual.setAttribute('aria-hidden','true');
+    visual.dataset.bank=number==='3915'?'akbank':['4288','6298','9190'].includes(number)?'isbank':mixed?'mixed':'other';
+    const bank=document.createElement('span');bank.className='yj-bank-name';
+    bank.textContent=visual.dataset.bank==='akbank'?'akbank':visual.dataset.bank==='isbank'?'İŞ BANKASI':mixed?'KARTLAR':'KREDİ KARTI';
+    const chip=document.createElement('span');chip.className='yj-bank-chip';
+    const digits=document.createElement('span');digits.className='yj-bank-digits';digits.textContent=number?'•••• '+number:'•••• ••••';
+    visual.append(bank,chip,digits);
+    return visual;
+  }
   function updateCardButton(){
     const selected=card.selectedOptions[0];
     cardButton.textContent=selected?.textContent || 'Kart seçin';
@@ -50,9 +63,15 @@
       button.className='yj-picker-option';
       button.dataset.tone=option.value==='__mixed__'?'mixed':String(index%4);
       button.setAttribute('aria-pressed',String(card.value===option.value));
-      const icon=document.createElement('span');icon.className='yj-picker-icon';icon.setAttribute('aria-hidden','true');
-      icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>';
-      const text=document.createElement('span');text.className='yj-picker-label';text.textContent=option.textContent;
+      const mixed=option.value==='__mixed__',number=cardNumber(option);
+      const icon=cardVisual(number,mixed);
+      const text=document.createElement('span');text.className='yj-picker-label';
+      const code=document.createElement('span');code.className='yj-picker-code';
+      code.textContent=mixed?'Karışık Kart':option.textContent.replace(/\s*\(.*$/, '');
+      const detail=document.createElement('span');detail.className='yj-picker-detail';
+      const numbers=[...card.options].filter(item=>item.value && item.value!=='__mixed__').map(cardNumber).filter(Boolean);
+      detail.textContent=mixed?(numbers.length?numbers.join('/')+' Kredi Kartları':'Kredi Kartları'):(number?number+' Kredi Kartı':option.textContent);
+      text.append(code,detail);
       const check=document.createElement('span');check.className='yj-picker-check';check.setAttribute('aria-hidden','true');check.textContent=card.value===option.value?'✓':'›';
       button.append(icon,text,check);
       button.addEventListener('click',()=>{
