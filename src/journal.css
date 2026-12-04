@@ -241,12 +241,16 @@
 #page-yevmiye .yj-filterbar {justify-content:flex-end}
 #page-yevmiye #yFile1chip {margin-right:auto}
 #page-yevmiye .yj-filters button {transition:background .18s,border-color .18s,box-shadow .18s}
-#page-yevmiye .yj-filters [data-yj-filter=all] {color:#28507b;border-color:#9fb5d0;background:#edf3fb}
-#page-yevmiye .yj-filters [data-yj-filter=ready] {color:#236b35;border-color:#a6d2a9;background:#eaf5e9}
-#page-yevmiye .yj-filters [data-yj-filter=missing] {color:#a52d35;border-color:#e3afb0;background:#fff0ef}
-#page-yevmiye .yj-filters [data-yj-filter=all][aria-pressed=true] {background:#dceafa;box-shadow:0 0 14px #679de450}
-#page-yevmiye .yj-filters [data-yj-filter=ready]:is([aria-pressed=true],[data-nonzero=true]) {background:#dceedc;box-shadow:0 0 14px #59bd6e50}
-#page-yevmiye .yj-filters [data-yj-filter=missing]:is([aria-pressed=true],[data-nonzero=true]) {background:#fbe1e1;box-shadow:0 0 14px #e36d7050}
+#page-yevmiye .yj-filters [data-yj-filter=all] {color:#184e87;border-color:#83a9d2;background:#dbeafa}
+#page-yevmiye .yj-filters [data-yj-filter=ready] {color:#166333;border-color:#8ac99b;background:#dcf2e1}
+#page-yevmiye .yj-filters [data-yj-filter=missing] {color:#9b2937;border-color:#e49aa2;background:#fbe0e2}
+#page-yevmiye .yj-filters [data-yj-filter=all]:is(:hover,:focus-visible,[aria-pressed=true]) {background:#c4ddf8;border-color:#5c93cc;box-shadow:0 0 17px #679de480}
+#page-yevmiye .yj-filters [data-yj-filter=ready]:is(:hover,:focus-visible,[aria-pressed=true],[data-nonzero=true]) {background:#c8ebd0;border-color:#62ae79;box-shadow:0 0 17px #59bd6e75}
+#page-yevmiye .yj-filters [data-yj-filter=missing]:is(:hover,:focus-visible,[aria-pressed=true],[data-nonzero=true]) {background:#f8cdd1;border-color:#d97883;box-shadow:0 0 17px #e36d7075}
+#page-yevmiye .yj-search input {background:#e9e3f6;border-color:#b9a8d5;color:#352959;transition:background .18s,border-color .18s,box-shadow .18s}
+#page-yevmiye .yj-search input::placeholder {color:#665a80;opacity:1}
+#page-yevmiye .yj-search:is(:hover,:focus-within) input {background:#e0d6f3;border-color:#9277c4;box-shadow:0 0 18px #9b7bdc75}
+#page-yevmiye .yj-search svg {color:#67568d}
 @container (max-width:640px) {
   #page-yevmiye .yj-filterbar {justify-content:flex-end}
   #page-yevmiye #yFile1chip:not(:empty) {flex-basis:100%}
@@ -262,7 +266,7 @@
 }
 @media (prefers-reduced-motion:reduce) {
   #page-yevmiye #yjCardPickerDialog[open] {animation:none}
-  #page-yevmiye :is(.yj-picker-option,.yj-card-picker-button,.yj-filters button) {transition:none}
+  #page-yevmiye :is(.yj-picker-option,.yj-card-picker-button,.yj-filters button,.yj-search input) {transition:none}
 }
 
 #page-yevmiye .yj-card-picker-button[data-selected=true] {--card-accent:#68bdea;border-color:var(--card-accent);background:linear-gradient(125deg,color-mix(in srgb,var(--card-accent) 19%,#1b3046),#14283f)}
