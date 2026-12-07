@@ -42,6 +42,19 @@ export class ExpenseStore{
       const records=[...(await this.storage.list({prefix:'receipt:'})).values()].map(completeReceiptSeller).map(({rawText,...r})=>r);
       return json({company:this.company,receipts:records.sort((a,b)=>b.created-a.created),profiles:await this.storage.get('profiles')||{revision:0,categories:{}}});
     }
+    if(action==='set-advance'&&request.method==='POST'){
+      if(this.company!=='PUSULA')fail('Ödeme hesabı bu firma için tanımlı değil.',403);
+      const {receipts}=JSON.parse(new TextDecoder().decode(await limitedBytes(request,128*1024)));
+      if(!Array.isArray(receipts)||!receipts.length||receipts.length>500||receipts.some(r=>!r||!/^[a-f0-9]{64}$/.test(r.id)||!Number.isSafeInteger(r.revision))||new Set(receipts.map(r=>r.id)).size!==receipts.length)fail('Fiş seçimi geçersiz.');
+      return this.storage.transaction(async tx=>{
+        const records=await Promise.all(receipts.map(r=>tx.get('receipt:'+r.id)));
+        if(records.some((r,i)=>!r||r.archived||r.exported||r.revision!==receipts[i].revision))fail('Seçili fişler değişti. Listeyi yenileyip tekrar deneyin.',409);
+        for(const r of records){
+          if(r.paymentCard!=='195.01.002')await tx.put('receipt:'+r.id,{...r,paymentCard:'195.01.002',updated:Date.now(),revision:r.revision+1});
+        }
+        return json({count:records.length});
+      });
+    }
     if(action==='clear-active'&&request.method==='POST'){
       if(this.company!=='PUSULA')fail('Bu işlem yalnızca Pusula firmasında kullanılabilir.',403);
       const body=JSON.parse(new TextDecoder().decode(await limitedBytes(request,50000)));

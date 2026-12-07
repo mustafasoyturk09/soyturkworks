@@ -67,7 +67,7 @@ test('Satır eşleştirmeleri farklı giderleri ayırır ve benzer gideri tanır
 });
 test('Seçilen eksik fiş aktarımında eksik kimlik bilgileri belirtilir',()=>{
   const r={seller:'ÖRNEK',date:'',number:'',currency:'TRY',total:null,vat:null,lines:[{category:'other',description:'ÖRNEK',gross:null,vatRate:null}],paymentCard:''};
-  assert.throws(()=>buildPurchaseXML([r],{},'PUSULA',{selected:true}),/tarih, fiş numarası ve satıcı/);
+  assert.throws(()=>buildPurchaseXML([r],{},'PUSULA',{selected:true}),/ÖRNEK · Eksik alanlar: tarih, fiş numarası/);
 });
 test('İki OCR denemesi belirsiz olmayan eksik alanları tamamlar',()=>{
   const a=parseReceipt('CEM KOPYALAMA\nVE TANITIM TIC SAN LTD STI\nKIRTASİYE %20 1.100,00');
@@ -139,7 +139,7 @@ test('Seçili aynı dönem fişlerinde en yeni fiş başlık olur ve toplamlar b
   assert.equal((mixed.match(/<INVOICE DBOP=/g)||[]).length,1);assert.match(mixed,/<DATE>25\.11\.2026<\/DATE>/);assert.match(mixed,/<DOC_NUMBER>003<\/DOC_NUMBER>/);assert.match(mixed,/<DESCRIPTION>FİŞ NO:004 ÖNCEKİ AY · Kırtasiye<\/DESCRIPTION>/);assert.equal((mixed.match(/<TRANSACTION>/g)||[]).length,4);assert(!mixed.includes('01.11.2026'));assert(!mixed.includes('06.10.2026'));
   const tied={...a,id:'tie',date:'2027-01-02',number:'009'},next={...b,date:'2027-01-02',number:'010'};
   const yearChange=buildPurchaseXML([old,tied,next],{},'PUSULA',{selected:true});assert.match(yearChange,/<DATE>02\.01\.2027<\/DATE>/);assert.match(yearChange,/<DOC_NUMBER>009<\/DOC_NUMBER>/);assert.equal((yearChange.match(/<TRANSACTION>/g)||[]).length,3);
-  assert.throws(()=>buildPurchaseXML([a,{...b,paymentCard:'309.08'}],{},'PUSULA',{selected:true}),/ödeme kart/);
+  assert.throws(()=>buildPurchaseXML([a,{...b,paymentCard:'309.08'}],{},'PUSULA',{selected:true}),/ödeme hesab/);
 });
 test('Karma KDV oranlı iki fiş Logo örneğindeki toplamlarla birleşir',()=>{
   const first={...receipt(),id:'a',date:'2026-11-24',number:'0027',seller:'ORNEK BIR',paymentCard:'309.07',total:100000,vat:9091,lines:[{category:'meal',description:'FİŞ NO:0027 ORNEK BIR',gross:100000,vatRate:10,vatIncluded:true}]};
@@ -439,4 +439,18 @@ test('Expense code memory is company scoped, reversible, and overrides only the 
   r.lines[0].expenseCode='';
   assert.match(buildPurchaseXML([r],{},'PUSULA'),/<GL_CODE1>770\.02\.013<\/GL_CODE1>/);
   await assert.rejects(()=>call(pusula,'profiles',{revision:forgotten.revision,memory:{key,code:'<bad>'}}),/geçersiz/);
+});
+
+test('Seçili fişin avans hesabı saklanır ve Logo XML içine yazılır',async()=>{
+  const store=new ExpenseStore(new Storage(),'PUSULA');
+  const created=(await(await call(store,'image/'+id,jpg,true)).json()).receipt;
+  const saved=await(await call(store,'record/'+created.id,{...created,...receipt(),id,revision:created.revision,paymentCard:'309.07'})).json();
+  const batch={receipts:[{id:saved.id,revision:saved.revision}]};
+  await call(store,'set-advance',batch);
+  const updated=await(await call(store,'record/'+saved.id)).json();
+  assert.equal(updated.paymentCard,'195.01.002');
+  const xml=buildPurchaseXML([updated],{},'PUSULA',{selected:true});
+  assert.match(xml,/<GL_CODE>195\.01\.002<\/GL_CODE>/);
+  assert.doesNotMatch(xml,/<GL_CODE>309/);
+  await assert.rejects(()=>call(store,'set-advance',batch),/değişti/);
 });

@@ -336,3 +336,5 @@ body.expense-light .expense-accounting{background:#f4f8fc;border-color:#91aac2}
 .pusula-expenses .expense-scan-hint{display:none}
 @media(max-width:1099px){.pusula-expenses .expense-table-head{display:flex;align-items:center;padding:8px 0}.pusula-expenses .expense-table-head>span{display:none}.pusula-expenses .expense-select-all{justify-content:flex-start;font-size:13px}.pusula-expenses .expense-select-all input{width:20px;height:20px;min-height:20px}.pusula-expenses .expense-select-all span{display:inline}}
 @media(max-width:1099px){.pusula-expenses .expense-scan-hint{display:block;margin-top:8px;font-size:12px;line-height:1.45;color:#bcd4e8}}
+
+.expense-export-error,#exportReason{overflow-wrap:anywhere}.expense-export-error{font-size:.83rem;color:#ffc783}.expense-light .expense-export-error{color:#844400}.export>div{min-width:0;max-width:100%}

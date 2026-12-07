@@ -57,7 +57,7 @@ export function splitFlight(receipt,rate){
   const prefix='FİŞ NO:'+receipt.number+' '+receipt.seller;
   return [{description:prefix+' · Uçak bileti KDV’li tutar',category:'flight',gross:net,vatRate:rate,vatIncluded:false},...(remainder?[{description:prefix+' · Uçak bileti KDV’siz tutar',category:'flight',gross:remainder,vatRate:0,vatIncluded:false}]:[])];
 }
-export function validDate(value){return /^20\d{2}-\d{2}-\d{2}$/.test(value||'')&&new Date(value+'T12:00:00Z').toISOString().slice(0,10)===value;}
+export function validDate(value){const date=new Date(value+'T12:00:00Z');return /^20\d{2}-\d{2}-\d{2}$/.test(value||'')&&Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;}
 export function guessCategory(text){
   const n=normalize(text),matches=[['fuel',/\b(motorin|benzin|akaryakit|kursunsuz|lpg)\b/],['parking',/otopark|park ucreti/],['flight',/ucak|havayol|airlines|e.bilet|ucus/],['wash',/yikama|car wash/],['meal',/unlu mam|firin|pastane|pogaca|simit|yemek|yiyecek|izgara|corba|cay|asure|su pet|restoran|restaurant|lokanta|doner|kebap|kafe|cafe/],['transport',/taksi|otobus|ulasim|tren/]].filter(([,re])=>re.test(n));
   return matches.length===1?matches[0][0]:'other';
@@ -220,7 +220,7 @@ export function duplicateIds(receipts){
   }
   return ids;
 }
-export const paymentCards=Object.freeze({'309.07':{label:'9190 KK',glCode:'309.01.007'},'309.03':{label:'3915 KK',glCode:'309.01.001'}});
+export const paymentCards=Object.freeze({'309.07':{label:'9190 KK',glCode:'309.01.007'},'195.01.002':{label:'İş avansı',glCode:'195.01.002'},'309.03':{label:'3915 KK',glCode:'309.01.001'}});
 export function categoryProfile(category,profiles={},company=''){
   if(company&&company!=='PUSULA')return {};
   category=category==='bakery'?'meal':category;
@@ -253,7 +253,7 @@ export function exportReadiness(receipts,profiles={},company=''){
     const problems=issues(r);if(problems.length||!r.reviewed)reasons.push('Fişlerin kontrolünü tamamla.',...problems);
     if((r.lines||[]).reduce((sum,l)=>sum+(lineAmounts(l).gross||0),0)!==r.total)reasons.push('Satır toplamını belge toplamına eşitle.');
     if(duplicates.has(r.id))reasons.push('Olası mükerrer fişleri kontrol et.');
-    if(!Object.hasOwn(paymentCards,r.paymentCard||''))reasons.push('Her fiş için kredi kartını seç.');
+    if(!Object.hasOwn(paymentCards,r.paymentCard||''))reasons.push('Her fiş için ödeme hesabını seç.');
     if(r.currency!=='TRY')reasons.push('Dövizli belgeler için aktarım henüz desteklenmiyor.');
     for(const l of r.lines||[]){
       const p=lineProfile(l,profiles,company,r),label=categories[l.category]||'Masraf';
@@ -277,9 +277,15 @@ export function buildPurchaseXML(receipts,profiles={},company='',{selected=false
   const active=receipts.filter(r=>!r.archived&&!r.exported);
   if(selected){
     if(!active.length)throw Error('Aktarılacak fiş bulunamadı.');
-    if(active.some(r=>{try{return !validDate(r.date)||!r.number?.trim()||!r.seller?.trim();}catch{return true;}}))throw Error('Seçilen fişlerin tarih, fiş numarası ve satıcı alanlarını tamamlayın.');
-    if(active.some(r=>!Object.hasOwn(paymentCards,r.paymentCard||'')))throw Error('Her fiş için ödeme kartını seçin.');
-    if(new Set(active.map(r=>r.paymentCard)).size>1)throw Error('Farklı ödeme kartlarına ait fişleri ayrı ayrı aktarın.');
+    for(const [i,r] of active.entries()){
+      const fields=[];
+      if(!validDate(r.date))fields.push('tarih');
+      if(!r.number?.trim())fields.push('fiş numarası');
+      if(!r.seller?.trim())fields.push('satıcı');
+      if(fields.length)throw Error((r.number?'Fiş '+r.number:(r.seller||'Seçili fiş '+(i+1)))+' · Eksik alanlar: '+fields.join(', ')+'.');
+    }
+    if(active.some(r=>!Object.hasOwn(paymentCards,r.paymentCard||'')))throw Error('Her fiş için ödeme hesabını seçin.');
+    if(new Set(active.map(r=>r.paymentCard)).size>1)throw Error('Farklı ödeme hesaplarına ait fişleri ayrı ayrı aktarın.');
     if(active.some(r=>!Number.isSafeInteger(r.total)||!Number.isSafeInteger(r.vat)||!r.lines?.length||r.lines.some(l=>!Number.isSafeInteger(l.gross)||!Number.isFinite(l.vatRate))))throw Error('Seçilen fişlerin tutar, KDV ve satır bilgilerini tamamlayın.');
     if(active.some(r=>r.lines.some(l=>{const p=lineProfile(l,profiles,company,r);return !p.serviceCode||!(l.expenseCode||p.accountCode)||(l.vatRate>0&&!p['vatCode'+l.vatRate]);})))throw Error('Seçilen fişlerin hizmet, gider ve KDV hesap kodlarını tamamlayın.');
     if(active.some(r=>Math.abs(r.lines.reduce((n,l)=>n+(lineAmounts(l).gross||0),0)-r.total)>2||Math.abs(r.lines.reduce((n,l)=>n+(lineAmounts(l).vat||0),0)-r.vat)>2))throw Error('Fişin satır toplamı veya KDV tutarı belgeyle uyuşmuyor.');
