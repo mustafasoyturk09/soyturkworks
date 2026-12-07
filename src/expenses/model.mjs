@@ -275,6 +275,16 @@ export function receiptPeriods(receipts){
   }
   return months;
 }
+export function exportPeriods(receipts,month){
+  if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))throw Error('İşlenecek ayı seçin.');
+  const groups=new Map(),current=[];
+  for(const r of [...receipts].sort((a,b)=>(b.date||'').localeCompare(a.date||''))){
+    const period=(r.date||'').slice(0,7);
+    if(!period||period<=month)current.push(r);
+    else {if(!groups.has(period))groups.set(period,[]);groups.get(period).push(r);}
+  }
+  return [...(current.length?[[month,current]]:[]),...groups];
+}
 export function categoryProfile(category,profiles={},company=''){
   if(company&&company!=='PUSULA')return {};
   category=category==='bakery'?'meal':category;
@@ -412,7 +422,7 @@ export function buildPurchaseXML(receipts,profiles={},company='',{selected=false
       if(Math.abs(vat-r.vat)>2)fail('Hesaplanan KDV '+amount(vat)+' TL, belgedeki KDV '+amount(r.vat)+' TL.');
     }
   }
-  const groups=selected?[...receiptPeriods(active).values()]:active.map(r=>[r]);
+  const groups=selected?[[...active].sort((a,b)=>b.date.localeCompare(a.date))]:active.map(r=>[r]);
   return '<?xml version="1.0" encoding="UTF-8"?>\n<PURCHASE_INVOICES>'+groups.map(group=>{
     const r=group[0],date=(r.date||'').split('-').reverse().join('.'),card=paymentAccount(r.paymentCard);
     const categoriesInPeriod=new Map();

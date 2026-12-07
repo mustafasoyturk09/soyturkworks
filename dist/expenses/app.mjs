@@ -1,4 +1,4 @@
-import {receiptVatRates,supportedReceiptLine,untaxedFlight,reconcileReceiptRates,categories,receiptPeriods,needsReceiptReading,recoverReceipt,paymentAccount,normalize,cents,amount,groupedAmount,vatRateLabel,groupReadItems,parseReceipt,draftMissingLines,issues,duplicateIds,exportReadiness,categoryProfile,lineProfile,buildPurchaseXML,encodeLogoXML,splitFlight,lineAmounts,memoryKey,validExpenseCode,validQuantity,matchesReceiptFilters,receiptDescription,rememberedProfile,mergeReceiptReadings,calendarDays} from './model.mjs?v=defter3';
+import {receiptVatRates,supportedReceiptLine,untaxedFlight,reconcileReceiptRates,categories,receiptPeriods,exportPeriods,needsReceiptReading,recoverReceipt,paymentAccount,normalize,cents,amount,groupedAmount,vatRateLabel,groupReadItems,parseReceipt,draftMissingLines,issues,duplicateIds,exportReadiness,categoryProfile,lineProfile,buildPurchaseXML,encodeLogoXML,splitFlight,lineAmounts,memoryKey,validExpenseCode,validQuantity,matchesReceiptFilters,receiptDescription,rememberedProfile,mergeReceiptReadings,calendarDays} from './model.mjs?v=defter4';
 import {receiptPaperFromPixels} from './crop.mjs?v=ocr5';
 const $=id=>document.getElementById(id),company=window.SW_CONTEXT?.company;
 if(!company)throw Error('Önce firma çalışma alanından Masraf Fişleri’ni aç.');
@@ -57,7 +57,7 @@ if(expenseRulesReady){
  flightSelect.innerHTML='<option value="">Seç</option>'+receiptVatRates.map(r=>'<option value="'+r+'">%'+r+'</option>').join('');
  $('flightRate').replaceWith(flightSelect);
  const desk=document.createElement('section');desk.id='receiptDesk';
- desk.innerHTML='<header class="desk-heading"><h1>Masraf fişleri</h1><div id="deskSettings"></div></header><div class="desk-tools"><button class="desk-plan" type="button" id="deskPlan">Hesap planı ▾</button><label>Ödeme hesabı<select id="deskPayment"><option value="">Fişteki hesap</option><option value="advance">195 · İş avansı</option><option value="309.07">9190 · Kredi kartı</option><option value="309.03">3915 · Kredi kartı</option></select></label><label id="advanceLabel" hidden>Avans hesabı<input id="advanceCode" value="195.01.002" maxlength="20" placeholder="195.01.002"></label><div id="deskCapture"></div></div><div class="desk-command"><div id="deskSelect"></div><div id="deskExport"></div></div><div id="deskMonth" role="status" hidden></div><div id="deskLedger"></div>';
+ desk.innerHTML='<header class="desk-heading"><h1>Masraf fişleri</h1><div id="deskSettings"></div></header><div class="desk-tools"><button class="desk-plan" type="button" id="deskPlan">Hesap planı ▾</button><label>Ödeme hesabı<select id="deskPayment"><option value="">Fişteki hesap</option><option value="advance">195 · İş avansı</option><option value="309.07">9190 · Kredi kartı</option><option value="309.03">3915 · Kredi kartı</option></select></label><label id="advanceLabel" hidden>Avans hesabı<input id="advanceCode" value="195.01.002" maxlength="20" placeholder="195.01.002"></label><div id="deskCapture"></div></div><label>İşlenecek ay<input type="month" id="postingMonth"></label><div class="desk-command"><div id="deskSelect"></div><div id="deskExport"></div></div><div id="deskMonth" role="status" hidden></div><div id="deskLedger"></div>';
  left.prepend(desk);
  const settings=document.createElement('details');settings.innerHTML='<summary>İşlemler</summary>';desk.querySelector('#deskSettings').append(settings);
  for(const element of [tabs,extra,toolbar,$('expenseDeleteArchived'),$('openProfiles'),$('backup')])settings.append(element);
@@ -71,6 +71,8 @@ if(expenseRulesReady){
  $('accountSearch').before($('accountImport'),$('accountFile'));
  desk.querySelector('#deskPlan').onclick=()=>openAccountPlan();
  desk.querySelector('#deskSettings').before(theme);
+ const today=new Date();$('postingMonth').value=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0');
+ $('postingMonth').onchange=()=>render();
  desk.querySelector('#deskPayment').onchange=()=>{$('advanceLabel').hidden=$('deskPayment').value!=='advance';render();};
  $('advanceCode').onchange=()=>render();
  const formPayment=$('editForm').elements.paymentCard;
@@ -177,9 +179,9 @@ function render(){
   const selected=expenseRulesReady?active.filter(r=>!r.exported&&expenseSelected.has(r.id)):active,status=expenseRulesReady?null:exportReadiness(selected,profiles,company.id);
 
   if(expenseRulesReady){
-    const months=[...receiptPeriods(selected).keys()].filter(Boolean);
-    $('deskMonth').hidden=months.length<2;
-    $('deskMonth').textContent=months.join(' / ')+' · Aylar ayrı belge olarak aktarılır.';
+    const months=[...receiptPeriods(selected).keys()].filter(month=>month&&month>$('postingMonth').value);
+    $('deskMonth').hidden=!months.length;
+    $('deskMonth').textContent=months.join(' / ')+' · İleri tarihli fişler ayrı XML olarak indirilir.';
 
   }else $('exportReason').textContent=status.ready?selected.length+' fiş aktarıma hazır.':status.reasons.join('\n');
   $('xml').disabled=expenseRulesReady?!selected.length||saving||busy:!status.ready||saving||busy||dirty;
@@ -212,7 +214,7 @@ function observeThumbnails(list){
 let workerPreparation=null,cancelWorkerPreparation=null;
 function prepareOcr(){
   if(workerPreparation)return workerPreparation;
-  worker??=new Worker('/expenses/ocr-worker.js?v=defter3');const active=worker;
+  worker??=new Worker('/expenses/ocr-worker.js?v=defter4');const active=worker;
   workerPreparation=new Promise((resolve,reject)=>{
     const finish=terminate=>{clearTimeout(timer);active.onmessage=null;active.onerror=null;cancelWorkerPreparation=null;if(terminate){active.terminate();if(worker===active)worker=null;}};
     const timer=setTimeout(()=>{finish(true);reject(Error('Okuma motoru zamanında hazırlanamadı.'));},180000);
@@ -581,11 +583,13 @@ $('xml').onclick=()=>run(async()=>{
         }
       }
     }
-    const xml=buildPurchaseXML(selected,profiles,company.id,{selected:expenseRulesReady});
-    const url=URL.createObjectURL(new Blob([encodeLogoXML(xml)],{type:'application/xml;charset=iso-8859-9'}));
-    const a=document.createElement('a');a.href=url;a.download='masraf-'+company.id+'.xml';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
-    const months=receiptPeriods(selected).size;
-    $('exportReason').textContent=selected.length+' fiş indirildi.'+(months>1?' '+months+' ay ayrı belge olarak yazıldı.':'');
+    const groups=expenseRulesReady?exportPeriods(selected,$('postingMonth').value):[['',selected]];
+    const files=groups.map(([period,rows])=>({period,xml:buildPurchaseXML(rows,profiles,company.id,{selected:expenseRulesReady})}));
+    for(const file of files){
+      const url=URL.createObjectURL(new Blob([encodeLogoXML(file.xml)],{type:'application/xml;charset=iso-8859-9'}));
+      const a=document.createElement('a');a.href=url;a.download='masraf-'+company.id+(file.period?'-'+file.period:'')+'.xml';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+    }
+    $('exportReason').textContent=selected.length+' fiş için '+files.length+' XML indirildi.';
   }catch(error){
     $('exportReason').textContent=error.message;
     if(expenseRulesReady){

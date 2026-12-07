@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
-import {reconcileReceiptRates,needsReceiptReading,recoverReceipt,cents,groupedAmount,vatRateLabel,parseReceipt,draftMissingLines,issues,guessCategory,duplicateIds,exportReadiness,buildPurchaseXML,encodeLogoXML,categoryProfile,lineProfile,splitFlight,lineAmounts,memoryKey,completeReceiptSeller,matchesReceiptFilters,rememberedProfile,mergeReceiptReadings,calendarDays} from '../src/expenses/model.mjs';
+import {exportPeriods,reconcileReceiptRates,needsReceiptReading,recoverReceipt,cents,groupedAmount,vatRateLabel,parseReceipt,draftMissingLines,issues,guessCategory,duplicateIds,exportReadiness,buildPurchaseXML,encodeLogoXML,categoryProfile,lineProfile,splitFlight,lineAmounts,memoryKey,completeReceiptSeller,matchesReceiptFilters,rememberedProfile,mergeReceiptReadings,calendarDays} from '../src/expenses/model.mjs';
 
 test('KDV seçimi oranı eksiksiz gösterir ve sıfır oranını boş saymaz',()=>{
   assert.deepEqual([0,1,10,20,''].map(vatRateLabel),['%0','%1','%10','%20','Seç']);
@@ -136,7 +136,7 @@ test('Seçili aynı dönem fişlerinde en yeni fiş başlık olur ve toplamlar b
   assert.equal((xml.match(/<INVOICE DBOP=/g)||[]).length,1);assert.match(xml,/<DATE>25\.11\.2026<\/DATE>/);assert.match(xml,/<DOC_NUMBER>003<\/DOC_NUMBER>/);assert.match(xml,/<DESCRIPTION>FİŞ NO:003 YENİ İŞLETME<\/DESCRIPTION>/);assert.match(xml,/<TOTAL_NET>330\.00<\/TOTAL_NET>/);assert.equal((xml.match(/<TRANSACTION>/g)||[]).length,3);
   const old={...receipt(),id:'old',date:'2026-10-06',number:'004',seller:'ÖNCEKİ AY',paymentCard:'309.07',lines:receipt().lines.map(l=>({...l,description:'Kırtasiye'}))};
   const mixed=buildPurchaseXML([old,c,b,a],{},'PUSULA',{selected:true});
-  assert.equal((mixed.match(/<INVOICE DBOP=/g)||[]).length,2);assert.match(mixed,/<DATE>25\.11\.2026<\/DATE>/);assert.match(mixed,/<DOC_NUMBER>003<\/DOC_NUMBER>/);assert.match(mixed,/<DESCRIPTION>FİŞ NO:004 ÖNCEKİ AY<\/DESCRIPTION>/);assert.equal((mixed.match(/<TRANSACTION>/g)||[]).length,4);assert(!mixed.includes('01.11.2026'));assert(mixed.includes('06.10.2026'));
+  assert.equal((mixed.match(/<INVOICE DBOP=/g)||[]).length,1);assert.match(mixed,/<DATE>25\.11\.2026<\/DATE>/);assert.match(mixed,/<DOC_NUMBER>003<\/DOC_NUMBER>/);assert.match(mixed,/<DESCRIPTION>FİŞ NO:004 ÖNCEKİ AY<\/DESCRIPTION>/);assert.equal((mixed.match(/<TRANSACTION>/g)||[]).length,4);assert(!mixed.includes('01.11.2026'));assert(!mixed.includes('06.10.2026'));
   const tied={...a,id:'tie',date:'2027-01-02',number:'009'},next={...b,date:'2027-01-02',number:'010'};
   const yearChange=buildPurchaseXML([old,tied,next],{},'PUSULA',{selected:true});assert.match(yearChange,/<DATE>02\.01\.2027<\/DATE>/);assert.match(yearChange,/<DOC_NUMBER>009<\/DOC_NUMBER>/);assert.equal((yearChange.match(/<TRANSACTION>/g)||[]).length,3);
   assert.throws(()=>buildPurchaseXML([a,{...b,paymentCard:'309.08'}],{},'PUSULA',{selected:true}),/ödeme hesab/);
@@ -481,8 +481,8 @@ test('Aynı fişte yüzde 1, 10, 20 ayrı ayrı toplanır, KDV uyuşmazsa fiş n
 test('Elle girilen 195 alt hesabı ve ay başlıkları XML içinde korunur',()=>{
  const r={...receipt(),paymentCard:'195.02.077'};
  const xml=buildPurchaseXML([r,{...r,number:'0002',date:'2026-12-02'}],{},'PUSULA',{selected:true});
- assert.equal(xml.split('<GL_CODE>195.02.077</GL_CODE>').length-1,2);
- assert(xml.indexOf('<DOC_NUMBER>0002</DOC_NUMBER>')<xml.indexOf('<DOC_NUMBER>0072</DOC_NUMBER>'));
+ assert.equal(xml.split('<GL_CODE>195.02.077</GL_CODE>').length-1,1);
+ assert(xml.includes('<DOC_NUMBER>0002</DOC_NUMBER>'));
  assert.throws(()=>buildPurchaseXML([{...r,paymentCard:'195abc'}],{},'PUSULA',{selected:true}),/ödeme hesab/);
 });
 test('Eksik satır yalnızca fiş metni ve belge toplamları uyuşunca tamamlanır',()=>{
@@ -513,4 +513,11 @@ test('Pusula KDV oranları yalnızca 1, 10, 20 olabilir',()=>{
  const r=receipt();r.paymentCard='309.07';r.lines[0].vatRate=84;
  assert.throws(()=>buildPurchaseXML([r],{categories:{meal:{vatCode84:'191.X'}}},'PUSULA',{selected:true}),/KDV oranı/);
  assert.deepEqual(reconcileReceiptRates({...r,lines:[...r.lines,...r.lines]}).lines.map(l=>l.vatRate),[null,null]);
+});
+
+test('Önceki aylar işlenecek ayda, sonraki aylar ayrı dosya gruplarında',()=>{
+ const rows=['2026-10-20','2026-11-25','2026-12-03','2027-01-02'].map(date=>({...receipt(),date,paymentCard:'309.07'}));
+ const groups=exportPeriods(rows,'2026-11');
+ assert.deepEqual(groups.map(([month,items])=>[month,items.length]),[['2026-11',2],['2027-01',1],['2026-12',1]]);
+ assert.match(buildPurchaseXML(groups[0][1],{},'PUSULA',{selected:true}),/<DATE>25\.11\.2026<\/DATE>/);
 });
