@@ -1,4 +1,4 @@
-import {receiptVatRates,supportedReceiptLine,untaxedFlight,reconcileReceiptRates,categories,receiptPeriods,exportPeriods,needsReceiptReading,recoverReceipt,paymentAccount,normalize,cents,amount,groupedAmount,vatRateLabel,groupReadItems,parseReceipt,draftMissingLines,issues,duplicateIds,exportReadiness,categoryProfile,lineProfile,buildPurchaseXML,encodeLogoXML,splitFlight,lineAmounts,memoryKey,validExpenseCode,validQuantity,matchesReceiptFilters,receiptDescription,rememberedProfile,mergeReceiptReadings,calendarDays} from './model.mjs?v=defter7';
+import {receiptVatRates,supportedReceiptLine,untaxedFlight,reconcileReceiptRates,categories,receiptPeriods,exportPeriods,needsReceiptReading,recoverReceipt,paymentAccount,normalize,cents,amount,groupedAmount,vatRateLabel,groupReadItems,parseReceipt,draftMissingLines,issues,duplicateIds,exportReadiness,categoryProfile,lineProfile,buildPurchaseXML,encodeLogoXML,splitFlight,lineAmounts,memoryKey,validExpenseCode,validQuantity,matchesReceiptFilters,receiptDescription,rememberedProfile,mergeReceiptReadings,calendarDays} from './model.mjs?v=defter8';
 import {receiptPaperFromPixels} from './crop.mjs?v=ocr5';
 const $=id=>document.getElementById(id),company=window.SW_CONTEXT?.company;
 if(!company)throw Error('Önce firma çalışma alanından Masraf Fişleri’ni aç.');
@@ -70,10 +70,20 @@ if(expenseRulesReady){
  desk.querySelector('#deskLedger').after($('exportReason'),$('readyGroups'),$('fixExportMapping'));
  $('accountSearch').before($('accountImport'),$('accountFile'));
  $('clearAllDesk').onclick=()=>$('expenseClearFilters').click();
- const previewDialog=document.createElement('dialog');previewDialog.id='receiptPreview';previewDialog.innerHTML='<button type="button" aria-label="Kapat">×</button><div></div>';document.body.append(previewDialog);
- previewDialog.querySelector('button').onclick=()=>previewDialog.close();
+ const previewDialog=document.createElement('dialog');previewDialog.id='receiptPreview';previewDialog.innerHTML='<button type="button" class="preview-close" aria-label="Kapat">×</button><div class="preview-stage"><div class="preview-content"></div></div><div class="preview-tools"><button type="button" data-preview-zoom="-1" aria-label="Uzaklaştır" title="Uzaklaştır"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"></circle><path d="M14.5 14.5 20 20M7 10h6"></path></svg></button><button type="button" data-preview-zoom="1" aria-label="Yakınlaştır" title="Yakınlaştır"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"></circle><path d="M14.5 14.5 20 20M7 10h6M10 7v6"></path></svg></button><button type="button" data-preview-hand aria-label="Sürükle" title="Sürükle" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v7c0 4-2.5 6-6 6h-2c-2 0-3.5-1-4.5-2.5L4 15a1.7 1.7 0 0 1 2.5-2z"></path></svg></button></div>';document.body.append(previewDialog);
+ const previewStage=previewDialog.querySelector('.preview-stage'),previewContent=previewDialog.querySelector('.preview-content'),handButton=previewDialog.querySelector('[data-preview-hand]');
+ let zoom=1,panX=0,panY=0,drag=null;
+ const movePreview=()=>{previewContent.style.transform='translate('+panX+'px,'+panY+'px) scale('+zoom+')';};
+ previewDialog.querySelector('.preview-close').onclick=()=>previewDialog.close();
+ previewDialog.querySelectorAll('[data-preview-zoom]').forEach(button=>button.onclick=()=>{zoom=Math.max(.5,Math.min(4,Math.round((zoom+Number(button.dataset.previewZoom)*.25)*100)/100));movePreview();});
+ handButton.onclick=()=>{const active=handButton.getAttribute('aria-pressed')!=='true';handButton.setAttribute('aria-pressed',String(active));previewStage.classList.toggle('panning',active);};
+ previewStage.classList.add('panning');
+ previewStage.addEventListener('pointerdown',event=>{if(handButton.getAttribute('aria-pressed')!=='true'||event.button!==0)return;drag={id:event.pointerId,x:event.clientX,y:event.clientY,startX:panX,startY:panY};previewStage.setPointerCapture(event.pointerId);previewStage.classList.add('dragging');event.preventDefault();});
+ previewStage.addEventListener('pointermove',event=>{if(!drag||event.pointerId!==drag.id)return;panX=drag.startX+event.clientX-drag.x;panY=drag.startY+event.clientY-drag.y;movePreview();});
+ const endPreviewDrag=()=>{drag=null;previewStage.classList.remove('dragging');};
+ previewStage.addEventListener('pointerup',endPreviewDrag);previewStage.addEventListener('pointercancel',endPreviewDrag);previewStage.addEventListener('lostpointercapture',endPreviewDrag);
  previewDialog.addEventListener('click',event=>{if(event.target===previewDialog)previewDialog.close();});
- previewDialog.addEventListener('close',()=>{const source=previewDialog.dataset.url;if(source)URL.revokeObjectURL(source);previewDialog.querySelector('div').replaceChildren();delete previewDialog.dataset.url;});
+ previewDialog.addEventListener('close',()=>{const source=previewDialog.dataset.url;if(source)URL.revokeObjectURL(source);previewContent.replaceChildren();delete previewDialog.dataset.url;zoom=1;panX=0;panY=0;drag=null;movePreview();handButton.setAttribute('aria-pressed','true');previewStage.classList.add('panning');});
  desk.querySelector('#deskSettings').before(theme);
  const today=new Date();$('postingMonth').value=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0');
  const monthInput=$('postingMonth'),monthLabel=monthInput.closest('label'),monthButton=document.createElement('button'),monthPanel=document.createElement('div');
@@ -231,7 +241,7 @@ function observeThumbnails(list){
 let workerPreparation=null,cancelWorkerPreparation=null;
 function prepareOcr(){
   if(workerPreparation)return workerPreparation;
-  worker??=new Worker('/expenses/ocr-worker.js?v=defter7');const active=worker;
+  worker??=new Worker('/expenses/ocr-worker.js?v=defter8');const active=worker;
   workerPreparation=new Promise((resolve,reject)=>{
     const finish=terminate=>{clearTimeout(timer);active.onmessage=null;active.onerror=null;cancelWorkerPreparation=null;if(terminate){active.terminate();if(worker===active)worker=null;}};
     const timer=setTimeout(()=>{finish(true);reject(Error('Okuma motoru zamanında hazırlanamadı.'));},180000);
@@ -582,7 +592,7 @@ if(expenseRulesReady){
   });
   $('deskLedger').onclick=e=>{
     const preview=e.target.closest('[data-preview]');
-    if(preview){run(async()=>{const blob=await getBlob(preview.dataset.preview),dialog=$('receiptPreview'),url=URL.createObjectURL(blob),view=document.createElement(blob.type==='application/pdf'?'iframe':'img');view.src=url;view.setAttribute('title','Fiş görüntüsü');dialog.dataset.url=url;dialog.querySelector('div').replaceChildren(view);dialog.showModal();});return;}
+    if(preview){run(async()=>{const blob=await getBlob(preview.dataset.preview),dialog=$('receiptPreview'),url=URL.createObjectURL(blob),view=document.createElement(blob.type==='application/pdf'?'iframe':'img');view.src=url;view.setAttribute('title','Fiş görüntüsü');dialog.dataset.url=url;view.draggable=false;dialog.querySelector('.preview-content').replaceChildren(view);dialog.showModal();});return;}
     const button=e.target.closest('[data-ledger-plan]');
     if(!button)return;
     openAccountPlan(button);
@@ -675,7 +685,7 @@ $('xml').onclick=()=>run(async()=>{
       for(const r of receipts.filter(r=>ids.has(r.id)&&!r.archived&&!r.exported)){
         try{buildPurchaseXML([{...r,paymentCard:payment||r.paymentCard}],profiles,company.id,{selected:true});}
         catch(problem){
-          const link=document.createElement('button');link.type='button';link.className='secondary';link.textContent=(r.number||r.seller||'Fiş')+' · Kontrol et';link.title=problem.message;link.onclick=()=>run(()=>openEditor(r.id));$('readyGroups').append(link);
+          const link=document.createElement('button');link.type='button';link.className='secondary';link.textContent=(r.number||r.seller||'Fiş')+' · Kontrol et';link.title=problem.message;link.onclick=()=>{const row=[...$('deskLedger').querySelectorAll('.ledger-row')].find(node=>node.dataset.id===r.id);row?.scrollIntoView({block:'center',behavior:'smooth'});(row?.querySelector('.ledger-field-missing')||row?.querySelector('[data-line-field]'))?.focus();};$('readyGroups').append(link);
         }
       }
       $('exportReason').scrollIntoView({block:'center'});

@@ -271,7 +271,7 @@
     },
     {
       "file": "expenses/app.mjs",
-      "sha256": "d15383734acc050920aa02330aa6ca90e80284cd75f60844bc4a8314e4acf90e"
+      "sha256": "f5fa4b056fdb0e167fe686a11349a0caadf15cd7c9030fd1e91431d14d641817"
     },
     {
       "file": "expenses/crop.mjs",
@@ -283,7 +283,7 @@
     },
     {
       "file": "expenses/index.html",
-      "sha256": "5b1c21858789f90e4737693096b2ee4ae6dbd0a49b655fa0c4a2b2df27fd8b47"
+      "sha256": "0168d1a5454f8a6284fda56cf64b160d3e080cff1c2be3e6e7aa258b93f0ce67"
     },
     {
       "file": "expenses/model.mjs",
@@ -299,7 +299,7 @@
     },
     {
       "file": "expenses/style.css",
-      "sha256": "227e0707d62a7852b50401c6df34e295c020a50c86132a63b595f0e329f33dd6"
+      "sha256": "a2256edd6ddb3db18dd197dc185abac992144e5dd344e8af86daf0d911174542"
     },
     {
       "file": "expenses/tur.traineddata",
