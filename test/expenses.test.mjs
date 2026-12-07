@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
-import {needsReceiptReading,recoverReceipt,cents,groupedAmount,vatRateLabel,parseReceipt,draftMissingLines,issues,guessCategory,duplicateIds,exportReadiness,buildPurchaseXML,encodeLogoXML,categoryProfile,lineProfile,splitFlight,lineAmounts,memoryKey,completeReceiptSeller,matchesReceiptFilters,rememberedProfile,mergeReceiptReadings,calendarDays} from '../src/expenses/model.mjs';
+import {reconcileReceiptRates,needsReceiptReading,recoverReceipt,cents,groupedAmount,vatRateLabel,parseReceipt,draftMissingLines,issues,guessCategory,duplicateIds,exportReadiness,buildPurchaseXML,encodeLogoXML,categoryProfile,lineProfile,splitFlight,lineAmounts,memoryKey,completeReceiptSeller,matchesReceiptFilters,rememberedProfile,mergeReceiptReadings,calendarDays} from '../src/expenses/model.mjs';
 
 test('KDV seçimi oranı eksiksiz gösterir ve sıfır oranını boş saymaz',()=>{
   assert.deepEqual([0,1,10,20,''].map(vatRateLabel),['%0','%1','%10','%20','Seç']);
@@ -251,7 +251,7 @@ test('Pusula hizmet ve masraf merkezi KDV oranından bağımsızdır, KDV hesapl
     r.lines[0].vatRate=rate;r.vat=lineAmounts(r.lines[0]).vat;
     const p=lineProfile(r.lines[0],{},'PUSULA');assert.equal(p.serviceCode,'770.15.006');assert.equal(p.costCenter,'DB.01');
     const status=exportReadiness([r],{},'PUSULA');assert(!status.reasons.some(s=>/hizmet\/stok|masraf merkezi/.test(s)));
-    if(rate===0){assert.equal(status.ready,true);assert(!buildPurchaseXML([r],{},'PUSULA').includes('<GL_CODE2>'));}
+    if(rate===0||rate===18){assert.equal(status.ready,false);assert.throws(()=>buildPurchaseXML([r],{},'PUSULA'),/KDV oranı/);}
     else {assert.equal(status.ready,false);assert(status.reasons.some(s=>s.includes('%'+rate+' KDV')));assert.throws(()=>buildPurchaseXML([r],{},'PUSULA'),/KDV/);}
   }
   r.lines[0].vatRate=10;r.vat=lineAmounts(r.lines[0]).vat;
@@ -347,7 +347,7 @@ test('Build ships the standalone module and pinned OCR assets without changing t
 
 
 test('Sample purchase workflow preserves receipt totals, selected card and category accounts',()=>{
-  for(const [category,gross,rate,vat,account] of [['meal',217000,10,19727,'770.02.013'],['parking',50000,20,8333,'770.11.004'],['wash',54000,20,9000,'770.11.004'],['transport',40000,0,0,'770.11.004']]){
+  for(const [category,gross,rate,vat,account] of [['meal',217000,10,19727,'770.02.013'],['parking',50000,20,8333,'770.11.004'],['wash',54000,20,9000,'770.11.004'],['transport',40000,20,6667,'770.11.004']]){
     const r={...receipt(),paymentCard:'309.03',total:gross,vat,lines:[{description:'Test & <satır>',category,gross,vatRate:rate}]};
     const xml=buildPurchaseXML([r],{},'PUSULA');
     assert.match(xml,/<INVOICE DBOP="INS">/);assert.match(xml,/<ARP_CODE>309.03<\/ARP_CODE>/);assert.match(xml,/<GL_CODE>309.01.001<\/GL_CODE>/);
@@ -492,13 +492,25 @@ test('Eksik satır yalnızca fiş metni ve belge toplamları uyuşunca tamamlan�
  assert.equal(recoverReceipt({...r,vat:450}).lines[0].gross,null);
 });
 
-test('Okundu görünen eski bir fişte hatalı oran tekrar okunur ve elle girilen oran korunur',()=>{
+test('Okundu görünen eski bir fişte hatalı oran belge toplamlarıyla düzeltilir',()=>{
  const r={...receipt(),ocrDone:true};
  const printed=parseReceipt(r.rawText);
  assert.equal(needsReceiptReading(r),false);
  const invalid={...r,lines:r.lines.map(l=>({...l,vatRate:84}))};
  assert.equal(needsReceiptReading(invalid),true);
  assert.equal(needsReceiptReading(recoverReceipt(invalid,printed)),false);
- assert.equal(recoverReceipt({...invalid,manualFields:['lines']},printed).lines[0].vatRate,84);
+ assert.equal(recoverReceipt({...invalid,manualFields:['lines']},printed).lines[0].vatRate,10);
  assert.equal(needsReceiptReading({...r,date:''}),true);
+});
+
+test('Pusula KDV oranları yalnızca 1, 10, 20 olabilir',()=>{
+ const text=rate=>['ÖRNEK İŞLETME','YEMEK %'+rate+' *110,00','TOPLAM *110,00','TOPKDV *10,00'].join('\n');
+ for(const rate of [84,3,0,18,'1,5']){
+   const parsed=parseReceipt(text(rate),null,'PUSULA');
+   assert.equal(parsed.lines[0].vatRate,10);
+   assert.equal(parseReceipt(text(rate).replace('TOPKDV *10,00','TOPKDV *9,00'),null,'PUSULA').lines[0].vatRate,null);
+ }
+ const r=receipt();r.paymentCard='309.07';r.lines[0].vatRate=84;
+ assert.throws(()=>buildPurchaseXML([r],{categories:{meal:{vatCode84:'191.X'}}},'PUSULA',{selected:true}),/KDV oranı/);
+ assert.deepEqual(reconcileReceiptRates({...r,lines:[...r.lines,...r.lines]}).lines.map(l=>l.vatRate),[null,null]);
 });

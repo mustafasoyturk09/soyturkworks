@@ -23,9 +23,9 @@ self.onmessage=async({data})=>{
       try{const original=bitmap,x=Math.floor(paper.x*original.width),y=Math.floor(paper.y*original.height),w=Math.min(original.width-x,Math.ceil(paper.width*original.width)),h=Math.min(original.height-y,Math.ceil(paper.height*original.height)),factor=Math.min(2,2600/Math.max(w,h)),cropped=new OffscreenCanvas(Math.max(1,Math.round(w*factor)),Math.max(1,Math.round(h*factor))),context=cropped.getContext('2d',{willReadFrequently:true});context.fillStyle='white';context.fillRect(0,0,cropped.width,cropped.height);context.drawImage(original,x,y,w,h,0,0,cropped.width,cropped.height);canvas=cropped;ctx=context;originalPaper=paper;paper=null;}catch{}
     }
     bitmap.close();
-    const {parseReceipt,lineAmounts}=await import('/expenses/model.mjs?v=receiptRows4');
+    const {parseReceipt,lineAmounts}=await import('/expenses/model.mjs?v=defter3');
     function reconciles(text){
-      const receipt=parseReceipt(text);
+      const receipt=parseReceipt(text,null,data.company);
       if(!receipt.number||!receipt.date||!receipt.seller||!receipt.total||receipt.vat===null)return false;
       const lines=receipt.lines.map(lineAmounts);
       return lines.every(l=>l.gross!==null)&&lines.reduce((n,l)=>n+l.gross,0)===receipt.total&&Math.abs(lines.reduce((n,l)=>n+l.vat,0)-receipt.vat)<=2;

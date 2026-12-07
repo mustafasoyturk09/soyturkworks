@@ -342,35 +342,63 @@ body.expense-light .expense-accounting{background:#f4f8fc;border-color:#91aac2}
 .pusula-expenses [aria-invalid="true"]{outline:2px solid #c87b32;outline-offset:-2px}.pusula-expenses #readyGroups>button{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:start}
 
 /* The Pusula receipt desk shares the scanner and record editor with the module. */
-body.receipt-desk{background:#f4f3ef;color:#253333}
+body.receipt-desk{
+  --desk-bg:#0b1321;
+  --desk-panel:#101e32;
+  --desk-ink:#eff6ff;
+  --desk-muted:#acc3dc;
+  --desk-line:#344b65;
+  --desk-field:#0e192b;
+  --desk-raised:#1a304b;
+  --desk-accent:#66e1d1;
+  --desk-month:#f1bd72;
+  --desk-notice:#f1bd72;
+  --desk-notice-bg:#342b20;
+  color-scheme:dark;
+}
+body.receipt-desk.expense-light{
+  --desk-bg:#e7eef6;
+  --desk-panel:#ffffff;
+  --desk-ink:#14243c;
+  --desk-muted:#415a71;
+  --desk-line:#acbed0;
+  --desk-field:#f8fbff;
+  --desk-raised:#e8f1f8;
+  --desk-accent:#00675f;
+  --desk-month:#88500d;
+  --desk-notice:#894917;
+  --desk-notice-bg:#fff1ce;
+  color-scheme:light;
+}
+body.receipt-desk{background:var(--desk-bg);color:var(--desk-ink)}
 .receipt-desk .expense-work-grid{display:block!important}
 .receipt-desk .expense-left{width:100%;min-width:0}
 .receipt-desk .expense-left>:not(#receiptDesk),.receipt-desk .expense-detail-empty,.receipt-desk main>.export,.receipt-desk main>footer,.receipt-desk .topbar{display:none!important}
-#receiptDesk{max-width:1220px;margin:auto;color:#263735;font:14px/1.45 Inter,"Segoe UI",sans-serif;padding:clamp(12px,2.5vw,38px);background:#fffefa;border:1px solid #d8ded7;border-radius:16px}
+#receiptDesk{max-width:1220px;margin:auto;color:var(--desk-ink);font:14px/1.45 Inter,"Segoe UI",sans-serif;padding:clamp(12px,2.5vw,38px);background:var(--desk-panel);border:1px solid var(--desk-line);border-radius:16px}
 #receiptDesk button{border-radius:7px;min-height:40px;font-family:inherit;font-weight:600;font-size:13px;letter-spacing:0;box-shadow:none}
 #receiptDesk .desk-heading,#receiptDesk .desk-command,#receiptDesk .desk-month>header{display:flex;align-items:center;justify-content:space-between;gap:12px}
-#receiptDesk h1{color:#163a34;font:600 clamp(28px,4vw,46px)/1.1 Georgia,serif;letter-spacing:-1.2px;margin:0}
-#deskSettings{position:relative}#deskSettings summary{cursor:pointer;padding:10px;color:#315348}
-#deskSettings details[open]{position:absolute;right:0;top:-20px;background:#fffefa;padding:12px;width:min(360px,75vw);box-shadow:0 12px 34px #163a3428;border:1px solid #bdc9c0;border-radius:10px;z-index:5}
+#receiptDesk h1{color:var(--desk-accent);font:600 clamp(28px,4vw,46px)/1.1 Georgia,serif;letter-spacing:-1.2px;margin:0}
+#deskSettings{position:relative}#deskSettings summary{cursor:pointer;padding:10px;color:var(--desk-muted)}
+#deskSettings details[open]{position:absolute;right:0;top:-20px;background:var(--desk-panel);padding:12px;width:min(360px,75vw);box-shadow:0 12px 34px var(--desk-accent)28;border:1px solid var(--desk-line);border-radius:10px;z-index:5}
 #deskSettings details[open]>:not(summary){margin:6px 0;flex-wrap:wrap}
-#receiptDesk .desk-tools{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:24px 0 15px;padding:18px 0;border-block:1px solid #d6dfd8}
-#receiptDesk label{font-size:12px;color:#435852;font-weight:600}#receiptDesk label[hidden]{display:none}
-#receiptDesk input:not([type=checkbox]):not([type=file]),#receiptDesk select{border:1px solid #afbeb4;background:#fff;color:#193830;border-radius:6px;min-height:40px;font:inherit}
+#receiptDesk .desk-tools{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:24px 0 15px;padding:18px 0;border-block:1px solid var(--desk-line)}
+#receiptDesk label{font-size:12px;color:var(--desk-muted);font-weight:600}#receiptDesk label[hidden]{display:none}
+#receiptDesk input:not([type=checkbox]):not([type=file]),#receiptDesk select{border:1px solid var(--desk-line);background:var(--desk-field);color:var(--desk-ink);border-radius:6px;min-height:40px;font:inherit}
 #receiptDesk .desk-tools label{display:grid;gap:4px}#receiptDesk .desk-tools input{width:140px}
 #deskCapture,#deskExport,#deskSelect{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#deskCapture{margin-left:auto}
-#receiptDesk .secondary,#receiptDesk .desk-plan{background:#ecf1eb;color:#26483d;border:1px solid #b8c7bb}
-#receiptDesk .primary{background:#195744;color:white;border:0}#receiptDesk #copyLink{color:#345e50;background:transparent;border:0}
+#receiptDesk .secondary,#receiptDesk .desk-plan{background:var(--desk-raised);color:var(--desk-ink);border:1px solid var(--desk-line)}
+#receiptDesk .primary{background:#087b72;color:white;border:0}#receiptDesk #copyLink{color:var(--desk-accent);background:transparent;border:0}
 #receiptDesk .expense-select-all{display:inline-flex;align-items:center;gap:8px}#receiptDesk .expense-select-all span{display:inline}
-#receiptDesk #expenseSelected,#receiptDesk .desk-month>header span{color:#667770;font-size:12px}
-#receiptDesk #deskMonth:not([hidden]){margin:14px 0;background:#fff1ce;padding:9px 12px;border-left:3px solid #c48825}
-#receiptDesk .desk-month{margin-top:24px}#receiptDesk h2{font:600 22px/1.3 Georgia,serif;color:#253b32;margin:0}#receiptDesk h3{font-family:inherit;font-weight:650;font-size:13px;color:#2e5647;background:#edf2ec;padding:8px 12px;margin:16px 0 0;border-left:3px solid #709484}
-#receiptDesk .desk-line{display:flex;align-items:center;border-bottom:1px solid #e0e5de}#receiptDesk .desk-line>label{width:30px;text-align:center}
-#receiptDesk .desk-line input{min-height:0;width:16px;height:16px;accent-color:#205e46}
+#receiptDesk #expenseSelected,#receiptDesk .desk-month>header span{color:var(--desk-muted);font-size:12px}
+#receiptDesk #deskMonth:not([hidden]){margin:14px 0;background:var(--desk-notice-bg);padding:9px 12px;border-left:3px solid #c48825}
+#receiptDesk .desk-month{margin-top:24px}#receiptDesk h2{font:600 22px/1.3 Georgia,serif;color:var(--desk-month);margin:0}#receiptDesk h3{font-family:inherit;font-weight:650;font-size:13px;color:var(--desk-accent);background:var(--desk-raised);padding:8px 12px;margin:16px 0 0;border-left:3px solid var(--desk-accent)}
+#receiptDesk .desk-line{display:flex;align-items:center;border-bottom:1px solid var(--desk-line)}#receiptDesk .desk-line>label{width:30px;text-align:center}
+#receiptDesk .desk-line input{min-height:0;width:16px;height:16px;accent-color:var(--desk-accent)}
 #receiptDesk .desk-line button,#receiptDesk .desk-columns{display:grid;grid-template-columns:minmax(86px,.9fr) minmax(44px,.45fr) minmax(74px,.75fr) 46px minmax(130px,2fr);gap:9px;text-align:left;align-items:center}
-#receiptDesk .desk-line button{flex:1;min-width:0;padding:9px 6px;background:transparent;color:#263735;border:0;border-radius:0;font-weight:400;font-variant-numeric:tabular-nums}
-#receiptDesk .desk-line button:hover{background:#f0f4ee}#receiptDesk .desk-columns{margin-left:30px;padding:6px;color:#617269;font-size:11px}
-#receiptDesk .desk-description{overflow-wrap:anywhere}#receiptDesk small{display:block;color:#667770}
-#receiptDesk #exportReason{color:#7f4a13}#receiptDesk .desk-empty{padding:32px;text-align:center;color:#617269}
+#receiptDesk .desk-line button{flex:1;min-width:0;padding:9px 6px;background:transparent;color:var(--desk-ink);border:0;border-radius:0;font-weight:400;font-variant-numeric:tabular-nums}
+#receiptDesk .desk-line button:hover{background:var(--desk-raised)}#receiptDesk .desk-columns{margin-left:30px;padding:6px;color:var(--desk-muted);font-size:11px}
+#receiptDesk .desk-description{overflow-wrap:anywhere}#receiptDesk small{display:block;color:var(--desk-muted)}
+#receiptDesk #exportReason{color:var(--desk-notice)}#receiptDesk .desk-empty{padding:32px;text-align:center;color:var(--desk-muted)}
 .receipt-desk .expense-work-grid>#editor[open]{position:fixed!important;inset:0!important;margin:auto!important;width:min(980px,96vw)!important;height:fit-content!important;max-height:93dvh!important;overflow:auto!important;z-index:10}
 .receipt-desk #editor::backdrop{background:#10241dcc}
 .receipt-desk .expense-accounting{grid-column:1/-1;min-width:0}.receipt-desk .expense-accounting>.hint{display:none}
@@ -383,4 +411,20 @@ body.receipt-desk{background:#f4f3ef;color:#253333}
  #receiptDesk .desk-command{flex-wrap:wrap}#receiptDesk h1{font-size:29px}.receipt-desk .expense-inline-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
 
-.receipt-desk .desk-incomplete .desk-description small{color:#85500b;font-weight:650}
+.receipt-desk .desk-incomplete .desk-description small{color:var(--desk-notice);font-weight:650}
+
+#receiptDesk .desk-heading h1{margin-right:auto}
+#receiptDesk .desk-heading #expenseTheme{display:inline-flex;align-items:center;justify-content:center;background:var(--desk-raised);color:var(--desk-ink);border:1px solid var(--desk-line)}
+#receiptDesk .desk-heading #expenseTheme svg{width:20px;height:20px}
+#receiptDesk .desk-month h3{--category-color:var(--desk-accent);color:var(--category-color);border-color:var(--category-color);background:color-mix(in srgb,var(--category-color) 11%,var(--desk-panel))}
+#receiptDesk h3[data-category=meal],#receiptDesk h3[data-category=bakery]{--category-color:#ffbb77}
+#receiptDesk h3[data-category=parking],#receiptDesk h3[data-category=wash]{--category-color:#89c6ff}
+#receiptDesk h3[data-category=fuel],#receiptDesk h3[data-category=flight]{--category-color:#c6b1ff}
+.expense-light #receiptDesk h3[data-category=meal],.expense-light #receiptDesk h3[data-category=bakery]{--category-color:#894109}
+.expense-light #receiptDesk h3[data-category=parking],.expense-light #receiptDesk h3[data-category=wash]{--category-color:#115789}
+.expense-light #receiptDesk h3[data-category=fuel],.expense-light #receiptDesk h3[data-category=flight]{--category-color:#653d9e}
+#receiptDesk .desk-columns button{background:transparent;color:var(--desk-accent);border:0;text-align:left;padding:0;min-height:24px;font-size:inherit}
+#receiptDesk [data-plan-line]{color:var(--desk-accent);text-decoration:underline;text-underline-offset:3px}
+#receiptDesk #deskMonth{color:var(--desk-notice)}
+.receipt-desk #accountPicker[open]{width:min(640px,94vw);max-height:90dvh;margin:auto;background:var(--desk-panel);color:var(--desk-ink);border:1px solid var(--desk-line)}
+.receipt-desk #accountPicker::backdrop{background:#06101ec9}

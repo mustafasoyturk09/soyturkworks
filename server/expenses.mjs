@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {paymentAccount,categories,issues,validExpenseCode,validQuantity,completeReceiptSeller} from '../src/expenses/model.mjs';
+import {reconcileReceiptRates,supportedReceiptLine,paymentAccount,categories,issues,validExpenseCode,validQuantity,completeReceiptSeller} from '../src/expenses/model.mjs';
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 const MAX_FILE=8*1024*1024,CHUNK=96*1024;
@@ -10,12 +10,13 @@ export async function limitedBytes(request,max){
   while(true){const {value,done}=await reader.read();if(done)break;length+=value.length;if(length>max){await reader.cancel();fail('Dosya / istek boyutu sınırı aşıldı.',413);}pieces.push(value);}
   const result=new Uint8Array(length);let offset=0;for(const p of pieces){result.set(p,offset);offset+=p.length;}return result;
 }
-function cleanReceipt(input){
+function cleanReceipt(input,company){
   if(!input||typeof input!=='object'||!Array.isArray(input.lines)||input.lines.length>40)fail('Fiş satırları geçersiz (en fazla 40).');
   const out={};for(const [key,max] of Object.entries({seller:200,taxId:11,date:10,number:40,currency:3,rawText:18000,error:300,paymentCard:20}))out[key]=String(input[key]??'').slice(0,max);
   const money=v=>v===null||v===undefined||v===''?null:Number.isSafeInteger(v)&&v>=0&&v<=1e11?v:fail('Tutar geçersiz.');
   out.total=money(input.total);out.vat=money(input.vat);
   out.lines=input.lines.map(l=>({description:String(l.description??'').slice(0,200),descriptionReady:true,category:l.category==='bakery'?'meal':Object.hasOwn(categories,l.category)?l.category:'other',expenseCode:l.expenseCode===undefined?'':validExpenseCode(l.expenseCode)||l.expenseCode===''?l.expenseCode:fail('Gider hesabı kodu geçersiz.'),quantity:l.quantity===undefined?1:l.quantity===null?null:validQuantity(l.quantity)?l.quantity:fail('Miktar geçersiz.'),gross:money(l.gross),vatRate:l.vatRate===null||l.vatRate===undefined?null:typeof l.vatRate==='number'&&Number.isFinite(l.vatRate)&&l.vatRate>=0&&l.vatRate<=100?l.vatRate:fail('KDV oranı geçersiz.'),vatIncluded:l.vatIncluded===undefined?true:typeof l.vatIncluded==='boolean'?l.vatIncluded:fail('KDV dahil/hariç seçimi geçersiz.')}));
+  if(company==='PUSULA'&&out.lines.some(l=>l.vatRate!==null&&!supportedReceiptLine(l)))fail('KDV oranı %1, %10 veya %20 olmalı.');
   out.manualFields=[...new Set(Array.isArray(input.manualFields)?input.manualFields:[])].filter(k=>['seller','number','date','taxId','total','vat','currency','lines'].includes(k));
   out.notes=Array.isArray(input.notes)?input.notes.slice(0,12).map(n=>String(n).slice(0,250)):[];
   if(input.crop!==undefined){const c=input.crop;if(c===null)out.crop=null;else if(c&&['x','y','width','height'].every(k=>typeof c[k]==='number'&&Number.isFinite(c[k])&&c[k]>=0&&c[k]<=1)&&c.width>0&&c.height>0&&c.x+c.width<=1.000001&&c.y+c.height<=1.000001)out.crop={x:c.x,y:c.y,width:c.width,height:c.height,...(c.v===2?{v:2}:{})};else fail('Fiş görünüm sınırları geçersiz.');}
@@ -27,6 +28,10 @@ function cleanReceipt(input){
 }
 export class ExpenseStore{
   constructor(storage,company){this.storage=storage;this.company=company;}
+  readReceipt(record){
+    const receipt=completeReceiptSeller(record);
+    return this.company==='PUSULA'?reconcileReceiptRates(receipt):receipt;
+  }
   async handle(request){
     const url=new URL(request.url),parts=url.pathname.split('/').filter(Boolean),action=parts[0],id=parts[1];
     if(action==='account-plan'){
@@ -40,7 +45,7 @@ export class ExpenseStore{
       }
     }
     if(action==='list'&&request.method==='GET'){
-      const records=[...(await this.storage.list({prefix:'receipt:'})).values()].map(completeReceiptSeller).map(({rawText,...r})=>r);
+      const records=[...(await this.storage.list({prefix:'receipt:'})).values()].map(r=>this.readReceipt(r)).map(({rawText,...r})=>r);
       return json({company:this.company,receipts:records.sort((a,b)=>b.created-a.created),profiles:await this.storage.get('profiles')||{revision:0,categories:{}}});
     }
     if(action==='set-advance'&&request.method==='POST'){
@@ -116,9 +121,9 @@ export class ExpenseStore{
     if(action==='image'&&request.method==='GET'){
       let i=0;const storage=this.storage;return new Response(new ReadableStream({async pull(controller){if(i===record.source.chunks){controller.close();return;}const chunk=await storage.get('image:'+id+':'+i++);if(!chunk){controller.error(Error('Görsel parçası bulunamadı.'));return;}controller.enqueue(chunk);}}),{headers:{'Content-Type':record.source.type,'Content-Disposition':'inline','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
     }
-    if(action==='record'&&request.method==='GET')return json(completeReceiptSeller(record));
+    if(action==='record'&&request.method==='GET')return json(this.readReceipt(record));
     if(action==='record'&&request.method==='POST'){
-      const body=JSON.parse(new TextDecoder().decode(await limitedBytes(request,64000))),clean=cleanReceipt(body);
+      const body=JSON.parse(new TextDecoder().decode(await limitedBytes(request,64000))),clean=cleanReceipt(body,this.company);
       return this.storage.transaction(async tx=>{const current=await tx.get('receipt:'+id);if(current.revision!==body.revision)fail('Bu fiş başka cihazda değişti. Düzenlemeni yedekle, sonra yeniden aç.',409);if(body.exported===undefined&&clean.reviewed)clean.exported=current.exported===true;const value={...current,...clean,revision:current.revision+1,updated:Date.now()};await tx.put('receipt:'+id,value);return json(value);});
     }
     fail('İşlem bulunamadı.',404);

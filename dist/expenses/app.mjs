@@ -1,4 +1,4 @@
-import {categories,receiptPeriods,needsReceiptReading,recoverReceipt,paymentAccount,normalize,cents,amount,groupedAmount,vatRateLabel,groupReadItems,parseReceipt,draftMissingLines,issues,duplicateIds,exportReadiness,categoryProfile,lineProfile,buildPurchaseXML,encodeLogoXML,splitFlight,lineAmounts,memoryKey,validExpenseCode,validQuantity,matchesReceiptFilters,receiptDescription,rememberedProfile,mergeReceiptReadings,calendarDays} from './model.mjs?v=defter2';
+import {receiptVatRates,supportedReceiptLine,untaxedFlight,reconcileReceiptRates,categories,receiptPeriods,needsReceiptReading,recoverReceipt,paymentAccount,normalize,cents,amount,groupedAmount,vatRateLabel,groupReadItems,parseReceipt,draftMissingLines,issues,duplicateIds,exportReadiness,categoryProfile,lineProfile,buildPurchaseXML,encodeLogoXML,splitFlight,lineAmounts,memoryKey,validExpenseCode,validQuantity,matchesReceiptFilters,receiptDescription,rememberedProfile,mergeReceiptReadings,calendarDays} from './model.mjs?v=defter3';
 import {receiptPaperFromPixels} from './crop.mjs?v=ocr5';
 const $=id=>document.getElementById(id),company=window.SW_CONTEXT?.company;
 if(!company)throw Error('Önce firma çalışma alanından Masraf Fişleri’ni aç.');
@@ -53,11 +53,14 @@ if(expenseRulesReady){
  document.getElementById('editWarnings').hidden=true;document.querySelector('#editForm .review').hidden=true;document.getElementById('save').hidden=true;
  document.querySelector('#editor .source details').hidden=true;document.getElementById('archive').hidden=true;document.getElementById('draftBackup').hidden=true;
  document.getElementById('search').placeholder='Fiş no ara…';document.getElementById('search').setAttribute('aria-label','Fiş numarası ara');
+ const flightSelect=document.createElement('select');flightSelect.id='flightRate';
+ flightSelect.innerHTML='<option value="">Seç</option>'+receiptVatRates.map(r=>'<option value="'+r+'">%'+r+'</option>').join('');
+ $('flightRate').replaceWith(flightSelect);
  const desk=document.createElement('section');desk.id='receiptDesk';
  desk.innerHTML='<header class="desk-heading"><h1>Masraf fişleri</h1><div id="deskSettings"></div></header><div class="desk-tools"><button class="desk-plan" type="button" id="deskPlan">Hesap planı ▾</button><label>Ödeme hesabı<select id="deskPayment"><option value="">Fişteki hesap</option><option value="advance">195 · İş avansı</option><option value="309.07">9190 · Kredi kartı</option><option value="309.03">3915 · Kredi kartı</option></select></label><label id="advanceLabel" hidden>Avans hesabı<input id="advanceCode" value="195.01.002" maxlength="20" placeholder="195.01.002"></label><div id="deskCapture"></div></div><div class="desk-command"><div id="deskSelect"></div><div id="deskExport"></div></div><div id="deskMonth" role="status" hidden></div><div id="deskLedger"></div>';
  left.prepend(desk);
  const settings=document.createElement('details');settings.innerHTML='<summary>İşlemler</summary>';desk.querySelector('#deskSettings').append(settings);
- for(const element of [tabs,extra,toolbar,$('expenseDeleteArchived'),$('accountImport'),$('openProfiles'),$('backup')])settings.append(element);
+ for(const element of [tabs,extra,toolbar,$('expenseDeleteArchived'),$('openProfiles'),$('backup')])settings.append(element);
  const captureActions=desk.querySelector('#deskCapture');
  for(const id of ['camera','pick','cameraInput','files','copyLink'])captureActions.append($(id));
  $('camera').textContent='Fiş çek';$('pick').textContent='Toplu yükle';
@@ -65,7 +68,9 @@ if(expenseRulesReady){
  desk.querySelector('#deskExport').append($('xml'));$('xml').textContent='XML indir';
  desk.querySelector('.desk-command').after($('progressPanel'),$('notice'));
  desk.querySelector('#deskLedger').after($('exportReason'),$('readyGroups'),$('fixExportMapping'));
- desk.querySelector('#deskPlan').onclick=()=>{accountTarget=null;$('accountSearch').value='';renderAccountResults();$('accountPicker').showModal();};
+ $('accountSearch').before($('accountImport'),$('accountFile'));
+ desk.querySelector('#deskPlan').onclick=()=>openAccountPlan();
+ desk.querySelector('#deskSettings').before(theme);
  desk.querySelector('#deskPayment').onchange=()=>{$('advanceLabel').hidden=$('deskPayment').value!=='advance';render();};
  $('advanceCode').onchange=()=>render();
  const formPayment=$('editForm').elements.paymentCard;
@@ -108,13 +113,14 @@ function drawLedger(list){
     }
     parts.push('<section class="desk-month"><header><h2>'+escape(label)+'</h2><span>'+records.length+' fiş</span></header>');
     for(const [category,rows] of buckets){
-      parts.push('<h3>'+escape(categories[category]||'Diğer')+'</h3><div class="desk-columns"><span>Hesap planı</span><span>Miktar</span><span>Birim fiyat</span><span>KDV</span><span>Satır açıklaması</span></div>');
+      parts.push('<h3 data-category="'+escape(category)+'">'+escape(categories[category]||'Diğer')+'</h3><div class="desk-columns"><button type="button" data-browse-plan aria-haspopup="dialog">Hesap planı ▾</button><span>Miktar</span><span>Birim fiyat</span><span>KDV</span><span>Satır açıklaması</span></div>');
       for(const {r,l} of rows){
         const account=l.expenseCode||lineProfile(l,profiles,company.id,r).accountCode||'Hesap seç';
+        const lineIndex=r.lines.findIndex(row=>row.category===l.category&&row.vatRate===l.vatRate&&row.vatIncluded===l.vatIncluded&&row.expenseCode===l.expenseCode);
         const quantity=l.quantity??1;
         const price=Number.isSafeInteger(l.gross)&&validQuantity(quantity)?money(Math.round(l.gross/quantity),r.currency):'—';
-        const missing=[!r.date&&'Tarih',!r.number&&'Fiş no',!r.seller&&'Satıcı',l.gross==null&&'Tutar',![0,1,10,20].includes(l.vatRate)&&'KDV'].filter(Boolean);
-        parts.push('<div class="desk-line'+(missing.length?' desk-incomplete':'')+'"><label><input type="checkbox" data-select="'+escape(r.id)+'" aria-label="Fişi seç" '+(expenseSelected.has(r.id)?'checked':'')+'></label><button type="button" data-open="'+escape(r.id)+'"><b>'+escape(account)+'</b><span>'+escape(quantity)+' adet</span><span>'+escape(price)+'</span><span>'+escape(vatRateLabel(l.vatRate))+'</span><span class="desk-description">'+escape(receiptDescription(r)||'Fiş okunacak')+'<small>'+escape([r.date,missing.length?missing.join(', ')+' kontrolü':''].filter(Boolean).join(' · '))+'</small></span></button></div>');
+        const missing=[!r.date&&'Tarih',!r.number&&'Fiş no',!r.seller&&'Satıcı',l.gross==null&&'Tutar',!supportedReceiptLine(l)&&'KDV'].filter(Boolean);
+        parts.push('<div class="desk-line'+(missing.length?' desk-incomplete':'')+'"><label><input type="checkbox" data-select="'+escape(r.id)+'" aria-label="Fişi seç" '+(expenseSelected.has(r.id)?'checked':'')+'></label><button type="button" data-open="'+escape(r.id)+'"><b data-plan-line="'+lineIndex+'">'+escape(account)+'</b><span>'+escape(quantity)+' adet</span><span>'+escape(price)+'</span><span>'+escape(untaxedFlight(l)?"KDV’siz":vatRateLabel(l.vatRate))+'</span><span class="desk-description">'+escape(receiptDescription(r)||'Fiş okunacak')+'<small>'+escape([r.date,missing.length?missing.join(', ')+' kontrolü':''].filter(Boolean).join(' · '))+'</small></span></button></div>');
       }
     }
     parts.push('</section>');
@@ -206,7 +212,7 @@ function observeThumbnails(list){
 let workerPreparation=null,cancelWorkerPreparation=null;
 function prepareOcr(){
   if(workerPreparation)return workerPreparation;
-  worker??=new Worker('/expenses/ocr-worker.js?v=receiptRows4');const active=worker;
+  worker??=new Worker('/expenses/ocr-worker.js?v=defter3');const active=worker;
   workerPreparation=new Promise((resolve,reject)=>{
     const finish=terminate=>{clearTimeout(timer);active.onmessage=null;active.onerror=null;cancelWorkerPreparation=null;if(terminate){active.terminate();if(worker===active)worker=null;}};
     const timer=setTimeout(()=>{finish(true);reject(Error('Okuma motoru zamanında hazırlanamadı.'));},180000);
@@ -223,7 +229,7 @@ async function recognize(blob){
     const timer=setTimeout(()=>{end(true);reject(Error('Okuma 3 dakika içinde tamamlanamadı. Daha küçük ve net bir fotoğrafla yeniden dene.'));},180000);
     active.onmessage=({data})=>{if(data.progress){$('progressText').textContent=data.progress;return;}end(!!data.error);if(data.error)reject(Error(data.error));else resolve(data.result);};
     active.onerror=()=>{end(true);reject(Error('Okuma motoru çalıştırılamadı. Belge kaydedildi; daha sonra yeniden okuyabilir veya elle tamamlayabilirsin.'));};
-    active.postMessage({blob});
+    active.postMessage({blob,company:company.id});
   });
 }
 async function pdf(){
@@ -250,8 +256,9 @@ async function barcode(blob){
 async function processReceipt(record,blob,repair=false){
   let patch;
   try{
-    const result=blob.type==='application/pdf'?await readPDF(blob):await recognize(blob);patch=parseReceipt(result.text,result.confidence);if(result.headerText)patch=mergeReceiptReadings(patch,[parseReceipt(result.headerText)]);
-    if(result.alternatives?.length>1){const alternatives=[patch,...new Set(result.alternatives.filter(t=>t!==result.text))].map(t=>typeof t==='string'?parseReceipt(t):t);patch=mergeReceiptReadings(patch,alternatives);if(alternatives.some(r=>r.total!==patch.total||r.vat!==patch.vat||r.number!==patch.number))patch.notes.push('İki okuma denemesinde numara veya tutar farklı çıktı; belgeyi dikkatle karşılaştır.');}
+    const result=blob.type==='application/pdf'?await readPDF(blob):await recognize(blob);patch=parseReceipt(result.text,result.confidence,company.id);if(result.headerText)patch=mergeReceiptReadings(patch,[parseReceipt(result.headerText,null,company.id)]);
+    if(result.alternatives?.length>1){const alternatives=[patch,...new Set(result.alternatives.filter(t=>t!==result.text))].map(t=>typeof t==='string'?parseReceipt(t,null,company.id):t);patch=mergeReceiptReadings(patch,alternatives);if(alternatives.some(r=>r.total!==patch.total||r.vat!==patch.vat||r.number!==patch.number))patch.notes.push('İki okuma denemesinde numara veya tutar farklı çıktı; belgeyi dikkatle karşılaştır.');}
+    if(expenseRulesReady)patch=reconcileReceiptRates(patch);
     if(repair){
       const fixed=recoverReceipt(record,patch);
       return fixed===record?record:api('record/'+record.id,{...fixed,revision:record.revision});
@@ -321,13 +328,12 @@ async function runQueue(){
 function lineHTML(line,index){return '<div class="line" data-index="'+index+'"><div class="line-head"><strong>MASRAF SATIRI '+(index+1)+'</strong><button type="button" class="text-button" data-remove="'+index+'" aria-label="'+(index+1)+'. satırı kaldır">Kaldır</button></div><div class="line-grid"><label class="full">Logo satır açıklaması<textarea data-field="description" rows="2" maxlength="200">'+escape(line.description)+'</textarea></label></div><div class="categories" role="group" aria-label="'+(index+1)+'. satır kategorisi">'+Object.entries(categories).map(([key,label])=>'<button type="button" data-category="'+key+'" aria-pressed="'+(line.category===key)+'">'+label+'</button>').join('')+'</div><div class="expense-code"><label>Gider hesabı kodu (Logo GL_CODE1)<input data-field="expenseCode" value="'+escape(line.expenseCode||'')+'" maxlength="60" placeholder="Örn. 770.11.004" autocomplete="off"></label><div class="expense-code-actions"><button type="button" data-remember>Hafızaya kaydet</button><button type="button" data-forget>Geri al</button><span data-memory-status></span></div></div><div class="line-grid"><label>Satır tutarı ('+(line.vatIncluded===false?'KDV hariç':'KDV dahil')+')<input data-field="gross" inputmode="decimal" value="'+amount(line.gross)+'"></label><label>KDV oranı (%)<input data-field="vatRate" inputmode="decimal" value="'+escape(line.vatRate??'')+'" placeholder="Okunmadı"></label></div><div class="vat-choice" role="group" aria-label="'+(index+1)+'. satır KDV tutar biçimi"><span>KDV</span><button type="button" data-vat-included="true" aria-pressed="'+(line.vatIncluded!==false)+'">Dahil</button><button type="button" data-vat-included="false" aria-pressed="'+(line.vatIncluded===false)+'">Hariç</button></div><div class="line-summary" data-line-summary aria-live="polite"></div></div>';}
 function currencyField(){return '<label class="expense-line-currency">Para birimi<select data-field="currency" aria-label="Fiş para birimi">'+[['TRY','₺'],['USD','USD'],['EUR','EUR'],['GBP','GBP']].map(([value,label])=>'<option value="'+value+'" '+((editing.currency||'TRY')===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label>';}
 function inlineLineHTML(line,index){
-  const qty=line.quantity===undefined?1:line.quantity,unit=Number.isSafeInteger(line.gross)&&validQuantity(qty)?Math.round(line.gross/qty):null,rates=[0,1,10,20];
-  if(Number.isFinite(line.vatRate)&&!rates.includes(line.vatRate))rates.push(line.vatRate);
+  const qty=line.quantity===undefined?1:line.quantity,unit=Number.isSafeInteger(line.gross)&&validQuantity(qty)?Math.round(line.gross/qty):null,rates=receiptVatRates;
   return '<div class="line expense-inline-line" data-index="'+index+'"><div class="expense-inline-grid">'
     +'<div class="expense-code"><label>Gider kodu<input data-field="expenseCode" value="'+escape(line.expenseCode||'')+'" maxlength="60" autocomplete="off" placeholder="Hesap seç"></label></div>'
     +'<label>Miktar<input data-field="quantity" inputmode="decimal" value="'+escape(qty??'')+'"></label>'
     +'<label class="expense-unit-price">Birim fiyat<input data-field="gross" inputmode="decimal" value="'+groupedAmount(unit)+'"></label>'
-    +'<label class="expense-vat-rate">KDV oranı<span class="expense-vat-control"><select data-field="vatRate"><option value="">Seç</option>'+rates.map(rate=>'<option value="'+rate+'" '+(line.vatRate===rate?'selected':'')+'>'+vatRateLabel(rate)+'</option>').join('')+'</select><span class="expense-vat-value" aria-hidden="true">'+vatRateLabel(line.vatRate)+'</span></span></label>'
+    +'<label class="expense-vat-rate">KDV oranı<span class="expense-vat-control"><select data-field="vatRate">'+(untaxedFlight(line)?'<option value="0" selected>KDV’siz</option>':'<option value="">Seç</option>')+rates.map(rate=>'<option value="'+rate+'" '+(line.vatRate===rate?'selected':'')+'>'+vatRateLabel(rate)+'</option>').join('')+'</select><span class="expense-vat-value" aria-hidden="true">'+(untaxedFlight(line)?'KDV’siz':vatRateLabel(line.vatRate))+'</span></span></label>'
     +currencyField()
     +'<div class="vat-choice"><span>Tutar biçimi</span><div><button type="button" data-vat-included="true" aria-pressed="'+(line.vatIncluded!==false)+'">Dahil</button><button type="button" data-vat-included="false" aria-pressed="'+(line.vatIncluded===false)+'">Hariç</button></div></div>'
     +'<div class="expense-line-vat"><span>KDV tutarı</span><strong data-vat-amount>—</strong></div></div>'
@@ -350,6 +356,7 @@ function renderLines(){
   if(expenseRulesReady)$('lines').querySelectorAll('[data-field=expenseCode]').forEach(input=>{
     const picker=document.createElement('div');picker.className='expense-account-picker';input.replaceWith(picker);picker.append(input);
     const button=document.createElement('button');button.type='button';button.textContent='⌄';button.setAttribute('aria-label','Hesap planını aç');button.setAttribute('aria-haspopup','dialog');button.dataset.plan='';picker.append(button);
+    input.addEventListener('click',()=>openAccountPlan(input));
     input.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){event.preventDefault();button.click();}});
     input.addEventListener('change',()=>rememberCodeAutomatically(input));
   });
@@ -405,7 +412,7 @@ async function openEditor(id){
   if(editing&&editing.id!==id&&dirty){if(expenseRulesReady){if(saving){notice('Değişiklikler kaydediliyor; lütfen bekleyin.');return;}await saveEditor();if(dirty)return;}else if(!confirm('Kaydedilmemiş değişiklikler var. Başka fişe geçilsin mi?'))return;}
   inlineExpanded=true;const request=++openRequest;cropEditToken++;const preloaded=getBlob(id).then(blob=>({blob}),error=>({error}));
   const record=await api('record/'+id);if(request!==openRequest)return;
-  editing=record;if(expenseRulesReady&&!editing.currency)editing.currency='TRY';activeLineIndex=0;const missingLines=expenseRulesReady&&!editing.lines.length;if(missingLines)editing.lines=draftMissingLines(editing);editing.lines=editing.lines.map(l=>suggestExpenseCode(editing,normalizeLine(l,editing)));$('flightRate').value=editing.lines.find(l=>l.category==='flight'&&l.vatRate>0)?.vatRate||'';dirty=false;$('editTitle').textContent=editing.seller||'Masraf fişi';const f=$('editForm').elements;
+  editing=record;if(expenseRulesReady&&!editing.currency)editing.currency='TRY';activeLineIndex=0;const missingLines=expenseRulesReady&&!editing.lines.length;if(missingLines)editing.lines=reconcileReceiptRates({...editing,lines:draftMissingLines(editing)}).lines;editing.lines=editing.lines.map(l=>suggestExpenseCode(editing,normalizeLine(l,editing)));$('flightRate').value=editing.lines.find(l=>l.category==='flight'&&l.vatRate>0)?.vatRate||'';dirty=false;$('editTitle').textContent=editing.seller||'Masraf fişi';const f=$('editForm').elements;
   for(const key of ['seller','taxId','date','number','currency','paymentCard'])f[key].value=editing[key]||'';for(const key of ['total','vat'])f[key].value=amount(editing[key]);f.reviewed.checked=editing.reviewed;
   $('archive').textContent=editing.archived?'Arşivden geri getir':'Arşive al';if(expenseRulesReady)$('expenseArchiveAction').textContent=editing.archived?'Arşivden çıkar':'Arşive ekle';$('rawText').textContent=editing.rawText||'Henüz metin okunmadı.';$('editSaveState').textContent='Değişiklikler Kaydet ile hesaba aktarılır.';
   renderLines();warningList();if(missingLines)notice('Kayıtta masraf satırı bulunamadı. Belgeden bir taslak açıldı; kod, açıklama ve KDV’yi kontrol edin.');if(expenseRulesReady){document.querySelector('.expense-accounting').hidden=false;$('editTitle').textContent='Fiş Detayı';const index=expenseVisible.findIndex(r=>r.id===id);$('expenseDetailPosition').textContent=index>=0?(index+1)+' / '+expenseVisible.length:'';$('expensePrev').disabled=index<=0;$('expenseNext').disabled=index<0||index>=expenseVisible.length-1;}if(!$('editor').open){if(inlineAccounting){const x=window.scrollX,y=window.scrollY;document.querySelector('.expense-detail-empty').hidden=true;$('editor').show();window.scrollTo(x,y);}else $('editor').showModal();}if(expenseRulesReady)render();displayPreview(record,preloaded).catch(e=>{if(request===openRequest&&editing?.id===id)$('preview').textContent=e.message;});
@@ -433,13 +440,22 @@ function showAccountPlan(){
  accountPlan.accounts=[...embedded].map(([code,name])=>({code,name}));
  $('accountCodes').replaceChildren(...accountPlan.accounts.map(a=>{const option=document.createElement('option');option.value=a.code;option.label=a.name;return option;})); }
 let accountTarget=null;
+function openAccountPlan(target=null){
+  accountTarget=target;
+  const dialog=$('accountPicker');
+  $('accountSearch').value='';
+  renderAccountResults();
+  if(!dialog.open)dialog.showModal();
+  $('accountSearch').focus();
+}
+
 function renderAccountResults(){const query=normalize($('accountSearch').value).trim(),found=accountPlan.accounts.filter(a=>!query||normalize(a.code+' '+a.name).includes(query));$('accountResults').innerHTML=found.slice(0,100).map(a=>'<button type="button" data-account="'+escape(a.code)+'"><strong>'+escape(a.code)+'</strong><span>'+escape(a.name)+'</span></button>').join('')+(found.length>100?'<p>İlk 100 sonuç gösteriliyor; aramayı daraltın.</p>':'')+(!found.length?'<p>Hesap bulunamadı. Önce hesap planı Excel dosyasını yükleyin veya aramayı değiştirin.</p>':'');}
 $('accountSearch').oninput=renderAccountResults;$('closeAccountPicker').onclick=()=>$('accountPicker').close();
-$('accountResults').onclick=e=>{const button=e.target.closest('[data-account]');if(!button)return;if(!accountTarget){$('accountPicker').close();return;}accountTarget.value=button.dataset.account;accountTarget.dispatchEvent(new Event('input',{bubbles:true}));if(inlineAccounting)rememberCodeAutomatically(accountTarget);$('accountPicker').close();};
-async function refreshAccountPlan(){if(!expenseRulesReady)return;accountPlan=await api('account-plan');showAccountPlan();}
+$('accountResults').onclick=e=>{const button=e.target.closest('[data-account]');if(!button)return;if(!accountTarget){$('accountSearch').value=button.dataset.account;renderAccountResults();return;}accountTarget.value=button.dataset.account;accountTarget.dispatchEvent(new Event('input',{bubbles:true}));if(inlineAccounting)rememberCodeAutomatically(accountTarget);$('accountPicker').close();};
+async function refreshAccountPlan(){if(!expenseRulesReady)return;accountPlan=await api('account-plan');showAccountPlan();if($('accountPicker').open)renderAccountResults();}
 $('accountImport').onclick=()=>$('accountFile').click();
 $('accountFile').onchange=event=>{const file=event.target.files[0];event.target.value='';if(!file)return;run(async()=>{if(!window.XLSX)throw Error('Excel okuyucu yüklenemedi.');const workbook=XLSX.read(await file.arrayBuffer(),{type:'array'}),map=new Map();for(const name of workbook.SheetNames){const rows=XLSX.utils.sheet_to_json(workbook.Sheets[name],{header:1,defval:''});for(const row of rows){const code=String(row[1]??'').trim(),description=String(row[2]??'').trim();if(/^\d{3}(?:\.\d+)+$/.test(code)&&description&&!map.has(code))map.set(code,{code,name:description.slice(0,200)});}}if(!map.size)throw Error('Excel içinde hesap kodu ve adı bulunamadı.');const result=await api('account-plan',{revision:accountPlan.revision,accounts:[...map.values()]});await refreshAccountPlan();notice(result.count+' hesap kodu Pusula hesabına kaydedildi. Fiş satırında kod alanından seçebilirsin.');});};
-if(expenseRulesReady)run(refreshAccountPlan);
+if(expenseRulesReady){showAccountPlan();run(refreshAccountPlan);}
 $('camera').onclick=()=>$('cameraInput').click();$('pick').onclick=()=>$('files').click();
 for(const id of ['cameraInput','files'])$(id).onchange=event=>{const files=[...event.target.files];event.target.value='';if(files.length)run(()=>addFiles(files));};
 $('stopQueue').onclick=()=>{stop=true;$('progressText').textContent='Bu belge tamamlanınca durdurulacak…';};
@@ -494,7 +510,9 @@ if(expenseRulesReady){
    }
    const full=[];for(const id of ids)full.push(await api('record/'+id));if(action==='backup'){downloadJSON({format:'soyturk-expenses-v1',company:company.id,created:new Date().toISOString(),receipts:full,sourceImagesIncluded:false},'secilen-masraf-fisleri.json');notice(ids.length+' fişin alanları yedeklendi.');return;}const dup=duplicateIds(receipts);if(full.some(r=>r.archived||dup.has(r.id)||!exportReadiness([r],profiles,company.id).ready))throw Error('Seçilen fişlerin tümü kontrol edilmiş ve Logo XML için hazır olmalı.');if(!confirm(ids.length+' fişi Logo’da gerçekten aktardınız mı? Bu işlem yalnızca durumlarını kaydeder.'))return;if(editing&&ids.includes(editing.id))closeEditor();let count=0;try{for(const r of full){await api('record/'+r.id,{...r,exported:true});count++;}}finally{await refresh();}notice(count+' fiş aktarıldı olarak işaretlendi.');});
 }
-(expenseRulesReady?$('deskLedger'):$('receipts')).onclick=e=>{if(e.target.matches('[data-select]'))return;const b=e.target.closest('[data-open]');if(b){if(inlineAccounting&&document.querySelector('.expense-accounting')?.contains(document.activeElement))document.activeElement.blur();if(inlineAccounting&&editing?.id===b.dataset.open&&$('editor').open){inlineExpanded=!inlineExpanded;render();return;}inlineExpanded=true;run(()=>openEditor(b.dataset.open));}};
+(expenseRulesReady?$('deskLedger'):$('receipts')).onclick=e=>{if(e.target.matches('[data-select]'))return;if(e.target.closest('[data-browse-plan]')){openAccountPlan();return;}const b=e.target.closest('[data-open]');if(b){if(inlineAccounting&&document.querySelector('.expense-accounting')?.contains(document.activeElement))document.activeElement.blur();if(inlineAccounting&&editing?.id===b.dataset.open&&$('editor').open){inlineExpanded=!inlineExpanded;render();return;}inlineExpanded=true;run(async()=>{await openEditor(b.dataset.open);const source=e.target.closest('[data-plan-line]');
+      if(source&&editing?.id===b.dataset.open&&$('editor').open){const input=$('lines').querySelector('[data-index="'+Math.max(0,Number(source.dataset.planLine))+'"] [data-field=expenseCode]');if(input)openAccountPlan(input);}
+    });}};
 $('closeEditor').onclick=closeEditor;$('editor').addEventListener('cancel',e=>{e.preventDefault();closeEditor();});
 $('editForm').onsubmit=e=>{e.preventDefault();run(saveEditor);};
 $('expenseDescriptionMirror')?.addEventListener('input',e=>{const field=$('lines').querySelector('[data-index="'+activeLineIndex+'"] [data-field=description]');if(field){field.value=e.target.value;markManual('lines');}});
@@ -507,7 +525,7 @@ if(expenseRulesReady){
 
 }
 $('lines').onclick=e=>{const b=e.target.closest('button');if(!b)return;const node=b.closest('[data-index]');if(!node)return;
-  if(b.hasAttribute('data-plan')){accountTarget=node.querySelector('[data-field=expenseCode]');$('accountSearch').value='';renderAccountResults();$('accountPicker').showModal();$('accountSearch').focus();return;}
+  if(b.hasAttribute('data-plan')){openAccountPlan(node.querySelector('[data-field=expenseCode]'));return;}
   if(b.hasAttribute('data-setup')){const category=editing.lines[Number(node.dataset.index)].category;$('openProfiles').click();const target=[...$('profileRows').children].find(row=>row.dataset.profile===category);if(target){target.open=true;target.scrollIntoView({block:'nearest'});}return;}
   if(b.hasAttribute('data-remember')||b.hasAttribute('data-forget')){run(async()=>{try{collect();const line=editing.lines[+node.dataset.index],key=memoryKey(editing,line);if(!key)throw Error('Önce satıcıyı ve masraf kategorisini doldur.');const code=b.hasAttribute('data-forget')?'':line.expenseCode;if(code&&!validExpenseCode(code))throw Error('Gider kodu harf, rakam, nokta, tire veya alt çizgi içermeli.');if(!code&&b.hasAttribute('data-remember'))throw Error('Önce gider kodunu yaz.');await memoryQueue;profiles=await api('profiles',{revision:profiles.revision,memory:{key,code}});if(!code){markManual('lines');line.expenseCode='';}renderLines();edited();$('editSaveState').textContent=code?'Kod bu firmada hafızaya kaydedildi.':'Kod hafızadan kaldırıldı.';}catch(error){$('editSaveState').textContent=error.message;}});return;}
   markManual('lines');collect();if(b.dataset.category)editing.lines[+node.dataset.index].category=b.dataset.category;else if(b.dataset.vatIncluded!==undefined)editing.lines[+node.dataset.index].vatIncluded=b.dataset.vatIncluded==='true';else if(b.dataset.remove!==undefined)editing.lines.splice(+b.dataset.remove,1);renderLines();edited();};
