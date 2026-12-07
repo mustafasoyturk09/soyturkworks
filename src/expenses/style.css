@@ -428,3 +428,17 @@ body.receipt-desk{background:var(--desk-bg);color:var(--desk-ink)}
 #receiptDesk #deskMonth{color:var(--desk-notice)}
 .receipt-desk #accountPicker[open]{width:min(640px,94vw);max-height:90dvh;margin:auto;background:var(--desk-panel);color:var(--desk-ink);border:1px solid var(--desk-line)}
 .receipt-desk #accountPicker::backdrop{background:#06101ec9}
+
+.receipt-desk{background:radial-gradient(ellipse at 45% -15%,#183e61 0%,#0b1321 60%)!important}
+#receiptDesk{max-width:1600px;background:radial-gradient(ellipse at 50% -20%,#254663 0%,#101e32 58%);border-color:#344b65;box-shadow:0 0 55px #39a7bd12}
+#receiptDesk h1{color:#71e8dd;font-family:Inter,"Segoe UI",sans-serif;font-size:32px;letter-spacing:0}
+#deskLedger{overflow-x:auto;margin-top:24px}
+#deskLedger .ledger-head,#deskLedger .ledger-row{min-width:1050px;display:grid;grid-template-columns:32px 120px 170px 95px 120px 85px 110px minmax(220px,1fr);gap:7px;align-items:center;text-align:center}
+#deskLedger .ledger-head{color:#75dbe0;font-weight:700;padding:10px 0}
+#deskLedger .ledger-row{padding:8px 0;border-bottom:1px solid #30445d}
+#deskLedger .ledger-row input:not([type=checkbox]),#deskLedger .ledger-row select,#deskLedger .ledger-row output,#deskLedger .ledger-name,#deskLedger .ledger-code{width:100%;min-width:0;text-align:center;min-height:40px;background:#14253a;color:#f0f7ff;border:1px solid #415a75;border-radius:7px;padding:8px;font:inherit}
+#deskLedger .ledger-row input[type=checkbox]{accent-color:#28c5b2;width:17px;height:17px;margin:auto}
+#deskLedger .ledger-row .ledger-code{color:#7bece0;cursor:pointer}
+#deskLedger .ledger-row small{grid-column:8;text-align:center;color:#9ab4d0}
+#receiptDesk .desk-heading #expenseTheme[hidden]{display:none}
+@media(max-width:680px){#receiptDesk{padding:12px}#deskLedger{margin-right:-12px;padding-right:12px}}
