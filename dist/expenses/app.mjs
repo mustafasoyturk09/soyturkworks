@@ -1,4 +1,4 @@
-import {receiptVatRates,supportedReceiptLine,untaxedFlight,reconcileReceiptRates,categories,receiptPeriods,exportPeriods,needsReceiptReading,recoverReceipt,paymentAccount,normalize,cents,amount,groupedAmount,vatRateLabel,groupReadItems,parseReceipt,draftMissingLines,issues,duplicateIds,exportReadiness,categoryProfile,lineProfile,buildPurchaseXML,encodeLogoXML,splitFlight,lineAmounts,memoryKey,validExpenseCode,validQuantity,matchesReceiptFilters,receiptDescription,rememberedProfile,mergeReceiptReadings,calendarDays} from './model.mjs?v=defter5';
+import {receiptVatRates,supportedReceiptLine,untaxedFlight,reconcileReceiptRates,categories,receiptPeriods,exportPeriods,needsReceiptReading,recoverReceipt,paymentAccount,normalize,cents,amount,groupedAmount,vatRateLabel,groupReadItems,parseReceipt,draftMissingLines,issues,duplicateIds,exportReadiness,categoryProfile,lineProfile,buildPurchaseXML,encodeLogoXML,splitFlight,lineAmounts,memoryKey,validExpenseCode,validQuantity,matchesReceiptFilters,receiptDescription,rememberedProfile,mergeReceiptReadings,calendarDays} from './model.mjs?v=defter6';
 import {receiptPaperFromPixels} from './crop.mjs?v=ocr5';
 const $=id=>document.getElementById(id),company=window.SW_CONTEXT?.company;
 if(!company)throw Error('Önce firma çalışma alanından Masraf Fişleri’ni aç.');
@@ -66,7 +66,7 @@ if(expenseRulesReady){
  $('camera').textContent='Fiş çek';$('pick').textContent='Toplu yükle';
  desk.querySelector('#deskSelect').append(columnHead.querySelector('label'),$('expenseSelected'));
  desk.querySelector('#deskExport').append($('xml'));$('xml').textContent='XML indir';
- desk.querySelector('.desk-command').after($('progressPanel'),$('notice'));
+ desk.querySelector('.desk-command').after($('progressPanel'),$('notice'));$('stopQueue').textContent='Durdur';
  desk.querySelector('#deskLedger').after($('exportReason'),$('readyGroups'),$('fixExportMapping'));
  $('accountSearch').before($('accountImport'),$('accountFile'));
  desk.querySelector('#deskPlan').onclick=()=>openAccountPlan();
@@ -103,15 +103,26 @@ function drawLedger(list){
   if(key===ledgerKey||$('deskLedger').contains(document.activeElement))return;
   ledgerKey=key;
 
-  const parts=['<div class="ledger-head"><span></span><span>Kod</span><span>Kod açıklaması</span><span>Miktar</span><span>Birim fiyat</span><span>KDV</span><span>KDV tutarı</span><span>Açıklama</span></div>'];
-  for(const r of [...list].sort((a,b)=>(b.date||'').localeCompare(a.date||''))){
+  const parts=['<div class="ledger-head"><span></span><span>Kod</span><span>Kod açıklaması</span><span>Miktar</span><span>Birim fiyat</span><span>Dahil / hariç</span><span>KDV</span><span>KDV tutarı</span><span>Tarih</span><span>Açıklama</span></div>'];
+  const groups=new Map();
+  for(const r of [...list].sort((a,b)=>(a.created||0)-(b.created||0))){
     const lines=r.lines.length?r.lines:[{}];
     for(const [index,l] of lines.entries()){
-      const account=l.expenseCode||lineProfile(l,profiles,company.id,r).accountCode||'';
-      const name=accountPlan.accounts.find(a=>a.code===account)?.name||categories[l.category]||'';
+      const category=l.category||'other';
+      if(!groups.has(category))groups.set(category,[]);
+      groups.get(category).push({r,l,index});
+    }
+  }
+  for(const [category,rows] of groups){
+    parts.push('<h3 class="ledger-category" data-category="'+escape(category)+'">'+escape(categories[category]||'Diğer')+'</h3>');
+    for(const {r,l,index} of rows){
+      const candidate=l.expenseCode||lineProfile(l,profiles,company.id,r).accountCode||'';
+      const account=/^\d{3}(?:\.\d+)*$/.test(candidate)?candidate:'';
+      const name=accountPlan.accounts.find(a=>a.code===account)?.name||(!account&&candidate?candidate:categories[l.category])||'';
       const qty=l.quantity??1,price=Number.isSafeInteger(l.gross)&&validQuantity(qty)?Math.round(l.gross/qty):null;
       const vat=lineAmounts(l).vat;
-      parts.push('<div class="ledger-row" data-id="'+escape(r.id)+'" data-index="'+index+'"><input type="checkbox" data-select="'+escape(r.id)+'" aria-label="Fişi seç" '+(expenseSelected.has(r.id)?'checked':'')+'><button type="button" class="ledger-code" data-ledger-plan>'+escape(account||'Hesap seç')+'</button><span class="ledger-name">'+escape(name)+'</span><input data-line-field="quantity" inputmode="decimal" aria-label="Miktar" value="'+escape(qty)+'"><input data-line-field="price" inputmode="decimal" aria-label="Birim fiyat" value="'+groupedAmount(price)+'"><select data-line-field="vatRate" aria-label="KDV oranı"><option value="">Seç</option>'+receiptVatRates.map(rate=>'<option value="'+rate+'" '+(l.vatRate===rate?'selected':'')+'>%'+rate+'</option>').join('')+'</select><output>'+escape(amount(vat)||'—')+'</output><input data-line-field="description" aria-label="Açıklama" value="'+escape(l.descriptionEdited?l.description:receiptDescription(r))+'"><small>'+escape(r.date||'Tarih okunmadı')+'</small></div>');
+      const incomplete=!account||!r.date||!r.number||!r.seller||!validQuantity(qty)||!Number.isSafeInteger(l.gross)||!supportedReceiptLine(l);
+      parts.push('<div class="ledger-row'+(incomplete?' ledger-missing':'')+'" data-id="'+escape(r.id)+'" data-index="'+index+'" data-original-date="'+escape(r.date||'')+'"><input type="checkbox" data-select="'+escape(r.id)+'" aria-label="Fişi seç" '+(expenseSelected.has(r.id)?'checked':'')+'><button type="button" class="ledger-code" data-ledger-plan>'+escape(account||'Hesap seç')+'</button><span class="ledger-name">'+escape(name)+'</span><input data-line-field="quantity" inputmode="decimal" aria-label="Miktar" value="'+escape(qty)+'"><input data-line-field="price" inputmode="decimal" aria-label="Birim fiyat" value="'+groupedAmount(price)+'"><select data-line-field="vatIncluded" aria-label="KDV dahil veya hariç"><option value="true" '+(l.vatIncluded!==false?'selected':'')+'>Dahil</option><option value="false" '+(l.vatIncluded===false?'selected':'')+'>Hariç</option></select><select data-line-field="vatRate" aria-label="KDV oranı"><option value="">Seç</option>'+receiptVatRates.map(rate=>'<option value="'+rate+'" '+(l.vatRate===rate?'selected':'')+'>%'+rate+'</option>').join('')+'</select><output>'+escape(amount(vat)||'—')+'</output><input type="date" data-line-field="date" aria-label="Fiş tarihi" value="'+escape(r.date||'')+'"><input data-line-field="description" aria-label="Açıklama" value="'+escape(l.descriptionEdited?l.description:receiptDescription(r))+'"></div>');
     }
   }
   $('deskLedger').innerHTML=parts.join('')||'<p class="desk-empty">Fiş çek veya dosya yükle.</p>';
@@ -202,7 +213,7 @@ function observeThumbnails(list){
 let workerPreparation=null,cancelWorkerPreparation=null;
 function prepareOcr(){
   if(workerPreparation)return workerPreparation;
-  worker??=new Worker('/expenses/ocr-worker.js?v=defter5');const active=worker;
+  worker??=new Worker('/expenses/ocr-worker.js?v=defter6');const active=worker;
   workerPreparation=new Promise((resolve,reject)=>{
     const finish=terminate=>{clearTimeout(timer);active.onmessage=null;active.onerror=null;cancelWorkerPreparation=null;if(terminate){active.terminate();if(worker===active)worker=null;}};
     const timer=setTimeout(()=>{finish(true);reject(Error('Okuma motoru zamanında hazırlanamadı.'));},180000);
@@ -211,12 +222,15 @@ function prepareOcr(){
     active.onerror=()=>{finish(true);reject(Error('Okuma motoru başlatılamadı.'));};active.postMessage({prepare:true});
   }).catch(error=>{workerPreparation=null;throw error;});return workerPreparation;
 }
+let cancelActiveOcr=null;
 async function recognize(blob){
   await prepareOcr();
   return new Promise((resolve,reject)=>{
     const active=worker;
-    const end=(terminate=false)=>{clearTimeout(timer);active.onmessage=null;active.onerror=null;if(terminate){active.terminate();if(worker===active){worker=null;workerPreparation=null;}}};
+    if(stop){reject(Error('Okuma durduruldu.'));return;}
+    const end=(terminate=false)=>{clearTimeout(timer);cancelActiveOcr=null;active.onmessage=null;active.onerror=null;if(terminate){active.terminate();if(worker===active){worker=null;workerPreparation=null;}}};
     const timer=setTimeout(()=>{end(true);reject(Error('Okuma 3 dakika içinde tamamlanamadı. Daha küçük ve net bir fotoğrafla yeniden dene.'));},180000);
+    cancelActiveOcr=()=>{end(true);reject(Error('Okuma durduruldu.'));};
     active.onmessage=({data})=>{if(data.progress){$('progressText').textContent=data.progress;return;}end(!!data.error);if(data.error)reject(Error(data.error));else resolve(data.result);};
     active.onerror=()=>{end(true);reject(Error('Okuma motoru çalıştırılamadı. Belge kaydedildi; daha sonra yeniden okuyabilir veya elle tamamlayabilirsin.'));};
     active.postMessage({blob,company:company.id});
@@ -231,6 +245,7 @@ async function readPDF(blob){
     if(doc.numPages>8)throw Error('PDF 8 sayfadan uzun. Her belgeyi ayrı PDF olarak yükle.');
     const results=[];
     for(let p=1;p<=doc.numPages;p++){
+      if(stop)throw Error('Okuma durduruldu.');
       $('progressText').textContent='PDF '+p+'/'+doc.numPages+' okunuyor…';const page=await doc.getPage(p),content=await page.getTextContent();
       const rows=new Map();for(const item of content.items){if(!item.str)continue;const y=Math.round(item.transform[5]/3)*3;const row=rows.get(y)||[];row.push(item);rows.set(y,row);}
       let text=[...rows].sort((a,b)=>b[0]-a[0]).map(([,items])=>items.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ')).join('\n');
@@ -250,6 +265,7 @@ async function processReceipt(record,blob,repair=false){
     if(result.alternatives?.length>1){const alternatives=[patch,...new Set(result.alternatives.filter(t=>t!==result.text))].map(t=>typeof t==='string'?parseReceipt(t,null,company.id):t);patch=mergeReceiptReadings(patch,alternatives);if(alternatives.some(r=>r.total!==patch.total||r.vat!==patch.vat||r.number!==patch.number))patch.notes.push('İki okuma denemesinde numara veya tutar farklı çıktı; belgeyi dikkatle karşılaştır.');}
     if(expenseRulesReady)patch=reconcileReceiptRates(patch);
     if(repair){
+      if(stop)throw Error('Okuma durduruldu.');
       const fixed=recoverReceipt(record,patch);
       return fixed===record?record:api('record/'+record.id,{...fixed,revision:record.revision});
     }
@@ -267,7 +283,7 @@ async function processReceipt(record,blob,repair=false){
       patch.lines=patch.lines.map(line=>suggestExpenseCode(patch,line));
       if(expenseRulesReady)patch.lines=groupReadItems(patch,profiles,company.id);
     }if(expenseRulesReady&&blob.type!=='application/pdf'&&result.crop)patch.crop=result.crop;patch={...patch,ocrDone:true,error:'',exported:false};
-  }catch(error){if(repair)throw error;patch={...record,ocrDone:true,reviewed:false,exported:false,error:error.message};}
+  }catch(error){if(stop||repair)throw error;patch={...record,ocrDone:true,reviewed:false,exported:false,error:error.message};}
   return api('record/'+record.id,{...record,...patch,revision:record.revision});
 }
 let lastQueueRefresh=0;
@@ -290,6 +306,7 @@ async function runOcrQueue(){
   if(ocrRunning||stop||!ocrTasks.length)return;ocrRunning=true;
   try{while(ocrTasks.length&&!stop){const task=ocrTasks.shift();$('progressText').textContent='Fiş okunuyor · '+(queueDone+1)+' / '+queueTotal;
     try{const record=await api('record/'+task.record.id);if(record.archived||record.exported)continue;
+      if(stop)break;
       if(!record.ocrDone)await processReceipt(record,task.blob||await getBlob(record.id));
       else if(task.repair&&needsReceiptReading(record)){
         let fixed=recoverReceipt(record);
@@ -297,7 +314,7 @@ async function runOcrQueue(){
         if(needsReceiptReading(fixed))fixed=await processReceipt(fixed,await getBlob(fixed.id),true);
         checkedScans.set(record.id,fixed.revision);
       }}
-    catch(error){queueErrors.push('Fiş okunamadı: '+error.message);}
+    catch(error){if(!stop)queueErrors.push('Fiş okunamadı: '+error.message);}
     finally{ocrTaskIds.delete(task.record.id);queueDone++;queueProgress();if(!ocrTasks.length||Date.now()-lastQueueRefresh>1500){lastQueueRefresh=Date.now();if(refreshPromise)await refreshPromise.catch(()=>{});await refresh().catch(()=>{});}}
   }}finally{ocrRunning=false;finishQueue();}
 }
@@ -453,7 +470,7 @@ $('accountFile').onchange=event=>{const file=event.target.files[0];event.target.
 if(expenseRulesReady){showAccountPlan();run(refreshAccountPlan);}
 $('camera').onclick=()=>$('cameraInput').click();$('pick').onclick=()=>$('files').click();
 for(const id of ['cameraInput','files'])$(id).onchange=event=>{const files=[...event.target.files];event.target.value='';if(files.length)run(()=>addFiles(files));};
-$('stopQueue').onclick=()=>{stop=true;$('progressText').textContent='Bu belge tamamlanınca durdurulacak…';};
+$('stopQueue').onclick=()=>{stop=true;requestedBatch=null;$('progressText').textContent='Okuma durduruluyor…';cancelActiveOcr?.();cancelWorkerPreparation?.();};
 $('resume').onclick=()=>run(()=>runQueue());$('refresh').onclick=()=>run(refresh);
 $('copyLink').onclick=()=>run(async()=>{await navigator.clipboard.writeText((window.SW_CONTEXT?.origin||location.origin)+'/workspace/'+company.id+'/masraf/');notice('Firma bağlantısı kopyalandı. Telefonda aynı hesapla açabilirsin.');});
 $('search').oninput=render;function setExpenseFilter(value){if(inlineAccounting&&document.querySelector('.expense-accounting')?.contains(document.activeElement))document.activeElement.blur();filter=value;document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.filter===value)));render();}document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>setExpenseFilter(b.dataset.filter));
@@ -520,12 +537,15 @@ if(expenseRulesReady){
       const quantity=Number(values.quantity.replace(',','.')),price=cents(values.price);
       if(!validQuantity(quantity)||(values.price.trim()&&price===null))throw Error('Miktar ve birim fiyatı kontrol edin.');
       const rate=values.vatRate===''?null:Number(values.vatRate);
-      Object.assign(line,{quantity,gross:price===null?null:Math.round(quantity*price),vatRate:rate,description:values.description.trim(),descriptionReady:true,descriptionEdited:line.descriptionEdited||values.description.trim()!==receiptDescription(record),...(account?{expenseCode:account}:{})});
+      Object.assign(line,{quantity,gross:price===null?null:Math.round(quantity*price),vatRate:rate,vatIncluded:values.vatIncluded==='true',description:values.description.trim(),descriptionReady:true,descriptionEdited:line.descriptionEdited||values.description.trim()!==receiptDescription(record),...(account?{expenseCode:account}:{})});
       if(row.isConnected)row.querySelector('output').textContent=amount(lineAmounts(line).vat)||'—';
-      record.manualFields=[...new Set([...(record.manualFields||[]),'lines'])];
+      const dateChanged=row.dataset.originalDate!==values.date;
+      if(dateChanged){record.date=values.date;for(const peer of $('deskLedger').querySelectorAll('.ledger-row'))if(peer.dataset.id===id){peer.dataset.originalDate=values.date;peer.querySelector('[data-line-field=date]').value=values.date;}}
+      record.manualFields=[...new Set([...(record.manualFields||[]),'lines',...(dateChanged?['date']:[])])];
       record.reviewed=false;record.exported=false;
       await api('record/'+id,record);
       rowErrors.delete(id);
+      if(row.isConnected)row.classList.toggle('ledger-missing',!/^\d{3}(?:\.\d+)*$/.test(account||line.expenseCode||'')||!record.date||!record.number||!record.seller||!Number.isSafeInteger(line.gross)||!supportedReceiptLine(line));
       await refresh();
     }).catch(error=>{rowErrors.set(id,error);notice(error.message);throw error;}).finally(()=>{if(rowSaves.get(id)===pending)rowSaves.delete(id);});
     rowSaves.set(id,pending);

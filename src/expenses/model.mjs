@@ -6,7 +6,7 @@ export function calendarDays(year,month){
   const first=new Date(year,month,1),offset=(first.getDay()+6)%7;
   return Array.from({length:42},(_,i)=>{const date=new Date(year,month,1-offset+i),iso=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');return {date,iso,outside:date.getMonth()!==month};});
 }
-export const receiptDescription=receipt=>[receipt.number?'FİŞ NO:'+receipt.number:'',String(receipt.seller||'').trim()].filter(Boolean).join(' ').slice(0,200);
+export const receiptDescription=receipt=>[receipt.number?'FİŞ NO:'+receipt.number:'',String(receipt.seller||'').trim().replace(/^@\s*/, '')].filter(Boolean).join(' ').slice(0,200);
 // Logo'nun sağlanan XML örneği ISO-8859-9 kullanır. Bu kodlamada olmayan
 // karakterler XML sayısal karakter başvurusu olarak saklanır; kayıp oluşmaz.
 export function encodeLogoXML(xml){
@@ -87,7 +87,7 @@ const trailingMoney=line=>{const cleaned=String(line).replace(/([,.])\s+(\d{2})(
 function sellerFromHeader(lines){
   const index=lines.findIndex(l=>/[A-ZÇĞİÖŞÜ]/i.test(l)&&!/^\d|^(?:F[İI][ŞS]|TAR[İI]H|SAAT|VKN|TCKN|TOPLAM)/i.test(l));
   if(index<0)return '';
-  let seller=lines[index];
+  let seller=lines[index].replace(/^@\s*/, '');
   const legal=/\b(?:ltd|limited|sirketi|sti|anonim|ticaret|tic|sanayi|san)\b/;
   const stop=/\b(?:mah|mahalle|cad|cadde|sok|sokak|adres|vergi|dairesi|vkn|tckn|istanbul|ankara|izmir|tel|telefon|fis|fatura|tarih|saat|kdv|toplam|nakit|kredi)\b/;
   for(let i=index+1;i<Math.min(lines.length,index+4);i++){
@@ -412,7 +412,7 @@ export function buildPurchaseXML(receipts,profiles={},company='',{selected=false
         if(!supportedReceiptLine(l))missing.push('KDV oranı (%1, %10 veya %20)');
         if(!validQuantity(l.quantity===undefined?1:l.quantity))missing.push('miktar');
         const p=lineProfile(l,profiles,company,r);
-        if(!p.serviceCode||!(l.expenseCode||p.accountCode))missing.push('hizmet/gider hesabı');
+        if(!p.serviceCode||!/^\d{3}(?:\.\d+)*$/.test(l.expenseCode||p.accountCode||''))missing.push('hizmet/gider hesabı');
         if(l.vatRate>0&&!p['vatCode'+l.vatRate])missing.push('%'+l.vatRate+' KDV hesabı');
         if(missing.length)fail((i+1)+'. satır: '+missing.join(', ')+'.');
       }

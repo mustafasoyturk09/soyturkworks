@@ -442,3 +442,9 @@ body.receipt-desk{background:var(--desk-bg);color:var(--desk-ink)}
 #deskLedger .ledger-row small{grid-column:8;text-align:center;color:#9ab4d0}
 #receiptDesk .desk-heading #expenseTheme[hidden]{display:none}
 @media(max-width:680px){#receiptDesk{padding:12px}#deskLedger{margin-right:-12px;padding-right:12px}}
+
+#deskLedger .ledger-head,#deskLedger .ledger-row{min-width:1220px;grid-template-columns:28px 106px 138px 65px 94px 86px 70px 92px 142px minmax(260px,1fr)}
+#deskLedger .ledger-row{position:relative}
+#deskLedger .ledger-missing{background:#663b173b;box-shadow:inset 3px 0 #ffbc58,0 0 12px #ffad2930}
+#deskLedger .ledger-category{margin:18px 0 6px;text-align:center;color:#90e9e2;background:#163f4a;border-color:#59d5c5}
+#deskLedger .ledger-row input[type=date]{padding:5px;font-size:12px}
