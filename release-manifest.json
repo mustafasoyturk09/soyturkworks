@@ -271,7 +271,7 @@
     },
     {
       "file": "expenses/app.mjs",
-      "sha256": "ccf8676517c479b11386c254f186031e1abca0ede2819a82cfe6ab604d6bb16f"
+      "sha256": "56e09747b836cdbc9590a4b9c9a88c31271769691535335b2a93941c4c451c60"
     },
     {
       "file": "expenses/crop.mjs",
@@ -283,7 +283,7 @@
     },
     {
       "file": "expenses/index.html",
-      "sha256": "094dce68afc9a035c46434dfd846b74754aa20519f207830014f0806519612df"
+      "sha256": "e3d0e9bf92ada7caac35edd31fab571d9a3c524b675f39f9460d37e7853b4a79"
     },
     {
       "file": "expenses/model.mjs",
