@@ -283,7 +283,7 @@
     },
     {
       "file": "expenses/index.html",
-      "sha256": "3c3c5602afc2c4d9d7c19ccf5af65e487be9c4a936fc7b900a9475354dfbddf3"
+      "sha256": "e1d24dfe3ea09dbdb45eb96381535a425f155d9c3b31348f602e731472029715"
     },
     {
       "file": "expenses/model.mjs",
@@ -299,7 +299,7 @@
     },
     {
       "file": "expenses/style.css",
-      "sha256": "22b686cf65f2afbf3b5ad4df241730ce34933b6e3b0ae879694bc47eb091c9c1"
+      "sha256": "df411ef7b49dc852ce0797a82d7fe675093544da7f36b2f91ad17360d52c1f71"
     },
     {
       "file": "expenses/tur.traineddata",
