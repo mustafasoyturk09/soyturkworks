@@ -454,3 +454,26 @@ test('Seçili fişin avans hesabı saklanır ve Logo XML içine yazılır',async
   assert.doesNotMatch(xml,/<GL_CODE>309/);
   await assert.rejects(()=>call(store,'set-advance',batch),/değişti/);
 });
+
+test('Eski açıklamadan satıcı yalnızca aynı belge numarası ve tutarlı unvan varsa alınır',()=>{
+  const row={...receipt(),seller:'',number:'0041',lines:[{description:'FİŞ NO:0041 ÖRNEK MARKET · Su'}]};
+  assert.equal(completeReceiptSeller(row).seller,'ÖRNEK MARKET');
+  assert.equal(completeReceiptSeller({...row,number:'41'}).seller,'');
+  assert.equal(completeReceiptSeller({...row,lines:[...row.lines,{description:'FİŞ NO:0041 BAŞKA MARKET'}]}).seller,'');
+  assert.equal(completeReceiptSeller({...row,manualFields:['seller'],seller:'Elle yazılan'}).seller,'Elle yazılan');
+});
+test('Eksik tutarlı kalem korunur, alt satıra kayan fiyat ve aralıklı tarih okunur',()=>{
+  const r=parseReceipt('ÖRNEK MARKET\nTARİH 14 / 10 / 2026\nEKMEK %1\n*101,00\nSU %10\nTOPKDV 1,00');
+  assert.equal(r.date,'2026-10-14');assert.deepEqual(r.lines.map(l=>[l.vatRate,l.gross]),[[1,10100],[10,null]]);
+});
+test('Aynı fişte yüzde 1, 10, 20 ayrı ayrı toplanır, KDV uyuşmazsa fiş numarası gösterilir',()=>{
+  const profiles={categories:{meal:{vatCode1:'TEST1',vatCode10:'TEST10',vatCode20:'TEST20'}}};
+  const base={...receipt(),paymentCard:'195.01.002',number:'0041'};
+  const lines=[1,10,20,10,20,1].map(rate=>({...base.lines[0],vatRate:rate,gross:(100+rate)*100}));
+  const r={...base,lines,total:66200,vat:6200};
+  const xml=buildPurchaseXML([r],profiles,'PUSULA',{selected:true});
+  assert.equal((xml.match(/<TRANSACTION>/g)||[]).length,3);
+  for(const tax of ['2.00','20.00','40.00'])assert(xml.includes('<VAT_AMOUNT>'+tax+'</VAT_AMOUNT>'));
+  assert.throws(()=>buildPurchaseXML([{...r,vat:5000}],profiles,'PUSULA',{selected:true}),/0041.*62,00.*50,00/);
+  assert.equal(lines.length,6);
+});

@@ -16,11 +16,19 @@ self.onmessage=async({data})=>{
     self.postMessage({progress:'Türkçe okuma motoru hazırlanıyor…'});
     const {mod,api}=await initialize(),bitmap=await createImageBitmap(data.blob),scale=Math.min(1.5,2400/Math.max(bitmap.width,bitmap.height));
     let canvas=new OffscreenCanvas(Math.max(1,Math.round(bitmap.width*scale)),Math.max(1,Math.round(bitmap.height*scale))),ctx=canvas.getContext('2d',{willReadFrequently:true});
-    ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+    ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
     let paper=null;try{const {receiptPaperFromPixels}=await import('/expenses/crop.mjs');const ratio=Math.min(1,600/Math.max(canvas.width,canvas.height)),small=new OffscreenCanvas(Math.max(1,Math.round(canvas.width*ratio)),Math.max(1,Math.round(canvas.height*ratio))),context=small.getContext('2d',{willReadFrequently:true});context.drawImage(canvas,0,0,small.width,small.height);paper=receiptPaperFromPixels(context.getImageData(0,0,small.width,small.height).data,small.width,small.height);}catch{}
     let originalPaper=null;
     if(paper){
-      try{const original=await createImageBitmap(data.blob),x=Math.floor(paper.x*original.width),y=Math.floor(paper.y*original.height),w=Math.min(original.width-x,Math.ceil(paper.width*original.width)),h=Math.min(original.height-y,Math.ceil(paper.height*original.height)),factor=Math.min(2,2600/Math.max(w,h)),cropped=new OffscreenCanvas(Math.max(1,Math.round(w*factor)),Math.max(1,Math.round(h*factor))),context=cropped.getContext('2d',{willReadFrequently:true});context.fillStyle='white';context.fillRect(0,0,cropped.width,cropped.height);context.drawImage(original,x,y,w,h,0,0,cropped.width,cropped.height);original.close();canvas=cropped;ctx=context;originalPaper=paper;paper=null;}catch{}
+      try{const original=bitmap,x=Math.floor(paper.x*original.width),y=Math.floor(paper.y*original.height),w=Math.min(original.width-x,Math.ceil(paper.width*original.width)),h=Math.min(original.height-y,Math.ceil(paper.height*original.height)),factor=Math.min(2,2600/Math.max(w,h)),cropped=new OffscreenCanvas(Math.max(1,Math.round(w*factor)),Math.max(1,Math.round(h*factor))),context=cropped.getContext('2d',{willReadFrequently:true});context.fillStyle='white';context.fillRect(0,0,cropped.width,cropped.height);context.drawImage(original,x,y,w,h,0,0,cropped.width,cropped.height);canvas=cropped;ctx=context;originalPaper=paper;paper=null;}catch{}
+    }
+    bitmap.close();
+    const {parseReceipt,lineAmounts}=await import('/expenses/model.mjs?v=receiptRows4');
+    function reconciles(text){
+      const receipt=parseReceipt(text);
+      if(!receipt.number||!receipt.date||!receipt.seller||!receipt.total||receipt.vat===null)return false;
+      const lines=receipt.lines.map(lineAmounts);
+      return lines.every(l=>l.gross!==null)&&lines.reduce((n,l)=>n+l.gross,0)===receipt.total&&Math.abs(lines.reduce((n,l)=>n+l.vat,0)-receipt.vat)<=2;
     }
     const results=[];
     for(const [index,psm] of [6,3].entries()){
@@ -29,10 +37,9 @@ self.onmessage=async({data})=>{
       const bytes=new Uint8Array(await(await canvas.convertToBlob({type:'image/png'})).arrayBuffer());
       mod.FS.writeFile('/input',bytes);api.SetPageSegMode(psm);if(api.SetImageFile(1,0)===1)continue;api.Recognize(null);
       const tsv=api.GetTSVText(0);let crop=null;try{const {receiptCropFromTSV}=await import('/expenses/crop.mjs');crop=receiptCropFromTSV(tsv,canvas.width,canvas.height);}catch{}
-      const text=api.GetUTF8Text(),confidence=api.MeanTextConf();results.push({text,confidence,crop});
-      const complete=/\b\d{2}[.\/-]\d{2}[.\/-]20\d{2}\b/.test(text)&&/\b(?:TOPLAM|ÖDENECEK)\b/i.test(text)&&/(?:F[İI][ŞS]|FATURA|BELGE)[ \t]*(?:NO|NUMARASI)[ \t.:#-]*\d/i.test(text)&&/KDV/i.test(text)&&/(?:^|\s)[%/]\s*\d/m.test(text);
+      const text=api.GetUTF8Text(),confidence=api.MeanTextConf();const balanced=reconciles(text);results.push({text,confidence,crop,balanced});
       const header=text.split(/\r?\n/).slice(0,3).join(' '),suspicious=/[A-ZÇĞİÖŞÜ]{3}/.test(header)&&/(?:^|\s)[a-zçğıöşü]{1,2}(?=\s|$)/.test(header);
-      if(confidence>=75&&complete&&!suspicious)break;
+      if(confidence>=75&&!suspicious&&balanced)break;
     }
     if(!results.length)throw Error('Fotoğraf okunamadı. Daha net ve düz bir çekim dene.');
     const supplemental=[];
@@ -54,7 +61,7 @@ self.onmessage=async({data})=>{
         mod.FS.writeFile('/input',new Uint8Array(await(await header.convertToBlob({type:'image/png'})).arrayBuffer()));api.SetPageSegMode(6);if(api.SetImageFile(1,0)!==1){api.Recognize(null);headerText=api.GetUTF8Text();}
       }catch{}
     }
-    results.sort((a,b)=>b.confidence-a.confidence);const best=results[0],textCrop=results.find(r=>r.crop)?.crop;if(originalPaper)best.crop=originalPaper;else if(paper){if(textCrop&&textCrop.y+textCrop.height>paper.y+paper.height*.35&&textCrop.y+textCrop.height<paper.y+paper.height)paper.height=textCrop.y+textCrop.height-paper.y;best.crop=paper;}else if(textCrop)best.crop={...textCrop,v:2};
+    results.sort((a,b)=>Number(b.balanced)-Number(a.balanced)||b.confidence-a.confidence);const best=results[0],textCrop=results.find(r=>r.crop)?.crop;if(originalPaper)best.crop=originalPaper;else if(paper){if(textCrop&&textCrop.y+textCrop.height>paper.y+paper.height*.35&&textCrop.y+textCrop.height<paper.y+paper.height)paper.height=textCrop.y+textCrop.height-paper.y;best.crop=paper;}else if(textCrop)best.crop={...textCrop,v:2};
     // Retain disagreements rather than treating confidence as proof of accuracy.
     self.postMessage({result:{...best,headerText,alternatives:[...results.map(r=>r.text),...supplemental]}});
   }catch(e){self.postMessage({error:e.message||'Fotoğraf okunamadı.'});}
