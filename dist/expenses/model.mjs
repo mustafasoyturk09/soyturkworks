@@ -6,7 +6,7 @@ export function calendarDays(year,month){
   const first=new Date(year,month,1),offset=(first.getDay()+6)%7;
   return Array.from({length:42},(_,i)=>{const date=new Date(year,month,1-offset+i),iso=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');return {date,iso,outside:date.getMonth()!==month};});
 }
-export const receiptDescription=receipt=>[receipt.number?'FİŞ NO:'+receipt.number:'',String(receipt.seller||'').trim().replace(/^@\s*/, '')].filter(Boolean).join(' ').slice(0,200);
+export const receiptDescription=receipt=>[receipt.number?'FİŞ NO:'+receipt.number:'',String(receipt.seller||'').trim().replace(/^[@—–\s]+/, '')].filter(Boolean).join(' ').slice(0,200);
 // Logo'nun sağlanan XML örneği ISO-8859-9 kullanır. Bu kodlamada olmayan
 // karakterler XML sayısal karakter başvurusu olarak saklanır; kayıp oluşmaz.
 export function encodeLogoXML(xml){

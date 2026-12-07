@@ -448,3 +448,30 @@ body.receipt-desk{background:var(--desk-bg);color:var(--desk-ink)}
 #deskLedger .ledger-missing{background:#663b173b;box-shadow:inset 3px 0 #ffbc58,0 0 12px #ffad2930}
 #deskLedger .ledger-category{margin:18px 0 6px;text-align:center;color:#90e9e2;background:#163f4a;border-color:#59d5c5}
 #deskLedger .ledger-row input[type=date]{padding:5px;font-size:12px}
+
+#receiptDesk .desk-heading{flex-wrap:wrap}
+#receiptDesk .desk-period{display:grid;gap:4px;margin-left:auto}
+#receiptDesk .desk-period input{width:160px;color-scheme:dark}
+#deskLedger .ledger-head,#deskLedger .ledger-row{min-width:1260px;grid-template-columns:28px 42px 106px 138px 65px 94px 86px 70px 92px 142px minmax(220px,1fr)}
+#deskLedger .ledger-row .ledger-thumb{width:38px;height:40px;min-height:40px;padding:2px;background:#21364d;border:1px solid #47617a;overflow:hidden}
+#deskLedger .ledger-thumb img{width:100%;height:100%;object-fit:cover}
+#deskLedger .ledger-row .ledger-field-missing{border-color:#ffbd65!important;background:#4a3127!important;box-shadow:0 0 14px #ff9b4970,inset 0 0 8px #ffbc4424!important}
+#deskLedger select{text-align:center;text-align-last:center}
+#deskLedger .ledger-row{background:transparent;box-shadow:none}
+#receiptPreview{width:min(900px,94vw);height:min(90dvh,1050px);max-width:none;max-height:none;padding:12px;background:#101c2d;border:1px solid #69829f;border-radius:14px;overflow:hidden}
+#receiptPreview::backdrop{background:#06101abb;backdrop-filter:blur(9px)}
+#receiptPreview>button{position:absolute;right:18px;top:18px;z-index:1;width:42px;height:42px;border-radius:50%;background:#193149;color:white;font-size:25px}
+#receiptPreview>div{height:100%;display:flex;align-items:center;justify-content:center}
+#receiptPreview img{max-width:100%;max-height:100%;object-fit:contain}
+#receiptPreview iframe{width:100%;height:100%;border:0}
+@media(max-width:680px){#receiptDesk .desk-heading h1{width:100%}#receiptDesk .desk-period{margin-left:0}}
+
+#receiptDesk .desk-heading{position:relative}
+#receiptDesk .month-toggle{color:#9ceee2;background:#18384e;border:1px solid #33787a;min-width:146px}
+#receiptDesk .month-picker{position:absolute;right:130px;top:54px;z-index:12;width:260px;padding:12px;background:#13263d;border:1px solid #48bfae;border-radius:12px;box-shadow:0 15px 38px #0009}
+#receiptDesk .month-picker[hidden]{display:none}
+#receiptDesk .month-year{display:flex;justify-content:space-between;align-items:center;color:#ffe5a7}
+#receiptDesk .month-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px}
+#receiptDesk .month-grid button,#receiptDesk .month-year button{background:#203b54;color:#d4f4f3;border:1px solid #385b75}
+#receiptDesk .month-grid button[aria-pressed=true]{background:#087b72;color:#fff;border-color:#7be6d6}
+@media(max-width:680px){#receiptDesk .month-picker{right:0;top:100px}}
