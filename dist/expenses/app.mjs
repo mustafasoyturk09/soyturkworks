@@ -1,11 +1,10 @@
-import {categories,normalize,cents,amount,groupedAmount,vatRateLabel,groupReadItems,parseReceipt,draftMissingLines,issues,duplicateIds,exportReadiness,categoryProfile,lineProfile,buildPurchaseXML,encodeLogoXML,splitFlight,lineAmounts,memoryKey,validExpenseCode,validQuantity,matchesReceiptFilters,receiptDescription,rememberedProfile,mergeReceiptReadings,calendarDays} from './model.mjs?v=receiptRows4';
+import {categories,receiptPeriods,recoverReceipt,paymentAccount,normalize,cents,amount,groupedAmount,vatRateLabel,groupReadItems,parseReceipt,draftMissingLines,issues,duplicateIds,exportReadiness,categoryProfile,lineProfile,buildPurchaseXML,encodeLogoXML,splitFlight,lineAmounts,memoryKey,validExpenseCode,validQuantity,matchesReceiptFilters,receiptDescription,rememberedProfile,mergeReceiptReadings,calendarDays} from './model.mjs?v=defter1';
 import {receiptPaperFromPixels} from './crop.mjs?v=ocr5';
 const $=id=>document.getElementById(id),company=window.SW_CONTEXT?.company;
 if(!company)throw Error('Önce firma çalışma alanından Masraf Fişleri’ni aç.');
 if(!window.SW_EMBEDDED&&window.top===window){location.replace('/workspace/'+company.id+'/?module=masraf');}else{
 const expenseRulesReady=company.id==='PUSULA';
-const desktopLayout=matchMedia('(min-width:1100px)');
-let inlineAccounting=expenseRulesReady&&desktopLayout.matches;
+const inlineAccounting=false;
 if(expenseRulesReady)document.body.classList.add('pusula-expenses');
 let accountPlan={revision:0,accounts:[]};
 if(expenseRulesReady){
@@ -54,6 +53,26 @@ if(expenseRulesReady){
  document.getElementById('editWarnings').hidden=true;document.querySelector('#editForm .review').hidden=true;document.getElementById('save').hidden=true;
  document.querySelector('#editor .source details').hidden=true;document.getElementById('archive').hidden=true;document.getElementById('draftBackup').hidden=true;
  document.getElementById('search').placeholder='Fiş no ara…';document.getElementById('search').setAttribute('aria-label','Fiş numarası ara');
+ const desk=document.createElement('section');desk.id='receiptDesk';
+ desk.innerHTML='<header class="desk-heading"><h1>Masraf fişleri</h1><div id="deskSettings"></div></header><div class="desk-tools"><button class="desk-plan" type="button" id="deskPlan">Hesap planı ▾</button><label>Ödeme hesabı<select id="deskPayment"><option value="">Fişteki hesap</option><option value="advance">195 · İş avansı</option><option value="309.07">9190 · Kredi kartı</option><option value="309.03">3915 · Kredi kartı</option></select></label><label id="advanceLabel" hidden>Avans hesabı<input id="advanceCode" value="195.01.002" maxlength="20" placeholder="195.01.002"></label><div id="deskCapture"></div></div><div class="desk-command"><div id="deskSelect"></div><div id="deskExport"></div></div><div id="deskMonth" role="status" hidden></div><div id="deskLedger"></div>';
+ left.prepend(desk);
+ const settings=document.createElement('details');settings.innerHTML='<summary>İşlemler</summary>';desk.querySelector('#deskSettings').append(settings);
+ for(const element of [tabs,extra,toolbar,$('expenseDeleteArchived'),$('accountImport'),$('openProfiles'),$('backup')])settings.append(element);
+ const captureActions=desk.querySelector('#deskCapture');
+ for(const id of ['camera','pick','cameraInput','files','copyLink'])captureActions.append($(id));
+ $('camera').textContent='Fiş çek';$('pick').textContent='Toplu yükle';
+ desk.querySelector('#deskSelect').append(columnHead.querySelector('label'),$('expenseSelected'));
+ desk.querySelector('#deskExport').append($('xml'));$('xml').textContent='XML indir';
+ desk.querySelector('.desk-command').after($('progressPanel'),$('notice'));
+ desk.querySelector('#deskLedger').after($('exportReason'),$('readyGroups'),$('fixExportMapping'));
+ desk.querySelector('#deskPlan').onclick=()=>{accountTarget=null;$('accountSearch').value='';renderAccountResults();$('accountPicker').showModal();};
+ desk.querySelector('#deskPayment').onchange=()=>{$('advanceLabel').hidden=$('deskPayment').value!=='advance';render();};
+ $('advanceCode').onchange=()=>render();
+ const formPayment=$('editForm').elements.paymentCard;
+ const free=document.createElement('input');free.name='paymentCard';free.maxLength=20;free.setAttribute('list','deskPaymentOptions');free.placeholder='195.xx veya kart hesabı';
+ const paymentOptions=document.createElement('datalist');paymentOptions.id='deskPaymentOptions';
+ paymentOptions.append(...Array.from(formPayment.options).filter(o=>o.value).map(o=>o.cloneNode(true)));formPayment.replaceWith(free,paymentOptions);
+ document.body.classList.add('receipt-desk');
 }
 $('copyLink').textContent='Telefona Bağla';$('copyLink').title='Fiş bağlantısını kopyala; telefonda aynı hesapla aç';
 $('company').textContent=company.name;$('workspace').href='/workspace/'+company.id+'/';document.title=company.name+' · Masraf Fişleri';
@@ -68,6 +87,39 @@ if(!expenseRulesReady){
 const base='/api/expenses/'+company.id+'/',escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let receipts=[],profiles={revision:0,categories:{}},filter='all',busy=false,stop=false,editing=null,dirty=false,saving=false,previewURL=null,previewSourceBlob=null,cropManual=false,cropEditToken=0,rotation=0,viewerX=0,viewerY=0,viewerDrag=null,worker=null,refreshPromise=null,pdfModule=null,openRequest=0,expenseZoom=100,saveTimer=null,activeLineIndex=0;
 const expenseSelected=new Set();let expenseVisible=[],inlineExpanded=true;
+function batchPayment(){
+  return $('deskPayment').value==='advance'?$('advanceCode').value.trim():$('deskPayment').value;
+}
+let ledgerKey='';
+function drawLedger(list){
+  const key=JSON.stringify([profiles.revision,list.map(r=>[r.id,r.revision,expenseSelected.has(r.id)])]);
+  if(key===ledgerKey)return;
+  ledgerKey=key;
+  const parts=[];
+  for(const [month,records] of receiptPeriods(list)){
+    const label=month?new Intl.DateTimeFormat('tr-TR',{month:'long',year:'numeric'}).format(new Date(month+'-15T12:00:00')):'Tarih okunacak';
+    const buckets=new Map();
+    for(const r of records){
+      for(const l of r.lines.length?r.lines:[{}]){
+        const key=l.category||'other';
+        if(!buckets.has(key))buckets.set(key,[]);
+        buckets.get(key).push({r,l});
+      }
+    }
+    parts.push('<section class="desk-month"><header><h2>'+escape(label)+'</h2><span>'+records.length+' fiş</span></header>');
+    for(const [category,rows] of buckets){
+      parts.push('<h3>'+escape(categories[category]||'Diğer')+'</h3><div class="desk-columns"><span>Hesap planı</span><span>Miktar</span><span>Birim fiyat</span><span>KDV</span><span>Satır açıklaması</span></div>');
+      for(const {r,l} of rows){
+        const account=l.expenseCode||lineProfile(l,profiles,company.id,r).accountCode||'Hesap seç';
+        const quantity=l.quantity??1;
+        const price=Number.isSafeInteger(l.gross)&&validQuantity(quantity)?money(Math.round(l.gross/quantity),r.currency):'—';
+        parts.push('<div class="desk-line"><label><input type="checkbox" data-select="'+escape(r.id)+'" aria-label="Fişi seç" '+(expenseSelected.has(r.id)?'checked':'')+'></label><button type="button" data-open="'+escape(r.id)+'"><b>'+escape(account)+'</b><span>'+escape(quantity)+' adet</span><span>'+escape(price)+'</span><span>'+escape(vatRateLabel(l.vatRate))+'</span><span class="desk-description">'+escape(receiptDescription(r)||'Fiş okunacak')+'<small>'+escape(r.date||'')+'</small></span></button></div>');
+      }
+    }
+    parts.push('</section>');
+  }
+  $('deskLedger').innerHTML=parts.join('')||'<p class="desk-empty">Fiş çek veya dosya yükle.</p>';
+}
 let expenseCalendarMonth=null;
 const localISO=date=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
 function drawExpenseCalendar(){
@@ -106,58 +158,25 @@ function render(){
   $('total').textContent=expenseRulesReady?active.filter(r=>!r.exported&&!duplicates.has(r.id)&&exportReadiness([r],profiles,company.id).ready).length:money(active.filter(r=>r.currency==='TRY').reduce((sum,r)=>sum+(r.total||0),0));
   const queryText=normalize($('search').value),query=expenseRulesReady?queryText.trim().replace(/^fis\s*(?:no|numarasi)?\s*[:#-]?\s*/,''):queryText;const from=$('expenseDateFrom')?.value||'',to=$('expenseDateTo')?.value||'',ocr=$('expenseOcrFilter')?.value||'';
   const list=receipts.filter(r=>(filter==='archived'?r.archived:!r.archived)&&(filter!=='pending'||!reviewed(r))&&(filter!=='reviewed'||reviewed(r))&&(filter!=='checked'||(!r.exported&&!duplicates.has(r.id)&&exportReadiness([r],profiles,company.id).ready))&&(filter!=='exported'||r.exported)&&matchesReceiptFilters(r,{from,to,ocr})&&normalize(expenseRulesReady?r.number:r.seller+' '+r.number+' '+r.lines.map(l=>l.description).join(' ')).includes(query));expenseVisible=list;
-  const checkedExports=new Map();
-  function exportErrorFor(r){
-    if(!checkedExports.has(r.id)){
-      let message='';
-      try{buildPurchaseXML([r],profiles,company.id,{selected:true});}catch(error){message=error.message;}
-      checkedExports.set(r.id,message);
-    }
-    return checkedExports.get(r.id);
-  }
-  const accounting=inlineAccounting?document.querySelector('.expense-accounting'):null;if(accounting)accounting.remove();
-  $('receipts').innerHTML=list.map(r=>{
-    const problems=issues(r),duplicate=duplicates.has(r.id),selectedRow=expenseRulesReady&&expenseSelected.has(r.id),types=[...new Set(r.lines.map(l=>categories[l.category]))].filter(Boolean).join(' · ');let ok=reviewed(r),exportError='';
-    if(selectedRow){exportError=exportErrorFor(r);ok=!exportError;}
-    const warning=duplicate?'Olası mükerrer: aynı vergi no, tarih ve belge no.':r.error||(!r.ocrDone?'Okuma bekliyor.':exportError|| (problems.length?problems[0]+(problems.length>1?' +'+(problems.length-1)+' uyarı':''):ok?'Belge kontrol edildi.':'Alanları fotoğrafla karşılaştır ve onayla.'));
-    if(expenseRulesReady){const lines=r.lines.map(l=>{const p=lineProfile(l,profiles,company.id,r),quantity=l.quantity??1,unit=Number.isSafeInteger(l.gross)&&validQuantity(quantity)?Math.round(l.gross/quantity):null,amounts=lineAmounts(l),code=l.expenseCode||p.accountCode||'';return '<div class="expense-row-line"><span class="'+(!code?'missing':'')+'">'+escape(code||'Kod seç')+'</span><span>'+escape(quantity)+' adet</span><span>'+escape(unit===null?'—':money(unit,r.currency))+'</span><span>'+escape(Number.isFinite(l.vatRate)?'%'+l.vatRate:'KDV seç')+'</span><span>'+(l.vatIncluded===false?'Hariç':'Dahil')+'</span><span>'+escape(amounts.vat===null?'—':money(amounts.vat,r.currency))+'</span><span>'+escape(l.description||'Açıklama eksik')+'</span></div>';}).join('');return '<article data-open="'+r.id+'" class="receipt panel expense-row '+(editing?.id===r.id?'selected':'')+'"><input type="checkbox" data-select="'+r.id+'" aria-label="Fişi seç" '+(expenseSelected.has(r.id)?'checked':'')+'><div class="expense-thumb">'+(r.source.type==='application/pdf'?'<span>PDF</span>':'<img loading="lazy" data-crop-thumb="'+r.id+'" alt="Fiş görseli">')+'</div><div class="expense-row-date">'+escape(r.date||'Tarih eksik')+'</div><div class="expense-row-seller"><strong>'+escape(r.seller||'Satıcı henüz okunmadı')+'</strong><small>'+escape(types||'Kategori seçilecek')+'</small></div><div class="money">'+escape(money(r.total,r.currency))+'</div><span class="badge '+(r.ocrDone&&!r.error?'ok':'')+'">'+(r.error?'Hata':r.ocrDone?'Okundu':'Bekliyor')+'</span><span class="badge '+(ok?'ok':'')+'">'+(r.archived?'Arşiv':r.exported?'Aktarıldı':ok?'Hazır':'İnceleme')+'</span><button class="secondary" data-open="'+r.id+'" title="'+escape(warning)+'">Aç →</button><div class="expense-row-lines">'+(exportError?'<p class="expense-export-error">'+escape(exportError)+'</p>':'')+lines+'</div></article>';}
+  if(expenseRulesReady)drawLedger(list);
+  else $('receipts').innerHTML=list.map(r=>{
+    const problems=issues(r),ok=reviewed(r),types=[...new Set(r.lines.map(l=>categories[l.category]))].filter(Boolean).join(' · ');
+    const warning=r.error||problems[0]||'';
     return '<article class="receipt panel"><div class="receipt-top"><span class="step">'+(r.source.type==='application/pdf'?'PDF BELGE':'MASRAF FİŞİ')+'</span><span class="badge '+(ok?'ok':'')+'">'+(r.archived?'Arşiv':ok?'Kontrol edildi':'Kontrol gerekli')+'</span></div><h3>'+escape(r.seller||'Satıcı henüz okunmadı')+'</h3><div class="meta">'+escape(r.date||'Tarih eksik')+' · '+escape(r.number||'Belge no eksik')+'</div><div class="money">'+escape(money(r.total,r.currency))+'</div><div class="types">'+escape(types||'Kategori seçilecek')+'</div><p class="issue '+(ok?'good':'')+'">'+escape(warning)+'</p><button class="secondary" data-open="'+r.id+'">Fişi aç →</button></article>';
   }).join('');
-  if(accounting){const row=[...$('receipts').querySelectorAll('article[data-open]')].find(node=>node.dataset.open===editing?.id);if(row&&inlineExpanded){row.after(accounting);accounting.hidden=false;}else{document.querySelector('.expense-left').append(accounting);accounting.hidden=true;}}
-  if(expenseRulesReady)observeThumbnails(list);
   if(expenseRulesReady)$('expenseDeleteArchived').hidden=filter!=='archived';$('empty').hidden=list.length>0;$('empty').querySelector('h3').textContent=receipts.length?'Bu filtrede fiş yok.':'Henüz fiş eklenmedi.';
   if(expenseRulesReady){const available=new Set(receipts.map(r=>r.id));for(const id of expenseSelected)if(!available.has(id))expenseSelected.delete(id);$('expenseSelected').textContent=expenseSelected.size+' seçili';$('expenseSelectAll').checked=!!list.length&&list.every(r=>expenseSelected.has(r.id));$('expenseSelectAll').indeterminate=list.some(r=>expenseSelected.has(r.id))&&!$('expenseSelectAll').checked;}
   const pendingRead=active.some(r=>!r.ocrDone);$('resume').disabled=busy||!pendingRead;if(expenseRulesReady)$('resume').hidden=!pendingRead;$('camera').disabled=false;$('pick').disabled=false;
-  const chosen=active.filter(r=>!r.exported&&expenseSelected.has(r.id)),ready=active.filter(r=>!r.exported&&reviewed(r)&&exportReadiness([r],profiles,company.id).ready),selected=expenseRulesReady?(expenseSelected.size?chosen:ready).map(r=>({...r,reviewed:true})):active,status=exportReadiness(selected,profiles,company.id);
-  const options=$('readyGroups');
-  options.replaceChildren();
-  if(expenseRulesReady&&selected.length){
-    const groups=new Map(),errors=[];
-    for(const r of selected){
-      const problem=exportErrorFor(r);
-      if(problem){errors.push({r,problem});continue;}
-      if(!groups.has(r.paymentCard))groups.set(r.paymentCard,[]);
-      groups.get(r.paymentCard).push(r.id);
-    }
-    $('exportReason').textContent=errors.length?errors.length+' fişte düzeltme gerekiyor.':groups.size>1?'Her ödeme hesabı için ayrı XML oluşturun.':selected.length+' fiş için XML hazır.';
-    for(const {r,problem} of errors){
-      const button=document.createElement('button');button.type='button';button.className='secondary';
-      button.textContent=(r.number?'Fiş '+r.number+' · ':'')+problem.replace(/^Fiş [^·]+ · /,'')+' → Düzelt';
-      button.onclick=()=>{inlineExpanded=true;run(()=>openEditor(r.id));};
-      options.append(button);
-    }
-    if(errors.length||groups.size>1){
-      for(const [account,ids] of groups){
-        const button=document.createElement('button');
-        button.type='button';button.className='secondary';
-        button.textContent=account+' · '+ids.length+' hazır fişi seç';
-        button.onclick=()=>{expenseSelected.clear();for(const id of ids)expenseSelected.add(id);render();};
-        options.append(button);
-      }
-    }
+  const selected=expenseRulesReady?active.filter(r=>!r.exported&&expenseSelected.has(r.id)):active,status=expenseRulesReady?null:exportReadiness(selected,profiles,company.id);
+
+  if(expenseRulesReady){
+    const months=[...receiptPeriods(selected).keys()].filter(Boolean);
+    $('deskMonth').hidden=months.length<2;
+    $('deskMonth').textContent=months.join(' / ')+' · Aylar ayrı belge olarak aktarılır.';
+
   }else $('exportReason').textContent=status.ready?selected.length+' fiş aktarıma hazır.':status.reasons.join('\n');
   $('xml').disabled=expenseRulesReady?!selected.length||saving||busy:!status.ready||saving||busy||dirty;
-  if(expenseRulesReady){const missing=active.filter(r=>!r.exported).flatMap(r=>r.lines||[]).find(line=>{const p=lineProfile(line,profiles,company.id);return !p.serviceCode||!(line.expenseCode||p.accountCode);});const fix=$('fixExportMapping');fix.hidden=!missing;fix.dataset.category=missing?.category||'';fix.textContent=missing?(categories[missing.category]||'Masraf')+' için eksik Logo alanlarını aç':'';}
+  if(expenseRulesReady){const missing=selected.filter(r=>!r.exported).flatMap(r=>r.lines||[]).find(line=>{const p=lineProfile(line,profiles,company.id);return !p.serviceCode||!(line.expenseCode||p.accountCode);});const fix=$('fixExportMapping');fix.hidden=!missing;fix.dataset.category=missing?.category||'';fix.textContent=missing?(categories[missing.category]||'Masraf')+' için eksik Logo alanlarını aç':'';}
 }
 function downloadJSON(value,name){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
 const imageBlobCache=new Map(),imageCacheLimit=24*1024*1024;
@@ -234,8 +253,15 @@ async function processReceipt(record,blob){
     if(result.alternatives?.length>1){const alternatives=[patch,...new Set(result.alternatives.filter(t=>t!==result.text))].map(t=>typeof t==='string'?parseReceipt(t):t);patch=mergeReceiptReadings(patch,alternatives);if(alternatives.some(r=>r.total!==patch.total||r.vat!==patch.vat||r.number!==patch.number))patch.notes.push('İki okuma denemesinde numara veya tutar farklı çıktı; belgeyi dikkatle karşılaştır.');}
     if(result.pages>1)patch.notes.push('Çok sayfalı PDF: tüm sayfaların aynı belgeye ait olduğunu kontrol et.');
     const code=await barcode(blob);if(code)patch.notes.push('Barkod / karekod okundu (alanlara otomatik uygulanmadı): '+code.slice(0,170));
-    for(const key of record.manualFields||[])patch[key]=record[key];
-    if(!record.manualFields?.includes('lines')){
+    const keep=new Set(record.manualFields||[]);
+    if(!record.ocrDone){
+      for(const key of ['seller','number','taxId','date','total','vat']){
+        if(record[key]!==null&&record[key]!==undefined&&record[key]!=='')keep.add(key);
+      }
+      if(record.lines?.length)keep.add('lines');
+    }
+    for(const key of keep)patch[key]=record[key];
+    if(!keep.has('lines')){
       patch.lines=patch.lines.map(line=>suggestExpenseCode(patch,line));
       if(expenseRulesReady)patch.lines=groupReadItems(patch,profiles,company.id);
     }if(expenseRulesReady&&blob.type!=='application/pdf'&&result.crop)patch.crop=result.crop;patch={...patch,ocrDone:true,error:'',exported:false};
@@ -243,6 +269,7 @@ async function processReceipt(record,blob){
   return api('record/'+record.id,{...record,...patch,revision:record.revision});
 }
 let lastQueueRefresh=0;
+let requestedBatch=null;
 let uploadsInFlight=0,ocrRunning=false,ocrTasks=[],ocrTaskIds=new Set(),queueErrors=[],queueDuplicates=0,queueTotal=0,queueDone=0;
 function beginQueue(){if(!busy){busy=true;stop=false;queueErrors=[];queueDuplicates=0;queueTotal=0;queueDone=0;notice('');}$('progressPanel').hidden=false;render();}
 function queueProgress(){ $('progress').max=Math.max(1,queueTotal);$('progress').value=Math.min(queueDone,queueTotal); }
@@ -253,6 +280,8 @@ async function finishQueue(){
   const stopped=stop,errors=queueErrors.slice(),duplicates=queueDuplicates,total=queueTotal;
   ocrTasks=[];ocrTaskIds.clear();cancelWorkerPreparation?.();worker?.terminate();worker=null;workerPreparation=null;busy=false;$('progressPanel').hidden=true;render();
   notice([stopped?'Okuma durduruldu; kaydedilen fişler korunuyor.':total?'Fişler kaydedildi ve okundu.':'Yeni fiş kaydedilmedi.',duplicates?duplicates+' dosya zaten kayıtlı.':'',...errors].filter(Boolean).join('\n'));
+  const batch=requestedBatch;requestedBatch=null;
+  if(!stopped&&!errors.length&&batch&&batch.length===expenseSelected.size&&batch.every(id=>expenseSelected.has(id)))$('xml').click();
 }
 async function runOcrQueue(){
   if(ocrRunning||stop||!ocrTasks.length)return;ocrRunning=true;
@@ -269,7 +298,7 @@ async function addFiles(files){
     try{if(blob.size>8*1024*1024)throw Error('Belge 8 MB sınırını aşıyor.');if(!blob.size)throw Error('Dosya boş.');
       const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))].map(n=>n.toString(16).padStart(2,'0')).join('');
       const saved=await api('image/'+hash,blob,true);if(saved.duplicate){queueDuplicates++;continue;}
-      if(refreshPromise)await refreshPromise.catch(()=>{});await refresh();enqueueOcr(saved.receipt,blob);if(!stop)runOcrQueue();
+      enqueueOcr(saved.receipt,blob);if(!stop)runOcrQueue();
     }catch(error){queueErrors.push((blob.name||'Fiş')+': '+error.message);}
   }}finally{uploadsInFlight--;finishQueue();}
 }
@@ -285,8 +314,8 @@ function inlineLineHTML(line,index){
     +'<div class="expense-code"><label>Gider kodu<input data-field="expenseCode" value="'+escape(line.expenseCode||'')+'" maxlength="60" autocomplete="off" placeholder="Hesap seç"></label></div>'
     +'<label>Miktar<input data-field="quantity" inputmode="decimal" value="'+escape(qty??'')+'"></label>'
     +'<label class="expense-unit-price">Birim fiyat<input data-field="gross" inputmode="decimal" value="'+groupedAmount(unit)+'"></label>'
-    +currencyField()
     +'<label class="expense-vat-rate">KDV oranı<span class="expense-vat-control"><select data-field="vatRate"><option value="">Seç</option>'+rates.map(rate=>'<option value="'+rate+'" '+(line.vatRate===rate?'selected':'')+'>'+vatRateLabel(rate)+'</option>').join('')+'</select><span class="expense-vat-value" aria-hidden="true">'+vatRateLabel(line.vatRate)+'</span></span></label>'
+    +currencyField()
     +'<div class="vat-choice"><span>Tutar biçimi</span><div><button type="button" data-vat-included="true" aria-pressed="'+(line.vatIncluded!==false)+'">Dahil</button><button type="button" data-vat-included="false" aria-pressed="'+(line.vatIncluded===false)+'">Hariç</button></div></div>'
     +'<div class="expense-line-vat"><span>KDV tutarı</span><strong data-vat-amount>—</strong></div></div>'
     +'<label class="expense-line-description">Açıklama<textarea data-field="description" rows="2" maxlength="200">'+escape(line.description)+'</textarea></label>'
@@ -296,10 +325,10 @@ function inlineLineHTML(line,index){
 }
 function syncRightDescription(){const target=$('expenseDescriptionMirror');if(target)target.value=editing?.lines?.[activeLineIndex]?.description||'';}
 function renderLines(){
-  $('lines').innerHTML=editing.lines.map(inlineAccounting?inlineLineHTML:lineHTML).join('');
+  $('lines').innerHTML=editing.lines.map(expenseRulesReady?inlineLineHTML:lineHTML).join('');
   if(expenseRulesReady)for(const node of $('lines').children){
     const row=editing.lines[Number(node.dataset.index)],priceInput=node.querySelector('[data-field=gross]');
-    if(!inlineAccounting){const label=priceInput.closest('label'),qty=row.quantity===undefined?1:row.quantity,unit=Number.isSafeInteger(row.gross)&&validQuantity(qty)?Math.round(row.gross/qty):null;label.firstChild.textContent='Birim fiyat';label.insertAdjacentHTML('beforebegin','<label>Miktar<input data-field="quantity" inputmode="decimal" value="'+escape(qty??'')+'"></label>');priceInput.value=groupedAmount(unit);label.insertAdjacentHTML('afterend',currencyField());}
+
     node.dataset.initialPrice=priceInput.value;node.dataset.initialQuantity=node.querySelector('[data-field=quantity]').value;node.dataset.initialGross=Number.isSafeInteger(row.gross)?String(row.gross):'';
     priceInput.addEventListener('blur',()=>{const value=cents(priceInput.value);if(value!==null)priceInput.value=groupedAmount(value);});
     const vatSelect=node.querySelector('select[data-field=vatRate]');if(vatSelect){const update=()=>{const display=node.querySelector('.expense-vat-value');if(display)display.textContent=vatRateLabel(vatSelect.value);};vatSelect.addEventListener('input',update);vatSelect.addEventListener('change',update);}
@@ -307,7 +336,7 @@ function renderLines(){
   }
   if(expenseRulesReady)$('lines').querySelectorAll('[data-field=expenseCode]').forEach(input=>{
     const picker=document.createElement('div');picker.className='expense-account-picker';input.replaceWith(picker);picker.append(input);
-    const button=document.createElement('button');button.type='button';if(inlineAccounting)button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 4.5 4.5"/></svg>';else button.textContent='⌄';button.setAttribute('aria-label','Hesap planını aç');button.setAttribute('aria-haspopup','dialog');button.dataset.plan='';picker.append(button);
+    const button=document.createElement('button');button.type='button';button.textContent='⌄';button.setAttribute('aria-label','Hesap planını aç');button.setAttribute('aria-haspopup','dialog');button.dataset.plan='';picker.append(button);
     input.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){event.preventDefault();button.click();}});
     input.addEventListener('change',()=>rememberCodeAutomatically(input));
   });
@@ -366,7 +395,7 @@ async function openEditor(id){
   editing=record;if(expenseRulesReady&&!editing.currency)editing.currency='TRY';activeLineIndex=0;const missingLines=expenseRulesReady&&!editing.lines.length;if(missingLines)editing.lines=draftMissingLines(editing);editing.lines=editing.lines.map(l=>suggestExpenseCode(editing,normalizeLine(l,editing)));$('flightRate').value=editing.lines.find(l=>l.category==='flight'&&l.vatRate>0)?.vatRate||'';dirty=false;$('editTitle').textContent=editing.seller||'Masraf fişi';const f=$('editForm').elements;
   for(const key of ['seller','taxId','date','number','currency','paymentCard'])f[key].value=editing[key]||'';for(const key of ['total','vat'])f[key].value=amount(editing[key]);f.reviewed.checked=editing.reviewed;
   $('archive').textContent=editing.archived?'Arşivden geri getir':'Arşive al';if(expenseRulesReady)$('expenseArchiveAction').textContent=editing.archived?'Arşivden çıkar':'Arşive ekle';$('rawText').textContent=editing.rawText||'Henüz metin okunmadı.';$('editSaveState').textContent='Değişiklikler Kaydet ile hesaba aktarılır.';
-  renderLines();warningList();if(missingLines)notice('Kayıtta masraf satırı bulunamadı. Belgeden bir taslak açıldı; kod, açıklama ve KDV’yi kontrol edin.');if(expenseRulesReady){document.querySelector('.expense-accounting').hidden=false;$('editTitle').textContent='Fiş Detayı';const index=expenseVisible.findIndex(r=>r.id===id);$('expenseDetailPosition').textContent=index>=0?(index+1)+' / '+expenseVisible.length:'';$('expensePrev').disabled=index<=0;$('expenseNext').disabled=index<0||index>=expenseVisible.length-1;}if(!$('editor').open){if(expenseRulesReady&&matchMedia('(min-width:1100px)').matches){const x=window.scrollX,y=window.scrollY;document.querySelector('.expense-detail-empty').hidden=true;$('editor').show();window.scrollTo(x,y);}else $('editor').showModal();}if(expenseRulesReady)render();displayPreview(record,preloaded).catch(e=>{if(request===openRequest&&editing?.id===id)$('preview').textContent=e.message;});
+  renderLines();warningList();if(missingLines)notice('Kayıtta masraf satırı bulunamadı. Belgeden bir taslak açıldı; kod, açıklama ve KDV’yi kontrol edin.');if(expenseRulesReady){document.querySelector('.expense-accounting').hidden=false;$('editTitle').textContent='Fiş Detayı';const index=expenseVisible.findIndex(r=>r.id===id);$('expenseDetailPosition').textContent=index>=0?(index+1)+' / '+expenseVisible.length:'';$('expensePrev').disabled=index<=0;$('expenseNext').disabled=index<0||index>=expenseVisible.length-1;}if(!$('editor').open){if(inlineAccounting){const x=window.scrollX,y=window.scrollY;document.querySelector('.expense-detail-empty').hidden=true;$('editor').show();window.scrollTo(x,y);}else $('editor').showModal();}if(expenseRulesReady)render();displayPreview(record,preloaded).catch(e=>{if(request===openRequest&&editing?.id===id)$('preview').textContent=e.message;});
 }
 async function closeEditor(){if(saving)return;if(dirty){if(expenseRulesReady){await saveEditor();if(dirty)return;}else if(!confirm('Kaydedilmemiş değişiklikler var. Kaydetmeden kapatılsın mı?'))return;}openRequest++;cropEditToken++;previewSourceBlob=null;$('editor').close();if(expenseRulesReady){document.querySelector('.expense-detail-empty').hidden=false;document.querySelector('.expense-accounting').hidden=true;}editing=null;dirty=false;if(previewURL)URL.revokeObjectURL(previewURL);previewURL=null;$('preview').replaceChildren();if(expenseRulesReady)render();}
 async function saveEditor(){
@@ -385,11 +414,15 @@ function syncExpenseThemeIcon(){if(!expenseRulesReady)return;const light=documen
 $('expenseTheme').onclick=()=>{document.body.classList.toggle('expense-light');syncExpenseThemeIcon();try{localStorage.setItem('sw:expenses:theme',document.body.classList.contains('expense-light')?'light':'dark');}catch{}};
 try{if(localStorage.getItem('sw:expenses:theme')==='light')document.body.classList.add('expense-light');}catch{}
 syncExpenseThemeIcon();
-function showAccountPlan(){ $('accountCodes').replaceChildren(...accountPlan.accounts.map(a=>{const option=document.createElement('option');option.value=a.code;option.label=a.name;return option;})); }
+function showAccountPlan(){
+ const embedded=new Map([['770.02.013','Yemek'],['770.02.014','Uçak bileti'],['770.11.004','Araç giderleri'],['770.15.006','Diğer giderler']]);
+ for(const a of accountPlan.accounts)embedded.set(a.code,a.name);
+ accountPlan.accounts=[...embedded].map(([code,name])=>({code,name}));
+ $('accountCodes').replaceChildren(...accountPlan.accounts.map(a=>{const option=document.createElement('option');option.value=a.code;option.label=a.name;return option;})); }
 let accountTarget=null;
 function renderAccountResults(){const query=normalize($('accountSearch').value).trim(),found=accountPlan.accounts.filter(a=>!query||normalize(a.code+' '+a.name).includes(query));$('accountResults').innerHTML=found.slice(0,100).map(a=>'<button type="button" data-account="'+escape(a.code)+'"><strong>'+escape(a.code)+'</strong><span>'+escape(a.name)+'</span></button>').join('')+(found.length>100?'<p>İlk 100 sonuç gösteriliyor; aramayı daraltın.</p>':'')+(!found.length?'<p>Hesap bulunamadı. Önce hesap planı Excel dosyasını yükleyin veya aramayı değiştirin.</p>':'');}
 $('accountSearch').oninput=renderAccountResults;$('closeAccountPicker').onclick=()=>$('accountPicker').close();
-$('accountResults').onclick=e=>{const button=e.target.closest('[data-account]');if(!button||!accountTarget)return;accountTarget.value=button.dataset.account;accountTarget.dispatchEvent(new Event('input',{bubbles:true}));if(inlineAccounting)rememberCodeAutomatically(accountTarget);$('accountPicker').close();};
+$('accountResults').onclick=e=>{const button=e.target.closest('[data-account]');if(!button)return;if(!accountTarget){$('accountPicker').close();return;}accountTarget.value=button.dataset.account;accountTarget.dispatchEvent(new Event('input',{bubbles:true}));if(inlineAccounting)rememberCodeAutomatically(accountTarget);$('accountPicker').close();};
 async function refreshAccountPlan(){if(!expenseRulesReady)return;accountPlan=await api('account-plan');showAccountPlan();}
 $('accountImport').onclick=()=>$('accountFile').click();
 $('accountFile').onchange=event=>{const file=event.target.files[0];event.target.value='';if(!file)return;run(async()=>{if(!window.XLSX)throw Error('Excel okuyucu yüklenemedi.');const workbook=XLSX.read(await file.arrayBuffer(),{type:'array'}),map=new Map();for(const name of workbook.SheetNames){const rows=XLSX.utils.sheet_to_json(workbook.Sheets[name],{header:1,defval:''});for(const row of rows){const code=String(row[1]??'').trim(),description=String(row[2]??'').trim();if(/^\d{3}(?:\.\d+)+$/.test(code)&&description&&!map.has(code))map.set(code,{code,name:description.slice(0,200)});}}if(!map.size)throw Error('Excel içinde hesap kodu ve adı bulunamadı.');const result=await api('account-plan',{revision:accountPlan.revision,accounts:[...map.values()]});await refreshAccountPlan();notice(result.count+' hesap kodu Pusula hesabına kaydedildi. Fiş satırında kod alanından seçebilirsin.');});};
@@ -427,11 +460,16 @@ if(expenseRulesReady){
    const checked=e.target.checked;
    for(const r of expenseVisible)checked?expenseSelected.add(r.id):expenseSelected.delete(r.id);
    render();
-   if(checked&&filter!=='archived'&&filter!=='exported'&&!busy&&!saving){
-     $('xml').click();
+   requestedBatch=null;
+   if(checked&&filter!=='archived'&&filter!=='exported'){
+     const pending=receipts.filter(r=>expenseSelected.has(r.id)&&!r.archived&&!r.exported&&!r.ocrDone);
+     if(busy||pending.length){
+       requestedBatch=[...expenseSelected];
+       beginQueue();for(const r of pending)enqueueOcr(r);runOcrQueue();
+     }else $('xml').click();
    }
  };
- $('receipts').addEventListener('change',e=>{if(!e.target.matches('[data-select]'))return;const id=e.target.dataset.select;if(e.target.checked)expenseSelected.add(id);else expenseSelected.delete(id);render();});
+ $('deskLedger').addEventListener('change',e=>{if(!e.target.matches('[data-select]'))return;const id=e.target.dataset.select;if(e.target.checked)expenseSelected.add(id);else expenseSelected.delete(id);render();});
  $('expenseBulkApply').onclick=()=>run(async()=>{const action=$('expenseBulkAction').value,ids=[...expenseSelected];if(!action||!ids.length)throw Error('Önce işlem ve fiş seçin.');if(busy||saving||dirty)throw Error('Önce açık fişteki değişiklikleri kaydedin ve okumayı bitirin.');if(action==='advance'){
      const chosen=receipts.filter(r=>expenseSelected.has(r.id));
      if(chosen.some(r=>r.archived||r.exported))throw Error('Yalnızca aktif, aktarılmamış fişleri seçin.');
@@ -443,7 +481,7 @@ if(expenseRulesReady){
    }
    const full=[];for(const id of ids)full.push(await api('record/'+id));if(action==='backup'){downloadJSON({format:'soyturk-expenses-v1',company:company.id,created:new Date().toISOString(),receipts:full,sourceImagesIncluded:false},'secilen-masraf-fisleri.json');notice(ids.length+' fişin alanları yedeklendi.');return;}const dup=duplicateIds(receipts);if(full.some(r=>r.archived||dup.has(r.id)||!exportReadiness([r],profiles,company.id).ready))throw Error('Seçilen fişlerin tümü kontrol edilmiş ve Logo XML için hazır olmalı.');if(!confirm(ids.length+' fişi Logo’da gerçekten aktardınız mı? Bu işlem yalnızca durumlarını kaydeder.'))return;if(editing&&ids.includes(editing.id))closeEditor();let count=0;try{for(const r of full){await api('record/'+r.id,{...r,exported:true});count++;}}finally{await refresh();}notice(count+' fiş aktarıldı olarak işaretlendi.');});
 }
-$('receipts').onclick=e=>{if(e.target.matches('[data-select]'))return;const b=e.target.closest('[data-open]');if(b){if(inlineAccounting&&document.querySelector('.expense-accounting')?.contains(document.activeElement))document.activeElement.blur();if(inlineAccounting&&editing?.id===b.dataset.open&&$('editor').open){inlineExpanded=!inlineExpanded;render();return;}inlineExpanded=true;run(()=>openEditor(b.dataset.open));}};
+(expenseRulesReady?$('deskLedger'):$('receipts')).onclick=e=>{if(e.target.matches('[data-select]'))return;const b=e.target.closest('[data-open]');if(b){if(inlineAccounting&&document.querySelector('.expense-accounting')?.contains(document.activeElement))document.activeElement.blur();if(inlineAccounting&&editing?.id===b.dataset.open&&$('editor').open){inlineExpanded=!inlineExpanded;render();return;}inlineExpanded=true;run(()=>openEditor(b.dataset.open));}};
 $('closeEditor').onclick=closeEditor;$('editor').addEventListener('cancel',e=>{e.preventDefault();closeEditor();});
 $('editForm').onsubmit=e=>{e.preventDefault();run(saveEditor);};
 $('expenseDescriptionMirror')?.addEventListener('input',e=>{const field=$('lines').querySelector('[data-index="'+activeLineIndex+'"] [data-field=description]');if(field){field.value=e.target.value;markManual('lines');}});
@@ -453,25 +491,7 @@ if(expenseRulesReady){
  $('lines').addEventListener('input',e=>{markManual('lines');if(e.target.matches('[data-field=currency]'))syncCurrency(e.target.value);if(inlineAccounting)edited();});
  $('lines').addEventListener('focusin',e=>{const row=e.target.closest('[data-index]');if(row){activeLineIndex=Number(row.dataset.index);syncRightDescription();}});
  document.querySelector('.expense-accounting').addEventListener('focusout',e=>{if(inlineAccounting&&!e.currentTarget.contains(e.relatedTarget))setTimeout(()=>render(),0);});
- desktopLayout.addEventListener('change',syncExpenseLayout);
-}
-function syncExpenseLayout(){
- const next=expenseRulesReady&&desktopLayout.matches;
- if(next===inlineAccounting)return;
- // Collect using the old layout before replacing quantity/price inputs.
- if(editing)collect();
- const editor=$('editor'),wasOpen=editor.open,accounting=document.querySelector('.expense-accounting');
- if(accounting.contains(document.activeElement))document.activeElement.blur();
- if(wasOpen)editor.close();
- inlineAccounting=next;
- document.querySelector('.expense-work-grid').append(editor);
- (next?document.querySelector('.expense-left'):document.querySelector('#editor .editor-body')).append(accounting);
- if(editing)renderLines();
- if(wasOpen){if(next)editor.show();else editor.showModal();}
- document.querySelector('.expense-detail-empty').hidden=wasOpen;
- // A save already in flight must keep both layouts locked until it finishes.
- accounting.inert=saving;
- render();
+
 }
 $('lines').onclick=e=>{const b=e.target.closest('button');if(!b)return;const node=b.closest('[data-index]');if(!node)return;
   if(b.hasAttribute('data-plan')){accountTarget=node.querySelector('[data-field=expenseCode]');$('accountSearch').value='';renderAccountResults();$('accountPicker').showModal();$('accountSearch').focus();return;}
@@ -486,7 +506,7 @@ $('retry').onclick=()=>run(async()=>{
   if(busy||saving)return;if(!confirm('Mevcut alanlar yeni okuma sonucu ile değiştirilecek. Kaynak belge korunur. Devam edilsin mi?'))return;
   const record=editing;busy=true;$('editor').close();$('progressPanel').hidden=false;render();
   try{await processReceipt(record,await getBlob(record.id));dirty=false;editing=null;await refresh();}
-  catch(e){if(expenseRulesReady&&matchMedia('(min-width:1100px)').matches)$('editor').show();else $('editor').showModal();$('editSaveState').textContent=e.message+' Önceki düzenleme bu ekranda korunuyor.';return;}
+  catch(e){if(inlineAccounting)$('editor').show();else $('editor').showModal();$('editSaveState').textContent=e.message+' Önceki düzenleme bu ekranda korunuyor.';return;}
   finally{cancelWorkerPreparation?.();worker?.terminate();worker=null;workerPreparation=null;busy=false;$('progressPanel').hidden=true;render();}
   await openEditor(record.id);
 });
@@ -499,13 +519,55 @@ window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.
 setInterval(()=>{if(!document.hidden&&(!window.SW_EMBEDDED||window.SW_EMBED_ACTIVE)&&!busy&&!saving&&!dirty&&!$('profiles').open)refresh().catch(e=>{$('sync').textContent=e.message;});},5000);
 run(refresh);
 
-$('xml').onclick=()=>run(async()=>{try{if(dirty){await saveEditor();if(dirty)throw Error('Önce fişteki değişiklikler kaydedilmeli.');}if(refreshPromise)await refreshPromise;await refresh();if(expenseRulesReady&&editing&&expenseSelected.has(editing.id)&&$('editForm').elements.paymentCard.value==='195.01.002'){
-  const batch=receipts.filter(r=>expenseSelected.has(r.id)&&!r.archived&&!r.exported);
-  if(batch.some(r=>r.paymentCard!=='195.01.002')){
-    await api('set-advance',{receipts:batch.map(({id,revision})=>({id,revision}))});
+let exporting=false;
+$('xml').onclick=()=>run(async()=>{
+  if(exporting)return;
+  exporting=true;
+  const ids=new Set(expenseSelected),payment=expenseRulesReady?batchPayment():'';
+  $('readyGroups').replaceChildren();
+  try{
+    if(dirty){await saveEditor();if(dirty)throw Error('Açık fiş kaydedilemedi.');}
+    if(refreshPromise)await refreshPromise;
     await refresh();
-  }
-}const active=receipts.filter(r=>!r.archived&&!r.exported),chosen=active.filter(r=>expenseSelected.has(r.id)),duplicates=duplicateIds(receipts),ready=active.filter(r=>r.reviewed&&!duplicates.has(r.id)&&exportReadiness([r],profiles,company.id).ready),selected=expenseRulesReady?(expenseSelected.size?chosen:ready).map(r=>({...r,reviewed:true})):receipts;const xml=buildPurchaseXML(selected,profiles,company.id,{selected:expenseRulesReady}),url=URL.createObjectURL(new Blob([encodeLogoXML(xml)],{type:'application/xml;charset=iso-8859-9'}));const a=document.createElement('a');a.href=url;a.download='masraf-'+company.id+'.xml';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);$('exportReason').textContent=selected.length+' fiş için Logo XML indirildi.';notice('Logo XML indirildi.');}catch(error){$('exportReason').textContent='XML oluşturulamadı: '+error.message;if(expenseRulesReady)$('exportReason').scrollIntoView({block:'center'});throw error;}});
+    let selected=expenseRulesReady?receipts.filter(r=>ids.has(r.id)&&!r.archived&&!r.exported):receipts;
+    if(expenseRulesReady&&(!selected.length||selected.length!==ids.size))throw Error('Aktif fişleri seçin.');
+    if(payment&&!paymentAccount(payment))throw Error('195 alt hesap kodunu tamamlayın.');
+    if(payment&&selected.some(r=>r.paymentCard!==payment)){
+      await api('set-advance',{payment,receipts:selected.map(({id,revision})=>({id,revision}))});
+      await refresh();
+      selected=receipts.filter(r=>ids.has(r.id)&&!r.archived&&!r.exported);
+      if(selected.length!==ids.size||selected.some(r=>r.paymentCard!==payment))throw Error('Seçili fişler değişti. Seçimi kontrol edin.');
+    }
+    if(expenseRulesReady){
+      for(let i=0;i<selected.length;i++){
+        const r=selected[i];
+        const incomplete=!r.date||!r.number||!r.seller||r.total==null||r.vat==null||!r.lines.length||r.lines.some(l=>l.gross==null||l.vatRate==null);
+        if(incomplete){
+          const detail=await api('record/'+r.id);
+          if(detail.revision!==r.revision)throw Error('Fiş değişti. Liste yenilendi.');
+          const fixed=recoverReceipt(detail);
+          if(fixed!==detail)selected[i]=await api('record/'+r.id,fixed);
+        }
+      }
+    }
+    const xml=buildPurchaseXML(selected,profiles,company.id,{selected:expenseRulesReady});
+    const url=URL.createObjectURL(new Blob([encodeLogoXML(xml)],{type:'application/xml;charset=iso-8859-9'}));
+    const a=document.createElement('a');a.href=url;a.download='masraf-'+company.id+'.xml';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+    const months=receiptPeriods(selected).size;
+    $('exportReason').textContent=selected.length+' fiş indirildi.'+(months>1?' '+months+' ay ayrı belge olarak yazıldı.':'');
+  }catch(error){
+    $('exportReason').textContent=error.message;
+    if(expenseRulesReady){
+      for(const r of receipts.filter(r=>ids.has(r.id)&&!r.archived&&!r.exported)){
+        try{buildPurchaseXML([{...r,paymentCard:payment||r.paymentCard}],profiles,company.id,{selected:true});}
+        catch(problem){
+          const link=document.createElement('button');link.type='button';link.className='secondary';link.textContent=(r.number||r.seller||'Fiş')+' · Kontrol et';link.title=problem.message;link.onclick=()=>run(()=>openEditor(r.id));$('readyGroups').append(link);
+        }
+      }
+      $('exportReason').scrollIntoView({block:'center'});
+    }
+  }finally{exporting=false;}
+});
 
 $('splitFlight').onclick=()=>{try{collect();const rate=Number($('flightRate').value);editing.lines=splitFlight(editing,rate);renderLines();edited();}catch(e){$('editSaveState').textContent=e.message;}};
 

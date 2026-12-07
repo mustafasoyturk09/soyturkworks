@@ -240,6 +240,20 @@ export function duplicateIds(receipts){
   return ids;
 }
 export const paymentCards=Object.freeze({'309.07':{label:'9190 KK',glCode:'309.01.007'},'195.01.002':{label:'İş avansı',glCode:'195.01.002'},'309.03':{label:'3915 KK',glCode:'309.01.001'}});
+export function paymentAccount(code){
+  if(Object.hasOwn(paymentCards,code))return paymentCards[code];
+  if(typeof code==='string'&&code.length<=20&&/^195(?:\.\d+)+$/.test(code))return {label:'İş avansı',glCode:code};
+  return null;
+}
+export function receiptPeriods(receipts){
+  const months=new Map();
+  for(const r of [...receipts].sort((a,b)=>(b.date||'').localeCompare(a.date||''))){
+    const key=(r.date||'').slice(0,7);
+    if(!months.has(key))months.set(key,[]);
+    months.get(key).push(r);
+  }
+  return months;
+}
 export function categoryProfile(category,profiles={},company=''){
   if(company&&company!=='PUSULA')return {};
   category=category==='bakery'?'meal':category;
@@ -272,7 +286,7 @@ export function exportReadiness(receipts,profiles={},company=''){
     const problems=issues(r);if(problems.length||!r.reviewed)reasons.push('Fişlerin kontrolünü tamamla.',...problems);
     if((r.lines||[]).reduce((sum,l)=>sum+(lineAmounts(l).gross||0),0)!==r.total)reasons.push('Satır toplamını belge toplamına eşitle.');
     if(duplicates.has(r.id))reasons.push('Olası mükerrer fişleri kontrol et.');
-    if(!Object.hasOwn(paymentCards,r.paymentCard||''))reasons.push('Her fiş için ödeme hesabını seç.');
+    if(!paymentAccount(r.paymentCard))reasons.push('Her fiş için ödeme hesabını seç.');
     if(r.currency!=='TRY')reasons.push('Dövizli belgeler için aktarım henüz desteklenmiyor.');
     for(const l of r.lines||[]){
       const p=lineProfile(l,profiles,company,r),label=categories[l.category]||'Masraf';
@@ -304,6 +318,29 @@ function groupedPostingLines(receipt,profiles,company){
   }
   return [...groups.values()];
 }
+export function recoverReceipt(record){
+  if(!record.rawText)return record;
+  const printed=parseReceipt(record.rawText,record.confidence);
+  const locked=new Set(record.manualFields||[]);
+  const result={...record};
+  let changed=false;
+  for(const field of ['date','number','seller','total','vat']){
+    if(locked.has(field)||!(result[field]==null||result[field]===''))continue;
+    if(printed[field]!=null&&printed[field]!==''){result[field]=printed[field];changed=true;}
+  }
+  const fromPaper=printed.lines.map(lineAmounts);
+  const reconciles=Number.isSafeInteger(result.total)&&Number.isSafeInteger(result.vat)&&fromPaper.every(l=>l.gross!==null)&&fromPaper.reduce((n,l)=>n+l.gross,0)===result.total&&Math.abs(fromPaper.reduce((n,l)=>n+l.vat,0)-result.vat)<=2;
+  if(reconciles&&!locked.has('lines')){
+    if(!result.lines.length){result.lines=printed.lines;changed=true;}
+    else if(result.lines.length===1&&printed.lines.length===1){
+      const line=result.lines[0],read=printed.lines[0];
+      if((line.gross==null||line.gross===read.gross)&&(line.vatRate==null||line.vatRate===read.vatRate)&&line.vatIncluded!==false&&(line.gross==null||line.vatRate==null)){
+        result.lines=[{...line,gross:read.gross,vatRate:read.vatRate}];changed=true;
+      }
+    }
+  }
+  return changed?result:record;
+}
 export function groupReadItems(receipt,profiles,company){
   if(receipt.lines.some(line=>!Number.isSafeInteger(line.gross)||!Number.isFinite(line.vatRate)))return receipt.lines;
   return groupedPostingLines(receipt,profiles,company).map(({postingProfile,...line})=>line);
@@ -324,7 +361,7 @@ export function buildPurchaseXML(receipts,profiles={},company='',{selected=false
       if(!r.seller?.trim())fields.push('satıcı');
       if(fields.length)throw Error((r.number?'Fiş '+r.number:(r.seller||'Seçili fiş '+(i+1)))+' · Eksik alanlar: '+fields.join(', ')+'.');
     }
-    if(active.some(r=>!Object.hasOwn(paymentCards,r.paymentCard||'')))throw Error('Her fiş için ödeme hesabını seçin.');
+    if(active.some(r=>!paymentAccount(r.paymentCard)))throw Error('Her fiş için ödeme hesabını seçin.');
     if(new Set(active.map(r=>r.paymentCard)).size>1)throw Error('Farklı ödeme hesaplarına ait fişleri ayrı ayrı aktarın.');
     for(const r of active){
       const fail=message=>{throw Error('Fiş '+r.number+' · '+message);};
@@ -347,9 +384,10 @@ export function buildPurchaseXML(receipts,profiles={},company='',{selected=false
       if(Math.abs(vat-r.vat)>2)fail('Hesaplanan KDV '+amount(vat)+' TL, belgedeki KDV '+amount(r.vat)+' TL.');
     }
   }
-  const groups=selected?[[...active].sort((a,b)=>b.date.localeCompare(a.date))]:active.map(r=>[r]);
+  const groups=selected?[...receiptPeriods(active).values()]:active.map(r=>[r]);
   return '<?xml version="1.0" encoding="UTF-8"?>\n<PURCHASE_INVOICES>'+groups.map(group=>{
-    const r=group[0],date=(r.date||'').split('-').reverse().join('.'),card=paymentCards[r.paymentCard];
+    const r=group[0],date=(r.date||'').split('-').reverse().join('.'),card=paymentAccount(r.paymentCard);
+    const categoriesInPeriod=new Map();
     const rows=group.map(r=>{
     const postingLines=selected?groupedPostingLines(r,profiles,company):r.lines;
     const taxes=postingLines.map(l=>lineAmounts(l).vat);
@@ -358,10 +396,14 @@ export function buildPurchaseXML(receipts,profiles={},company='',{selected=false
     if(lastTaxed>=0&&(!selected||Math.abs(adjustment)<=2))taxes[lastTaxed]+=adjustment;
     return postingLines.map((l,i)=>{const p=l.postingProfile||lineProfile(l,profiles,company,r),vat=taxes[i],gross=lineAmounts(l).gross,net=Number.isSafeInteger(gross)&&Number.isSafeInteger(vat)?gross-vat:null,price=l.vatIncluded===false?net:gross;
       const quantity=l.quantity??1,unitPrice=Number.isSafeInteger(price)&&validQuantity(quantity)?Math.round(price/quantity):null;if(unitPrice!==null&&Math.round(unitPrice*quantity)!==price)throw Error('Miktar ve birim fiyat yuvarlamasını kontrol et.');
-      const identity=receiptDescription(r),lineDescription=String(l.description||'').trim(),description=selected&&i===0?(r===group[0]?identity:normalize(lineDescription).includes(normalize(identity))?lineDescription:[identity,lineDescription].filter(Boolean).join(' · ')):l.description;
-      return '<TRANSACTION>'+tag('TYPE',4)+tag('MASTER_CODE',p.serviceCode)+(p.costCenter?tag('OHP_CODE1',p.costCenter):'')+tag('GL_CODE1',l.expenseCode||p.accountCode)+(vat?tag('GL_CODE2',p['vatCode'+l.vatRate]):'')+tag('QUANTITY',quantity)+tag('PRICE',money(unitPrice))+tag('TOTAL',money(price))+tag('DESCRIPTION',description)+tag('UNIT_CODE','ADET')+tag('UNIT_CONV1',1)+tag('UNIT_CONV2',1)+tag('VAT_INCLUDED',l.vatIncluded===false?0:1)+tag('VAT_RATE',l.vatRate)+tag('VAT_AMOUNT',money(vat))+tag('VAT_BASE',money(net))+tag('TOTAL_NET',money(net))+tag('BILLED',1)+(p.kkegCode?tag('KKEG_GL_CODE',p.kkegCode)+tag('KKEG_OHP_CODE',p.costCenter):'')+(p.kkegVatCode?tag('KKEG_VAT_GL_CODE',p.kkegVatCode)+tag('KKEG_VAT_OHP_CODE',p.costCenter):'')+'</TRANSACTION>';
+      const description=selected?receiptDescription(r):l.description;
+      if(!categoriesInPeriod.has(l.category))categoriesInPeriod.set(l.category,[]);
+      const transaction='<TRANSACTION>'+tag('TYPE',4)+tag('MASTER_CODE',p.serviceCode)+(p.costCenter?tag('OHP_CODE1',p.costCenter):'')+tag('GL_CODE1',l.expenseCode||p.accountCode)+(vat?tag('GL_CODE2',p['vatCode'+l.vatRate]):'')+tag('QUANTITY',quantity)+tag('PRICE',money(unitPrice))+tag('TOTAL',money(price))+tag('DESCRIPTION',description)+tag('UNIT_CODE','ADET')+tag('UNIT_CONV1',1)+tag('UNIT_CONV2',1)+tag('VAT_INCLUDED',l.vatIncluded===false?0:1)+tag('VAT_RATE',l.vatRate)+tag('VAT_AMOUNT',money(vat))+tag('VAT_BASE',money(net))+tag('TOTAL_NET',money(net))+tag('BILLED',1)+(p.kkegCode?tag('KKEG_GL_CODE',p.kkegCode)+tag('KKEG_OHP_CODE',p.costCenter):'')+(p.kkegVatCode?tag('KKEG_VAT_GL_CODE',p.kkegVatCode)+tag('KKEG_VAT_OHP_CODE',p.costCenter):'')+'</TRANSACTION>';
+      categoriesInPeriod.get(l.category).push(transaction);
+      return transaction;
     }).join('');}).join('');
+    const transactions=selected?[...categoriesInPeriod.values()].flat().join(''):rows;
     const totals=group.map(item=>item.total),vats=group.map(item=>item.vat),total=totals.every(Number.isSafeInteger)?totals.reduce((a,b)=>a+b,0):null,vat=vats.every(Number.isSafeInteger)?vats.reduce((a,b)=>a+b,0):null,net=Number.isSafeInteger(total)&&Number.isSafeInteger(vat)?total-vat:null,services=group.flatMap(item=>item.lines.map(l=>l.vatIncluded===false?lineAmounts(l).net:lineAmounts(l).gross));
-    return '<INVOICE DBOP="INS">'+tag('TYPE',4)+tag('NUMBER','~')+tag('DATE',date)+tag('DOC_DATE',date)+tag('DOC_NUMBER',r.number)+tag('ARP_CODE',r.paymentCard)+tag('GL_CODE',card?.glCode)+tag('TOTAL_DISCOUNTED',money(net))+tag('TOTAL_GROSS',money(net))+tag('TOTAL_VAT',money(vat))+tag('TOTAL_NET',money(total))+tag('TC_NET',money(total))+tag('CURRSEL_TOTALS',2)+'<TRANSACTIONS>'+rows+'</TRANSACTIONS><PAYMENT_LIST><PAYMENT>'+tag('DATE',date)+tag('MODULENR',4)+tag('SIGN',1)+tag('TRCODE',4)+tag('TOTAL',money(total))+tag('PROCDATE',date)+tag('PAY_NO',1)+'</PAYMENT></PAYMENT_LIST>'+tag('TOTAL_SERVICES',money(services.every(Number.isSafeInteger)?services.reduce((a,b)=>a+b,0):null))+tag('EBOOK_DOCTYPE',99)+'</INVOICE>';
+    return '<INVOICE DBOP="INS">'+tag('TYPE',4)+tag('NUMBER','~')+tag('DATE',date)+tag('DOC_DATE',date)+tag('DOC_NUMBER',r.number)+tag('ARP_CODE',r.paymentCard)+tag('GL_CODE',card?.glCode)+tag('TOTAL_DISCOUNTED',money(net))+tag('TOTAL_GROSS',money(net))+tag('TOTAL_VAT',money(vat))+tag('TOTAL_NET',money(total))+tag('TC_NET',money(total))+tag('CURRSEL_TOTALS',2)+'<TRANSACTIONS>'+transactions+'</TRANSACTIONS><PAYMENT_LIST><PAYMENT>'+tag('DATE',date)+tag('MODULENR',4)+tag('SIGN',1)+tag('TRCODE',4)+tag('TOTAL',money(total))+tag('PROCDATE',date)+tag('PAY_NO',1)+'</PAYMENT></PAYMENT_LIST>'+tag('TOTAL_SERVICES',money(services.every(Number.isSafeInteger)?services.reduce((a,b)=>a+b,0):null))+tag('EBOOK_DOCTYPE',99)+'</INVOICE>';
   }).join('\n')+'</PURCHASE_INVOICES>';
 }

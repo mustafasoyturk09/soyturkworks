@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
-import {cents,groupedAmount,vatRateLabel,parseReceipt,draftMissingLines,issues,guessCategory,duplicateIds,exportReadiness,buildPurchaseXML,encodeLogoXML,categoryProfile,lineProfile,splitFlight,lineAmounts,memoryKey,completeReceiptSeller,matchesReceiptFilters,rememberedProfile,mergeReceiptReadings,calendarDays} from '../src/expenses/model.mjs';
+import {recoverReceipt,cents,groupedAmount,vatRateLabel,parseReceipt,draftMissingLines,issues,guessCategory,duplicateIds,exportReadiness,buildPurchaseXML,encodeLogoXML,categoryProfile,lineProfile,splitFlight,lineAmounts,memoryKey,completeReceiptSeller,matchesReceiptFilters,rememberedProfile,mergeReceiptReadings,calendarDays} from '../src/expenses/model.mjs';
 
 test('KDV seçimi oranı eksiksiz gösterir ve sıfır oranını boş saymaz',()=>{
   assert.deepEqual([0,1,10,20,''].map(vatRateLabel),['%0','%1','%10','%20','Seç']);
@@ -136,7 +136,7 @@ test('Seçili aynı dönem fişlerinde en yeni fiş başlık olur ve toplamlar b
   assert.equal((xml.match(/<INVOICE DBOP=/g)||[]).length,1);assert.match(xml,/<DATE>25\.11\.2026<\/DATE>/);assert.match(xml,/<DOC_NUMBER>003<\/DOC_NUMBER>/);assert.match(xml,/<DESCRIPTION>FİŞ NO:003 YENİ İŞLETME<\/DESCRIPTION>/);assert.match(xml,/<TOTAL_NET>330\.00<\/TOTAL_NET>/);assert.equal((xml.match(/<TRANSACTION>/g)||[]).length,3);
   const old={...receipt(),id:'old',date:'2026-10-06',number:'004',seller:'ÖNCEKİ AY',paymentCard:'309.07',lines:receipt().lines.map(l=>({...l,description:'Kırtasiye'}))};
   const mixed=buildPurchaseXML([old,c,b,a],{},'PUSULA',{selected:true});
-  assert.equal((mixed.match(/<INVOICE DBOP=/g)||[]).length,1);assert.match(mixed,/<DATE>25\.11\.2026<\/DATE>/);assert.match(mixed,/<DOC_NUMBER>003<\/DOC_NUMBER>/);assert.match(mixed,/<DESCRIPTION>FİŞ NO:004 ÖNCEKİ AY · Kırtasiye<\/DESCRIPTION>/);assert.equal((mixed.match(/<TRANSACTION>/g)||[]).length,4);assert(!mixed.includes('01.11.2026'));assert(!mixed.includes('06.10.2026'));
+  assert.equal((mixed.match(/<INVOICE DBOP=/g)||[]).length,2);assert.match(mixed,/<DATE>25\.11\.2026<\/DATE>/);assert.match(mixed,/<DOC_NUMBER>003<\/DOC_NUMBER>/);assert.match(mixed,/<DESCRIPTION>FİŞ NO:004 ÖNCEKİ AY<\/DESCRIPTION>/);assert.equal((mixed.match(/<TRANSACTION>/g)||[]).length,4);assert(!mixed.includes('01.11.2026'));assert(mixed.includes('06.10.2026'));
   const tied={...a,id:'tie',date:'2027-01-02',number:'009'},next={...b,date:'2027-01-02',number:'010'};
   const yearChange=buildPurchaseXML([old,tied,next],{},'PUSULA',{selected:true});assert.match(yearChange,/<DATE>02\.01\.2027<\/DATE>/);assert.match(yearChange,/<DOC_NUMBER>009<\/DOC_NUMBER>/);assert.equal((yearChange.match(/<TRANSACTION>/g)||[]).length,3);
   assert.throws(()=>buildPurchaseXML([a,{...b,paymentCard:'309.08'}],{},'PUSULA',{selected:true}),/ödeme hesab/);
@@ -476,4 +476,18 @@ test('Aynı fişte yüzde 1, 10, 20 ayrı ayrı toplanır, KDV uyuşmazsa fiş n
   for(const tax of ['2.00','20.00','40.00'])assert(xml.includes('<VAT_AMOUNT>'+tax+'</VAT_AMOUNT>'));
   assert.throws(()=>buildPurchaseXML([{...r,vat:5000}],profiles,'PUSULA',{selected:true}),/0041.*62,00.*50,00/);
   assert.equal(lines.length,6);
+});
+
+test('Elle girilen 195 alt hesabı ve ay başlıkları XML içinde korunur',()=>{
+ const r={...receipt(),paymentCard:'195.02.077'};
+ const xml=buildPurchaseXML([r,{...r,number:'0002',date:'2026-12-02'}],{},'PUSULA',{selected:true});
+ assert.equal(xml.split('<GL_CODE>195.02.077</GL_CODE>').length-1,2);
+ assert(xml.indexOf('<DOC_NUMBER>0002</DOC_NUMBER>')<xml.indexOf('<DOC_NUMBER>0072</DOC_NUMBER>'));
+ assert.throws(()=>buildPurchaseXML([{...r,paymentCard:'195abc'}],{},'PUSULA',{selected:true}),/ödeme hesab/);
+});
+test('Eksik satır yalnızca fiş metni ve belge toplamları uyuşunca tamamlanır',()=>{
+ const r=receipt();r.lines[0].vatRate=null;r.lines[0].gross=null;
+ assert.equal(recoverReceipt(r).lines[0].vatRate,10);
+ assert.equal(recoverReceipt({...r,manualFields:['lines']}).lines[0].vatRate,null);
+ assert.equal(recoverReceipt({...r,vat:450}).lines[0].gross,null);
 });

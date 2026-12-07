@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {categories,issues,validExpenseCode,validQuantity,completeReceiptSeller} from '../src/expenses/model.mjs';
+import {paymentAccount,categories,issues,validExpenseCode,validQuantity,completeReceiptSeller} from '../src/expenses/model.mjs';
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 const MAX_FILE=8*1024*1024,CHUNK=96*1024;
@@ -45,13 +45,14 @@ export class ExpenseStore{
     }
     if(action==='set-advance'&&request.method==='POST'){
       if(this.company!=='PUSULA')fail('Ödeme hesabı bu firma için tanımlı değil.',403);
-      const {receipts}=JSON.parse(new TextDecoder().decode(await limitedBytes(request,128*1024)));
+      const {receipts,payment='195.01.002'}=JSON.parse(new TextDecoder().decode(await limitedBytes(request,128*1024)));
+      if(!paymentAccount(payment))fail('Ödeme hesabını kontrol edin.');
       if(!Array.isArray(receipts)||!receipts.length||receipts.length>500||receipts.some(r=>!r||!/^[a-f0-9]{64}$/.test(r.id)||!Number.isSafeInteger(r.revision))||new Set(receipts.map(r=>r.id)).size!==receipts.length)fail('Fiş seçimi geçersiz.');
       return this.storage.transaction(async tx=>{
         const records=await Promise.all(receipts.map(r=>tx.get('receipt:'+r.id)));
         if(records.some((r,i)=>!r||r.archived||r.exported||r.revision!==receipts[i].revision))fail('Seçili fişler değişti. Listeyi yenileyip tekrar deneyin.',409);
         for(const r of records){
-          if(r.paymentCard!=='195.01.002')await tx.put('receipt:'+r.id,{...r,paymentCard:'195.01.002',updated:Date.now(),revision:r.revision+1});
+          if(r.paymentCard!==payment)await tx.put('receipt:'+r.id,{...r,paymentCard:payment,updated:Date.now(),revision:r.revision+1});
         }
         return json({count:records.length});
       });
