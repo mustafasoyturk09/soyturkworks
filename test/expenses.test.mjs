@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
-import {recoverReceipt,cents,groupedAmount,vatRateLabel,parseReceipt,draftMissingLines,issues,guessCategory,duplicateIds,exportReadiness,buildPurchaseXML,encodeLogoXML,categoryProfile,lineProfile,splitFlight,lineAmounts,memoryKey,completeReceiptSeller,matchesReceiptFilters,rememberedProfile,mergeReceiptReadings,calendarDays} from '../src/expenses/model.mjs';
+import {needsReceiptReading,recoverReceipt,cents,groupedAmount,vatRateLabel,parseReceipt,draftMissingLines,issues,guessCategory,duplicateIds,exportReadiness,buildPurchaseXML,encodeLogoXML,categoryProfile,lineProfile,splitFlight,lineAmounts,memoryKey,completeReceiptSeller,matchesReceiptFilters,rememberedProfile,mergeReceiptReadings,calendarDays} from '../src/expenses/model.mjs';
 
 test('KDV seçimi oranı eksiksiz gösterir ve sıfır oranını boş saymaz',()=>{
   assert.deepEqual([0,1,10,20,''].map(vatRateLabel),['%0','%1','%10','%20','Seç']);
@@ -490,4 +490,15 @@ test('Eksik satır yalnızca fiş metni ve belge toplamları uyuşunca tamamlan�
  assert.equal(recoverReceipt(r).lines[0].vatRate,10);
  assert.equal(recoverReceipt({...r,manualFields:['lines']}).lines[0].vatRate,null);
  assert.equal(recoverReceipt({...r,vat:450}).lines[0].gross,null);
+});
+
+test('Okundu görünen eski bir fişte hatalı oran tekrar okunur ve elle girilen oran korunur',()=>{
+ const r={...receipt(),ocrDone:true};
+ const printed=parseReceipt(r.rawText);
+ assert.equal(needsReceiptReading(r),false);
+ const invalid={...r,lines:r.lines.map(l=>({...l,vatRate:84}))};
+ assert.equal(needsReceiptReading(invalid),true);
+ assert.equal(needsReceiptReading(recoverReceipt(invalid,printed)),false);
+ assert.equal(recoverReceipt({...invalid,manualFields:['lines']},printed).lines[0].vatRate,84);
+ assert.equal(needsReceiptReading({...r,date:''}),true);
 });

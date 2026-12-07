@@ -1,4 +1,4 @@
-import {categories,receiptPeriods,recoverReceipt,paymentAccount,normalize,cents,amount,groupedAmount,vatRateLabel,groupReadItems,parseReceipt,draftMissingLines,issues,duplicateIds,exportReadiness,categoryProfile,lineProfile,buildPurchaseXML,encodeLogoXML,splitFlight,lineAmounts,memoryKey,validExpenseCode,validQuantity,matchesReceiptFilters,receiptDescription,rememberedProfile,mergeReceiptReadings,calendarDays} from './model.mjs?v=defter1';
+import {categories,receiptPeriods,needsReceiptReading,recoverReceipt,paymentAccount,normalize,cents,amount,groupedAmount,vatRateLabel,groupReadItems,parseReceipt,draftMissingLines,issues,duplicateIds,exportReadiness,categoryProfile,lineProfile,buildPurchaseXML,encodeLogoXML,splitFlight,lineAmounts,memoryKey,validExpenseCode,validQuantity,matchesReceiptFilters,receiptDescription,rememberedProfile,mergeReceiptReadings,calendarDays} from './model.mjs?v=defter2';
 import {receiptPaperFromPixels} from './crop.mjs?v=ocr5';
 const $=id=>document.getElementById(id),company=window.SW_CONTEXT?.company;
 if(!company)throw Error('Önce firma çalışma alanından Masraf Fişleri’ni aç.');
@@ -100,7 +100,7 @@ function drawLedger(list){
     const label=month?new Intl.DateTimeFormat('tr-TR',{month:'long',year:'numeric'}).format(new Date(month+'-15T12:00:00')):'Tarih okunacak';
     const buckets=new Map();
     for(const r of records){
-      for(const l of r.lines.length?r.lines:[{}]){
+      for(const l of r.lines.length?groupReadItems(r,profiles,company.id):[{}]){
         const key=l.category||'other';
         if(!buckets.has(key))buckets.set(key,[]);
         buckets.get(key).push({r,l});
@@ -113,7 +113,8 @@ function drawLedger(list){
         const account=l.expenseCode||lineProfile(l,profiles,company.id,r).accountCode||'Hesap seç';
         const quantity=l.quantity??1;
         const price=Number.isSafeInteger(l.gross)&&validQuantity(quantity)?money(Math.round(l.gross/quantity),r.currency):'—';
-        parts.push('<div class="desk-line"><label><input type="checkbox" data-select="'+escape(r.id)+'" aria-label="Fişi seç" '+(expenseSelected.has(r.id)?'checked':'')+'></label><button type="button" data-open="'+escape(r.id)+'"><b>'+escape(account)+'</b><span>'+escape(quantity)+' adet</span><span>'+escape(price)+'</span><span>'+escape(vatRateLabel(l.vatRate))+'</span><span class="desk-description">'+escape(receiptDescription(r)||'Fiş okunacak')+'<small>'+escape(r.date||'')+'</small></span></button></div>');
+        const missing=[!r.date&&'Tarih',!r.number&&'Fiş no',!r.seller&&'Satıcı',l.gross==null&&'Tutar',![0,1,10,20].includes(l.vatRate)&&'KDV'].filter(Boolean);
+        parts.push('<div class="desk-line'+(missing.length?' desk-incomplete':'')+'"><label><input type="checkbox" data-select="'+escape(r.id)+'" aria-label="Fişi seç" '+(expenseSelected.has(r.id)?'checked':'')+'></label><button type="button" data-open="'+escape(r.id)+'"><b>'+escape(account)+'</b><span>'+escape(quantity)+' adet</span><span>'+escape(price)+'</span><span>'+escape(vatRateLabel(l.vatRate))+'</span><span class="desk-description">'+escape(receiptDescription(r)||'Fiş okunacak')+'<small>'+escape([r.date,missing.length?missing.join(', ')+' kontrolü':''].filter(Boolean).join(' · '))+'</small></span></button></div>');
       }
     }
     parts.push('</section>');
@@ -246,11 +247,15 @@ async function barcode(blob){
   if(!('BarcodeDetector' in window)||blob.type==='application/pdf')return null;
   let bitmap;try{const formats=await BarcodeDetector.getSupportedFormats();if(!formats.length)return null;bitmap=await createImageBitmap(blob);const found=await new BarcodeDetector({formats}).detect(bitmap);return found.length?found.map(x=>x.format+': '+x.rawValue.slice(0,100)).join(' · '):null;}catch{return null;}finally{bitmap?.close();}
 }
-async function processReceipt(record,blob){
+async function processReceipt(record,blob,repair=false){
   let patch;
   try{
     const result=blob.type==='application/pdf'?await readPDF(blob):await recognize(blob);patch=parseReceipt(result.text,result.confidence);if(result.headerText)patch=mergeReceiptReadings(patch,[parseReceipt(result.headerText)]);
     if(result.alternatives?.length>1){const alternatives=[patch,...new Set(result.alternatives.filter(t=>t!==result.text))].map(t=>typeof t==='string'?parseReceipt(t):t);patch=mergeReceiptReadings(patch,alternatives);if(alternatives.some(r=>r.total!==patch.total||r.vat!==patch.vat||r.number!==patch.number))patch.notes.push('İki okuma denemesinde numara veya tutar farklı çıktı; belgeyi dikkatle karşılaştır.');}
+    if(repair){
+      const fixed=recoverReceipt(record,patch);
+      return fixed===record?record:api('record/'+record.id,{...fixed,revision:record.revision});
+    }
     if(result.pages>1)patch.notes.push('Çok sayfalı PDF: tüm sayfaların aynı belgeye ait olduğunu kontrol et.');
     const code=await barcode(blob);if(code)patch.notes.push('Barkod / karekod okundu (alanlara otomatik uygulanmadı): '+code.slice(0,170));
     const keep=new Set(record.manualFields||[]);
@@ -265,15 +270,16 @@ async function processReceipt(record,blob){
       patch.lines=patch.lines.map(line=>suggestExpenseCode(patch,line));
       if(expenseRulesReady)patch.lines=groupReadItems(patch,profiles,company.id);
     }if(expenseRulesReady&&blob.type!=='application/pdf'&&result.crop)patch.crop=result.crop;patch={...patch,ocrDone:true,error:'',exported:false};
-  }catch(error){patch={...record,ocrDone:true,reviewed:false,exported:false,error:error.message};}
+  }catch(error){if(repair)throw error;patch={...record,ocrDone:true,reviewed:false,exported:false,error:error.message};}
   return api('record/'+record.id,{...record,...patch,revision:record.revision});
 }
 let lastQueueRefresh=0;
 let requestedBatch=null;
+const checkedScans=new Map();
 let uploadsInFlight=0,ocrRunning=false,ocrTasks=[],ocrTaskIds=new Set(),queueErrors=[],queueDuplicates=0,queueTotal=0,queueDone=0;
 function beginQueue(){if(!busy){busy=true;stop=false;queueErrors=[];queueDuplicates=0;queueTotal=0;queueDone=0;notice('');}$('progressPanel').hidden=false;render();}
 function queueProgress(){ $('progress').max=Math.max(1,queueTotal);$('progress').value=Math.min(queueDone,queueTotal); }
-function enqueueOcr(record,blob=null){if(ocrTaskIds.has(record.id))return;ocrTaskIds.add(record.id);ocrTasks.push({record,blob});queueTotal++;queueProgress();}
+function enqueueOcr(record,blob=null,repair=false){if(ocrTaskIds.has(record.id))return;ocrTaskIds.add(record.id);ocrTasks.push({record,blob,repair});queueTotal++;queueProgress();}
 async function finishQueue(){
   if(uploadsInFlight||ocrRunning)return;
   if(!stop&&ocrTasks.length){runOcrQueue();return;}
@@ -286,7 +292,14 @@ async function finishQueue(){
 async function runOcrQueue(){
   if(ocrRunning||stop||!ocrTasks.length)return;ocrRunning=true;
   try{while(ocrTasks.length&&!stop){const task=ocrTasks.shift();$('progressText').textContent='Fiş okunuyor · '+(queueDone+1)+' / '+queueTotal;
-    try{const record=await api('record/'+task.record.id);if(!record.ocrDone)await processReceipt(record,task.blob||await getBlob(record.id));}
+    try{const record=await api('record/'+task.record.id);if(record.archived||record.exported)continue;
+      if(!record.ocrDone)await processReceipt(record,task.blob||await getBlob(record.id));
+      else if(task.repair&&needsReceiptReading(record)){
+        let fixed=recoverReceipt(record);
+        if(fixed!==record)fixed=await api('record/'+record.id,fixed);
+        if(needsReceiptReading(fixed))fixed=await processReceipt(fixed,await getBlob(fixed.id),true);
+        checkedScans.set(record.id,fixed.revision);
+      }}
     catch(error){queueErrors.push('Fiş okunamadı: '+error.message);}
     finally{ocrTaskIds.delete(task.record.id);queueDone++;queueProgress();if(!ocrTasks.length||Date.now()-lastQueueRefresh>1500){lastQueueRefresh=Date.now();if(refreshPromise)await refreshPromise.catch(()=>{});await refresh().catch(()=>{});}}
   }}finally{ocrRunning=false;finishQueue();}
@@ -462,10 +475,10 @@ if(expenseRulesReady){
    render();
    requestedBatch=null;
    if(checked&&filter!=='archived'&&filter!=='exported'){
-     const pending=receipts.filter(r=>expenseSelected.has(r.id)&&!r.archived&&!r.exported&&!r.ocrDone);
+     const pending=receipts.filter(r=>expenseSelected.has(r.id)&&!r.archived&&!r.exported&&needsReceiptReading(r)&&checkedScans.get(r.id)!==r.revision);
      if(busy||pending.length){
        requestedBatch=[...expenseSelected];
-       beginQueue();for(const r of pending)enqueueOcr(r);runOcrQueue();
+       beginQueue();for(const r of pending)enqueueOcr(r,null,true);runOcrQueue();
      }else $('xml').click();
    }
  };

@@ -318,9 +318,14 @@ function groupedPostingLines(receipt,profiles,company){
   }
   return [...groups.values()];
 }
-export function recoverReceipt(record){
-  if(!record.rawText)return record;
-  const printed=parseReceipt(record.rawText,record.confidence);
+export function needsReceiptReading(r){
+  if(!r.ocrDone||!validDate(r.date)||!r.number?.trim()||!r.seller?.trim()||!Number.isSafeInteger(r.total)||!Number.isSafeInteger(r.vat)||!r.lines?.length)return true;
+  const amounts=r.lines.map(lineAmounts);
+  return amounts.some(a=>a.gross==null)||r.lines.some(l=>![0,1,10,20].includes(l.vatRate))||amounts.reduce((n,a)=>n+a.gross,0)!==r.total||Math.abs(amounts.reduce((n,a)=>n+a.vat,0)-r.vat)>2;
+}
+export function recoverReceipt(record,printed=null){
+  if(!printed&&!record.rawText)return record;
+  printed=printed||parseReceipt(record.rawText,record.confidence);
   const locked=new Set(record.manualFields||[]);
   const result={...record};
   let changed=false;
@@ -331,10 +336,10 @@ export function recoverReceipt(record){
   const fromPaper=printed.lines.map(lineAmounts);
   const reconciles=Number.isSafeInteger(result.total)&&Number.isSafeInteger(result.vat)&&fromPaper.every(l=>l.gross!==null)&&fromPaper.reduce((n,l)=>n+l.gross,0)===result.total&&Math.abs(fromPaper.reduce((n,l)=>n+l.vat,0)-result.vat)<=2;
   if(reconciles&&!locked.has('lines')){
-    if(!result.lines.length){result.lines=printed.lines;changed=true;}
-    else if(result.lines.length===1&&printed.lines.length===1){
+    if(!result.lines?.length&&printed.lines.length){result.lines=printed.lines;changed=true;}
+    else if(result.lines?.length===1&&printed.lines.length===1){
       const line=result.lines[0],read=printed.lines[0];
-      if((line.gross==null||line.gross===read.gross)&&(line.vatRate==null||line.vatRate===read.vatRate)&&line.vatIncluded!==false&&(line.gross==null||line.vatRate==null)){
+      if((line.gross==null||line.gross===read.gross)&&(![0,1,10,20].includes(line.vatRate)||line.vatRate===read.vatRate)&&line.vatIncluded!==false&&(line.gross==null||line.vatRate!==read.vatRate)){
         result.lines=[{...line,gross:read.gross,vatRate:read.vatRate}];changed=true;
       }
     }

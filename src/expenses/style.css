@@ -382,3 +382,5 @@ body.receipt-desk{background:#f4f3ef;color:#253333}
  #receiptDesk .desk-description{grid-column:1/-1}#receiptDesk .desk-description small{display:inline;margin-left:8px}
  #receiptDesk .desk-command{flex-wrap:wrap}#receiptDesk h1{font-size:29px}.receipt-desk .expense-inline-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
+
+.receipt-desk .desk-incomplete .desk-description small{color:#85500b;font-weight:650}
