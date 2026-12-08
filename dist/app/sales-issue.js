@@ -260,7 +260,7 @@
     const excelTitle=row.excelCustomer||row.customer,whiteLabel=/\bWHITE\s*LABEL\b/i.test(excelTitle),matchTitle=whiteLabel?excelTitle.replace(/\bWHITE\s*LABEL\b.*$/i,'').trim():excelTitle;
     const isWhiteLabel=ref=>/\bWHITE\s*LABEL\b/i.test([...(ref.lineItems||[]).map(l=>l.description),...(ref.noteLines||[]).map(n=>n.text)].join(' '));
     const eligible=references.filter(r=>r.invoiceDate?.slice(0,7)===previousPeriod(period)&&r.title&&isWhiteLabel(r)===whiteLabel);
-    let candidates=eligible.map(ref=>({ref,score:titleScore(ref.title,matchTitle)})).filter(c=>c.score>=(whiteLabel?.75:.78)).sort((a,b)=>b.score-a.score);
+    let candidates=eligible.map(ref=>({ref,score:Math.max(titleScore(ref.title,matchTitle),row.ssno?titleScore(ref.title,row.branch):0)})).filter(c=>c.score>=(whiteLabel?.75:.78)||(row.ssno&&c.score>=.65&&c.ref.ssnos?.length===1&&c.ref.ssnos[0]===row.ssno)).sort((a,b)=>b.score-a.score);
     if(Number.isSafeInteger(row.excelPreviousAmountCents)){
       const generic=new Set(['saglik','hizmet','hizmetleri','hastane','hastanesi','ozel','universitesi','fakultesi','egitim','arastirma','uygulama','merkezi','sirketi','sanayi','ticaret','limited','anonim','subesi','sube']);
       const distinctive=text=>words(text).split(/[^A-Z0-9]+/).map(normalize).filter(t=>t.length>=4&&!generic.has(t));
@@ -281,6 +281,12 @@
     candidates=candidates.filter(c=>c.ref.sourceKind==='xml'||!candidates.some(x=>x.ref.sourceKind==='xml'&&x.ref.invoiceNo&&x.ref.invoiceNo===c.ref.invoiceNo));
     const firstDay=candidates.filter(c=>c.ref.invoiceDate===baselineDate),hasFirstDay=firstDay.length>0||candidates.some(c=>c.ref.sourceKind==='xml');
     if(firstDay.length)candidates=firstDay;else if(hasFirstDay)candidates=candidates.filter(c=>c.ref.sourceKind==='xml');
+    if(candidates.length>1&&row.branch){
+      const common=new Set(['hastane','hastanesi','hastaneleri','saglik','hizmetleri','universitesi','egitim','arastirma','uygulama','merkezi','subesi','sube','ozel','istanbul','usak','merkez','suam']);
+      const terms=words(row.branch).split(/[^A-Z0-9]+/).map(normalize).filter(token=>token.length>=4&&!common.has(token));
+      const hits=candidates.filter(candidate=>!candidate.manualOnly&&terms.some(token=>normalize(candidate.ref.title+' '+candidate.ref.address).includes(token)&&!candidates.some(other=>other!==candidate&&normalize(other.ref.title+' '+other.ref.address).includes(token))));
+      if(hits.length===1)candidates=hits;
+    }
     const exactTitle=candidates.filter(c=>c.score===1);if(exactTitle.length)candidates=exactTitle;
     if(candidates.length>1&&row.branch){
       const stop=new Set(['saglik','hizmet','hizmetleri','hastane','hastanesi','hastaneleri','ozel','universitesi','fakultesi','egitim','arastirma','uygulama','merkezi','sirketi','sanayi','ticaret','anonim','limited','subesi','sube','hbys','lisans','kira','kiralama','bakim','bedeli','bedel','merkez']);
@@ -752,7 +758,7 @@
     $('siPickWorkbook').onclick=()=>$('siWorkbookFile').click();$('siWorkbookFile').onchange=e=>{const file=e.target.files[0];e.target.value='';loadWorkbook(file);};$('siPickPdfs').onclick=()=>$('siPdfFiles').click();$('siPdfFiles').onchange=e=>{const files=[...e.target.files];e.target.value='';loadPdfs(files);};
     for(const target of page.querySelectorAll('[data-si-drop]')){for(const type of ['dragenter','dragover'])target.addEventListener(type,e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy';target.classList.add('si-dragover');}});target.addEventListener('dragleave',e=>{if(!target.contains(e.relatedTarget))target.classList.remove('si-dragover');});target.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();target.classList.remove('si-dragover');const files=[...e.dataTransfer.files];if(target.dataset.siDrop==='workbook'){if(files.length!==1){notice('Excel alanına tek bir güncel Excel bırak.',true);return;}loadWorkbook(files[0]);}else loadPdfs(files);});}
     page.addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('Files'))e.preventDefault();});page.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();notice('Dosyaları yukarıdaki Excel veya XML alanına bırak.',true);}});
-    async function sourceBytes(file){const ref=references.find(r=>r.name===file.name);if(row.amountCents!==row.sourceAmountCents)return 'Satır matrahı güncel Excel tutarıyla uyuşmuyor.';
+    async function sourceBytes(file){const ref=references.find(r=>r.name===file.name);
       if(ref?.sourceKind!=='xml')return file.arrayBuffer();return createPreviewPdf({...ref,customer:ref.title,referencePdf:ref.name,sourceRow:1,sourceKind:'xml'},{invoiceDate:ref.invoiceDate,period:ref.invoiceDate.slice(0,7)},{PDFLib:window.PDFLib,loadFonts:window.loadTurkishFonts,sourceReference:ref,sourceMode:true});}
     async function openPdf(file){if(!file){notice('Bu PDF bu cihazda bulunamadı.',true);return;}const url=URL.createObjectURL(/\.xml$/i.test(file.name)?new Blob([await sourceBytes(file)],{type:'application/pdf'}):file),a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
     $('siReferenceList').onclick=e=>{const b=e.target.closest('[data-si-pdf]');if(b)openPdf(pdfs[Number(b.dataset.siPdf)]);};$('siOpenReference').onclick=()=>openPdf(pdfs.find(f=>f.name===draft?.referencePdf));
