@@ -686,6 +686,8 @@
       const chosen=project.rows.filter(row=>!row.removed&&(!draftSelection.size||draftSelection.has(row.id))&&
         draftStates.get(period+':'+row.referenceInvoice)!=='verified'&&ready(row));
       if(!chosen.length)return;
+      const fileOrder=new Map(pdfs.map((file,index)=>[file.name,index]));
+      chosen.sort((a,b)=>fileOrder.get(a.referencePdf)-fileOrder.get(b.referencePdf));
       const pending=project.rows.filter(row=>!row.removed&&!ready(row)).length;
       const prompt=displayDate(date)+' tarihli '+chosen.length+' fatura için İzibiz taslağı hazırlansın mı?'+(pending?' Kontrol bekleyen '+pending+' satır bu işleme dahil edilmeyecek.':'');
       if(!await confirmAction('İzibiz taslaklarını kaydet',prompt,true))return;
@@ -714,6 +716,12 @@
           const sourceXml=decodeXmlBytes(await file.arrayBuffer());
           const response=await fetch('/api/izibiz/PUSULA/draft',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({sourceXml,sourceInvoice:ref.invoiceNo,customerVkn:row.vkn,issueDate:date,amountCents:source.amountCents,lineAmounts:row.lineItems.map(line=>line.amountCents),excelSsno:source.ssno,referenceSsno:ref.ssno,ssnoChangeReviewed:row.referenceManuallySelected===true,hospitalSourceApproved:!!(row.newHospital&&row.hospitalSource&&row.referenceManuallySelected&&!hospitalApprovalDue(row,date)),confirmed:true})});
           let result;try{result=await response.json();}catch{throw Error('İzibiz yanıtı alınamadı; yeniden denemeden önce taslakları kontrol edin.');}
+          if(response.status===409&&result.state==='duplicate'){
+            draftStates.set(key,'duplicate');
+            draftSelection.delete(row.id);
+            skipped++;
+            continue;
+          }
           if(!response.ok||result.state!=='verified')throw Error(result.error||'İzibiz sonucu doğrulanamadı; yeniden denemeden önce taslakları kontrol edin.');
           draftStates.set(key,'verified');
           draftSelection.delete(row.id);

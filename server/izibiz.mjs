@@ -143,7 +143,7 @@ export class IzibizConnector {
         const duplicate=cause?.duplicate===true,beforeUpload=cause?.beforeUpload===true;
         await finishDraft(this.storage,lock.key,{verified:false,duplicate,beforeUpload});
         if(beforeUpload)return json({state:'none',error:cause.message},502);
-        return json({state:duplicate?'duplicate':'unknown',uuid:lock.uuid,error:duplicate?'İzibiz’de aynı alıcı, tarih ve tutarda kayıt var. Tekrar oluşturulmadı.':'Taslak yükleme sonucu doğrulanamadı'+(cause.providerCode||'')+'. Tekrar yükleme kapalı.'},duplicate?409:502);
+        return json({state:duplicate?'duplicate':'unknown',uuid:lock.uuid,error:duplicate?cause.message:'Taslak yükleme sonucu doğrulanamadı'+(cause.providerCode||'')+'. Tekrar yükleme kapalı.'},duplicate?409:502);
       }
     }
     if(action==='list'&&method==='POST'){

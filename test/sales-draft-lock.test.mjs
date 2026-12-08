@@ -28,3 +28,16 @@ test('An uncertain upload is verified later by its original UUID without a secon
   assert.equal(await reconcileDraft(store,input,async uuid=>({verified:uuid===lock.uuid})),'verified');
   await assert.rejects(reserveDraft(store,input));
 });
+
+test('A legacy header-only rejection is rechecked, a detail-confirmed duplicate stays locked',async()=>{
+  const records=new Map(),store={get:async key=>records.get(key),put:async(key,value)=>records.set(key,value)};
+  store.transaction=fn=>fn(store);
+  const input={company:'PUSULA',period:'2026-12',sourceInvoice:'ABC2026000000001'};
+  const old=await reserveDraft(store,input);
+  await store.put(old.key,{...old,state:'duplicate'});
+  assert.equal(await draftState(store,input),'none');
+  const fresh=await reserveDraft(store,input);
+  await finishDraft(store,fresh.key,{duplicate:true});
+  assert.equal(await draftState(store,input),'duplicate');
+  await assert.rejects(reserveDraft(store,input));
+});
