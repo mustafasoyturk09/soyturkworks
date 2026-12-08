@@ -86,8 +86,8 @@
       "sha256": "bc937a7477242263402010aae265b937bad2580323e2df281814953395544965"
     },
     {
-      "file": "app/portable-template-e8a1d49b0aeadca3.json",
-      "sha256": "e8a1d49b0aeadca3ec4fa0a2918f461f41c2e91208763329da2fff874692cbee"
+      "file": "app/portable-template-8a87d9051e66a712.json",
+      "sha256": "8a87d9051e66a712c4f5279ee0ece03c017c77d230be7345b5756d67cac69056"
     },
     {
       "file": "app/runtime.js",
@@ -95,11 +95,11 @@
     },
     {
       "file": "app/sales-issue.css",
-      "sha256": "762babf77b61023609ab9eff442ca72a0f94d9902b5b8a878647419862c83514"
+      "sha256": "79ce577532182a9c3530c88ca986a259d1817bf96a7b6676e9d78b0bbdbaa59b"
     },
     {
       "file": "app/sales-issue.js",
-      "sha256": "3a2b3c110e24f0762cec8a2f5dca3f35b322313e5757b72d7c2d0b8a64e8965a"
+      "sha256": "db395057891054412e116ffb36f899c8ac3efa3fa42a959b0a7cea9473155e30"
     },
     {
       "file": "app/sfOcrCoreData.js",
@@ -311,7 +311,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "ea59c8b7948abcf2debf85a4fc4e47ed6f98af73443260eae2f74bb3950fa478"
+      "sha256": "4cd2f682bf67c5e8d25b3449744aee1176a9e860355f2d8a6127fbb779c5ade0"
     },
     {
       "file": "manifest.webmanifest",

@@ -19,6 +19,11 @@
   </section>
   <section class="si-draft-panel si-panel" aria-labelledby="siDraftTitle">
    <div class="si-draft-heading"><div><span class="si-overline">İZİBİZ · E-FATURA</span><h2 id="siDraftTitle">Taslak listesi</h2></div><span class="si-draft-badge">Yalnızca taslak</span></div>
+   <details class="si-manual-skip"><summary>İzibiz’de hazırladığım satırları listeden çıkar</summary>
+    <label for="siManualRows">Excel satır numaraları (virgülle ayır)</label>
+    <input id="siManualRows" type="text" placeholder="Örn. 2, 5, 8" autocomplete="off">
+    <button type="button" class="si-btn" id="siExcludeManual">Satırları kontrol et</button>
+   </details>
    <div id="siDraftSelection" class="si-draft-selection" aria-live="polite">Hazır fatura bekleniyor.</div>
    <div class="si-draft-actions"><p id="siDraftConnection" role="status"></p><button type="button" class="si-btn si-btn-mint" id="siCreateDraft" disabled aria-describedby="siDraftConnection">Hazır faturaların tümünü taslağa kaydet</button></div>
   </section>

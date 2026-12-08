@@ -18,7 +18,7 @@ test('A failed upload reports the provider reference without exposing its free-f
   const connector=new IzibizConnector({storage,key:Buffer.alloc(32,1).toString('base64url'),fetcher});
   await storage.put('izibiz:config:PUSULA',connector.seal('PUSULA',{username:'test',password:'test',identifier:'1111111111',revision:'test'}));
   const response=await connector.handle('PUSULA','draft','POST',body),result=await response.json();
-  assert.equal(response.status,502);assert.equal(result.state,'unknown');assert.match(result.error,/TXN-123/);assert.doesNotMatch(result.error,/private/);assert.equal(calls,3);
+  assert.equal(response.status,502);assert.equal(result.state,'unknown');assert.match(result.error,/TXN-123/);assert.doesNotMatch(result.error,/private/);assert.equal(calls,4);
 });
 
 test('Two sources with equal buyer, date and total save distinct SS orders and reject repeats',async()=>{

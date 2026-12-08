@@ -5,7 +5,7 @@ const INVOICE='https://efaturaws.izibiz.com.tr/EInvoiceWS';
 const uuidPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const parser=new XMLParser({removeNSPrefix:true,ignoreAttributes:false,parseTagValue:false});
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
-const header=session=>`<REQUEST_HEADER><SESSION_ID>${escape(session)}</SESSION_ID><APPLICATION_NAME>SoyturkWorks</APPLICATION_NAME><COMPRESSED>N</COMPRESSED></REQUEST_HEADER>`;
+const header=(session,transaction='')=>`<REQUEST_HEADER><SESSION_ID>${escape(session)}</SESSION_ID>${transaction?'<CLIENT_TXN_ID>'+escape(transaction)+'</CLIENT_TXN_ID>':''}<APPLICATION_NAME>SoyturkWorks</APPLICATION_NAME><COMPRESSED>N</COMPRESSED></REQUEST_HEADER>`;
 
 // Only expose numeric provider codes. Fault text can contain invoice or account data.
 async function request(fetcher,url,operation,fields,maxResponse=1_000_000){
@@ -141,8 +141,18 @@ export async function loadDraftOnly({username,password,xml,uuid,recipient,issueD
   }
   // Once the write may have reached the provider, its lock must survive any error.
   const content=Buffer.from(xml,'utf8').toString('base64');
-  const result=await request(fetcher,INVOICE,'LoadInvoice',header(session)+`<INVOICE><CONTENT>${content}</CONTENT></INVOICE>`);
-  if(result?.REQUEST_RETURN?.RETURN_CODE!=='0')throw Error('İzibiz taslak isteğini doğrulamadı.');
+  let result;
+  try{
+    result=await request(fetcher,INVOICE,'LoadInvoice',header(session,uuid)+`<INVOICE><CONTENT>${content}</CONTENT></INVOICE>`);
+    if(result?.REQUEST_RETURN?.RETURN_CODE!=='0')throw Error('İzibiz taslak isteğini doğrulamadı.');
+  }catch(uploadError){
+    // A failed response can arrive after the write. Query the same UUID once.
+    if(uuidPattern.test(uuid||'')){
+      const status=await verifyStatus(fetcher,session,uuid).catch(()=>null);
+      if(status?.verified)return {accepted:true,...status};
+    }
+    throw uploadError;
+  }
   const transactionId=String(result.REQUEST_RETURN.INT_TXN_ID||'');
   try{return {accepted:true,transactionId,...await verifyStatus(fetcher,session,uuid)};}
   catch{return {accepted:true,verified:false,transactionId};}

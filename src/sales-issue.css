@@ -213,3 +213,5 @@ body.sw-issue-active{background:#061524}
 #page-satis-kesme #siRosterChanges{margin:0 0 12px}
 #page-satis-kesme #siRosterList{margin:8px 0 0;padding-inline-start:20px;color:var(--si-muted);font-size:13px;overflow-wrap:anywhere}
 #page-satis-kesme #siRosterList li+li{margin-top:5px}
+
+#page-satis-kesme .si-manual-skip{margin:12px 0}#page-satis-kesme .si-manual-skip label{display:block;margin:8px 0}#page-satis-kesme .si-manual-skip input{max-width:100%;box-sizing:border-box;margin:0 8px 8px 0}

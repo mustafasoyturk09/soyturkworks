@@ -153,7 +153,7 @@
       const exclude=reason=>{const key=hospitalKey({branch,customer});if(!excluded.has(key))excluded.set(key,[]);excluded.get(key).push(reason);};
       if(kind==='unknown'){counts.unknown++;continue;}
       if(kind==='earchive'){exclude('E-Arşiv');counts.earchive++;continue;}
-      if(red(cell)){exclude('Kırmızı tutar hücresi');counts.red++;continue;}
+      if(red(cell)||[options.branch,options.customer].some(c=>Number.isInteger(c)&&red(sheet[XLSX.utils.encode_cell({r,c})]))){exclude(red(cell)?'Kırmızı tutar hücresi':'Kırmızı hastane veya unvan hücresi');counts.red++;continue;}
       const previous=prior?readAmount(sheet[XLSX.utils.encode_cell({r,c:prior.column})],XLSX):{amountCents:null,currency:'TRY'};
       if((cell?.v===undefined||cell.v==='')&&!cell?.f){if(!(previous.amountCents>0)){exclude('Dönem tutarı boş');continue;}counts.blank++;}
       const current=readAmount(cell,XLSX),{amountCents,currency,displayRounded}=current;
@@ -605,7 +605,7 @@
       const needsApproval=hospitalApprovalDue(row,project.invoiceDate);
       const blocked=['unknown','reserved','duplicate'].includes(status);
       const state=row.removed?'removed':status==='verified'?'saved':blocked?'blocked':needsApproval?'new':errors.length?'pending':delta&&!confirmed?'changed':isReady?'ready':'pending';
-      const label=({new:'Yeni satır · onay bekliyor',removed:'Silindi',saved:'İzibiz taslağı doğrulandı',blocked:status==='duplicate'?'İzibiz’de mevcut kayıt var':'Önceki işlemi İzibiz’de kontrol edin',changed:'Tutar farkı',ready:'✓ Kaynaklar doğrulandı',pending:!Number.isSafeInteger(row.amountCents)?'Excel tutarı eksik':!row.referencePdf?(row.matchReason==='no_title'?'Yeni hastane olabilir · XML gerekli':'Kaynak eşleşmesi gerekli'):'Kontrol gerekli'})[state];
+      const label=({new:'Yeni satır · onay bekliyor',removed:'Silindi',saved:'İzibiz taslağı doğrulandı',blocked:status==='duplicate'?'İzibiz’de mevcut kayıt var':'Önceki işlemi İzibiz’de kontrol edin',changed:'Tutar farkı',ready:'✓ Kaynaklar doğrulandı',pending:!Number.isSafeInteger(row.amountCents)?'Excel tutarı eksik':!row.referencePdf?(row.matchReason==='no_title'?'Önceki ayın XML’iyle eşleşmedi':'Kaynak eşleşmesi gerekli'):'Kontrol gerekli'})[state];
       const tool=(key,text,extra='')=>'<button class="si-text-btn" type="button" data-si-'+key+'="'+id+'" '+extra+'>'+text+'</button>';
       const actions=row.removed?tool('restore','Geri al'):[
         isReady&&status!=='verified'?tool('draft-select',selected?'Seçildi':'Taslağa seç','aria-pressed="'+selected+'"'):'',
@@ -689,6 +689,21 @@
       if(!data.connected)throw Error('Pusula için İzibiz bağlantısı bulunamadı.');
       return data.state;
     }
+    $('siExcludeManual').onclick=async()=>{
+      if(busy||!project.source)return;
+      const tokens=$('siManualRows').value.trim().split(/[,;\s]+/);
+      if(tokens.some(t=>!/^\d{1,5}$/.test(t)))return notice('Excel satır numaralarını virgülle ayırın.',true);
+      const numbers=new Set(tokens.map(Number));
+      const rows=project.rows.filter(row=>numbers.has(row.sourceRow));
+      if(rows.length!==numbers.size)return notice('Girilen numaralardan biri bu Excel listesinde yok. Hiçbir satır değiştirilmedi.',true);
+      const active=rows.filter(row=>!row.removed);
+      if(!active.length)return notice('Bu satırlar zaten listenin dışında.');
+      const list=active.map(row=>row.sourceRow+' · '+row.customer+' · '+money(row.amountCents)+' TL matrah').join(' / ');
+      if(!await confirmAction('İzibiz’deki kayıtlarla karşılaştır',list+' — Bu '+active.length+' satır hazırlıktan çıkarılsın mı? Silinenler bölümünden geri alabilirsiniz.'))return;
+      for(const row of active){row.removed=true;draftSelection.delete(row.id);}
+      project.removedKeys=project.rows.filter(row=>row.removed).map(deletionKey);
+      $('siManualRows').value='';save();renderRows();notice(active.length+' satır hazırlıktan çıkarıldı.');
+    };
     $('siCreateDraft').onclick=async()=>{
       if(busy||!workbook||!validDate(project.invoiceDate,project.period))return;
       const period=project.period,date=project.invoiceDate;
@@ -702,44 +717,51 @@
       if(!await confirmAction('İzibiz taslaklarını kaydet',prompt,true))return;
       setBusy(true);
       $('siCreateDraft').disabled=true;
-      let saved=0,skipped=0,currentRow=null;
+      let saved=0,skipped=0,processed=0;
+      const failures=[];
       try{
         const sheet=workbook.Sheets[chooseSheet()],fresh=importSheet(sheet,columns(sheet),window.XLSX);
         const freshByRow=new Map(fresh.rows.map(row=>[row.sourceRow,row]));
         for(const row of chosen){
-          currentRow=row;
+          processed++;
           const key=period+':'+row.referenceInvoice;
-          $('siDraftConnection').textContent=(saved+skipped+1)+' / '+chosen.length+' · '+row.customer;
-          const state=await checkDraftState(row,period);
-          draftStates.set(key,state);
-          if(state!=='none'){
-            skipped++;
+          $('siDraftConnection').textContent=processed+' / '+chosen.length+' · '+row.customer;
+          try{
+            const state=await checkDraftState(row,period);
+            draftStates.set(key,state);
+            if(state!=='none'){
+              skipped++;
+              draftSelection.delete(row.id);
+              continue;
+            }
+            const source=freshByRow.get(row.sourceRow),ref=references.find(r=>r.name===row.referencePdf),file=pdfs.find(f=>f.name===row.referencePdf);
+            if(!source||source.sourcePeriod!==project.period||source.currency!==row.currency||source.amountCents!==row.amountCents||rowIdentity(source)!==rowIdentity(row))throw Error('Seçilen dönemin Excel satırı veya tutarı değişmiş. Satış listesini tekrar hazırlayın.');
+            if(!ref||ref.sourceKind!=='xml'||!file)throw Error('Bu fatura için önceki ayın e-Fatura XML dosyasını yükleyin.');
+            const issue=xmlReviewIssue(row,ref);
+            if(issue)throw Error(issue);
+            const sourceXml=decodeXmlBytes(await file.arrayBuffer());
+            const response=await fetch('/api/izibiz/PUSULA/draft',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({sourceXml,sourceInvoice:ref.invoiceNo,customerVkn:row.vkn,issueDate:date,amountCents:source.amountCents,lineAmounts:row.lineItems.map(line=>line.amountCents),excelSsno:source.ssno,referenceSsno:ref.ssno,ssnoChangeReviewed:row.referenceManuallySelected===true,hospitalSourceApproved:!!(row.newHospital&&row.hospitalSource&&row.referenceManuallySelected&&!hospitalApprovalDue(row,date)),confirmed:true})});
+            let result;try{result=await response.json();}catch{throw Error('İzibiz yanıtı alınamadı; yeniden denemeden önce taslakları kontrol edin.');}
+            if(response.status===409&&result.state==='duplicate'){
+              draftStates.set(key,'duplicate');
+              draftSelection.delete(row.id);
+              skipped++;
+              continue;
+            }
+            if(result.state==='unknown')draftStates.set(key,'unknown');
+            if(!response.ok||result.state!=='verified')throw Error(result.error||'İzibiz sonucu doğrulanamadı; yeniden denemeden önce taslakları kontrol edin.');
+            draftStates.set(key,'verified');
             draftSelection.delete(row.id);
-            continue;
+            saved++;
+          }catch(error){
+            failures.push('Satır '+row.sourceRow+' · '+(error.message||'Sonuç doğrulanamadı.'));
           }
-          const source=freshByRow.get(row.sourceRow),ref=references.find(r=>r.name===row.referencePdf),file=pdfs.find(f=>f.name===row.referencePdf);
-          if(!source||source.sourcePeriod!==project.period||source.currency!==row.currency||source.amountCents!==row.amountCents||rowIdentity(source)!==rowIdentity(row))throw Error('Seçilen dönemin Excel satırı veya tutarı değişmiş. Satış listesini tekrar hazırlayın.');
-          if(!ref||ref.sourceKind!=='xml'||!file)throw Error('Bu fatura için önceki ayın e-Fatura XML dosyasını yükleyin.');
-          const issue=xmlReviewIssue(row,ref);
-          if(issue)throw Error(issue);
-          const sourceXml=decodeXmlBytes(await file.arrayBuffer());
-          const response=await fetch('/api/izibiz/PUSULA/draft',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({sourceXml,sourceInvoice:ref.invoiceNo,customerVkn:row.vkn,issueDate:date,amountCents:source.amountCents,lineAmounts:row.lineItems.map(line=>line.amountCents),excelSsno:source.ssno,referenceSsno:ref.ssno,ssnoChangeReviewed:row.referenceManuallySelected===true,hospitalSourceApproved:!!(row.newHospital&&row.hospitalSource&&row.referenceManuallySelected&&!hospitalApprovalDue(row,date)),confirmed:true})});
-          let result;try{result=await response.json();}catch{throw Error('İzibiz yanıtı alınamadı; yeniden denemeden önce taslakları kontrol edin.');}
-          if(response.status===409&&result.state==='duplicate'){
-            draftStates.set(key,'duplicate');
-            draftSelection.delete(row.id);
-            skipped++;
-            continue;
-          }
-          if(!response.ok||result.state!=='verified')throw Error(result.error||'İzibiz sonucu doğrulanamadı; yeniden denemeden önce taslakları kontrol edin.');
-          draftStates.set(key,'verified');
-          draftSelection.delete(row.id);
-          saved++;
         }
         draftMessage=saved+' taslak kaydedildi.'+(skipped?' Önceki kaydı veya işlemi bulunan '+skipped+' fatura atlandı.':'');
-        notice(draftMessage);
+        if(failures.length)draftMessage+=' '+failures.length+' satır kontrol bekliyor. '+failures.join(' / ');
+        notice(draftMessage,failures.length>0);
       }catch(error){
-        draftMessage=saved+' taslak kaydedildi. '+(skipped?skipped+' fatura atlandı. ':'')+(currentRow?'Excel satırı '+currentRow.sourceRow+' · '+currentRow.customer+' · ':'')+(error.message||'Taslak işlemi doğrulanamadı.')+' Toplu işlem durdu.';
+        draftMessage='Excel listesi okunamadı. '+error.message;
         notice(draftMessage,true);
       }finally{setBusy(false);}
     };
