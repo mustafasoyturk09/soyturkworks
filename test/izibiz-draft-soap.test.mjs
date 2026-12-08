@@ -26,6 +26,14 @@ test('Same-header drafts compare purchase orders, or service descriptions when n
 test('Unverifiable existing records stop the request before a draft write',async()=>{let calls=0;const fetcher=async()=>new Response(++calls===1?login:wrap('<GetInvoiceResponse><INVOICE><HEADER><RECEIVER>2222222222</RECEIVER></HEADER></INVOICE></GetInvoiceResponse>'));await assert.rejects(loadDraftOnly({...args,fetcher}));assert.equal(calls,2);});
 test('Success means verified only when Izibiz returns a draft status',async()=>{let calls=0;const fetcher=async()=>new Response(++calls===1?login:calls===2?empty:calls===3?ok:wrap('<GetInvoiceStatusResponse><INVOICE_STATUS UUID="bdbaf0ca-a65f-4a7b-9e59-8717f65e5141"><STATUS_CODE>102</STATUS_CODE></INVOICE_STATUS></GetInvoiceStatusResponse>'));const result=await loadDraftOnly({...args,uuid:'bdbaf0ca-a65f-4a7b-9e59-8717f65e5141',fetcher});assert.equal(result.verified,true);assert.equal(calls,4);});
 test('Failed draft responses are never retried',async()=>{let calls=0;const fetcher=async()=>new Response(++calls===1?login:calls===2?empty:wrap('<LoadInvoiceResponse><ERROR_TYPE><ERROR_CODE>10013</ERROR_CODE></ERROR_TYPE></LoadInvoiceResponse>'));await assert.rejects(loadDraftOnly({...args,fetcher}));assert.equal(calls,3);});
+test('Failed uploads retain only a safe provider transaction reference',async()=>{
+  for(const [reference,expected] of [['TXN-123','TXN-123'],['private account information','']]){
+    let calls=0;
+    const fetcher=async()=>new Response(++calls===1?login:calls===2?empty:wrap(`<LoadInvoiceResponse><ERROR_TYPE><ERROR_CODE>-1</ERROR_CODE><INTL_TXN_ID>${reference}</INTL_TXN_ID><ERROR_SHORT_DESC>private account information</ERROR_SHORT_DESC></ERROR_TYPE></LoadInvoiceResponse>`));
+    await assert.rejects(loadDraftOnly({...args,fetcher}),error=>error.providerCode===' (kod -1)'&&error.providerReference===expected&&!error.message.includes('private'));
+    assert.equal(calls,3);
+  }
+});
 
 test('Numbered and awaiting-number draft results are recognized only for the requested outgoing UUID',async()=>{
   const uuid='bdbaf0ca-a65f-4a7b-9e59-8717f65e5141';

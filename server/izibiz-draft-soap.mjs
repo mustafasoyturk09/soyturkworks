@@ -18,7 +18,10 @@ async function request(fetcher,url,operation,fields,maxResponse=1_000_000){
   if(!response.ok||fault||!Object.hasOwn(soap||{},key)||result?.ERROR_TYPE){
     const code=result?.ERROR_TYPE?.ERROR_CODE||detail?.RequestFault?.ERROR_CODE||detail?.REQUEST_ERROR?.ERROR_CODE||detail?.ERROR_TYPE?.ERROR_CODE;
     const suffix=/^-?\d{1,10}$/.test(code||'')?' (kod '+code+')':'';
-    throw Object.assign(Error('İzibiz işlemi doğrulanamadı.'),{providerCode:suffix});
+    const faultDetail=detail?.RequestFault||detail?.REQUEST_ERROR||detail?.ERROR_TYPE||{};
+    const transaction=String(result?.ERROR_TYPE?.INTL_TXN_ID||result?.ERROR_TYPE?.INT_TXN_ID||faultDetail.INTL_TXN_ID||faultDetail.INT_TXN_ID||'');
+    const reference=/^[A-Za-z0-9-]{1,80}$/.test(transaction)?transaction:'';
+    throw Object.assign(Error('İzibiz işlemi doğrulanamadı.'),{providerCode:suffix,providerReference:reference});
   }
   return result;
 }
