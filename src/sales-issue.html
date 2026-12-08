@@ -18,9 +18,9 @@
    <p id="siListFoot" class="si-subtle"></p>
   </section>
   <section class="si-draft-panel si-panel" aria-labelledby="siDraftTitle">
-   <div class="si-draft-heading"><div><span class="si-overline">İZİBİZ · E-FATURA</span><h2 id="siDraftTitle">Taslak listesi</h2><p>İlk denemede en fazla iki fatura seçilebilir.</p></div><span class="si-draft-badge">Yalnızca taslak</span></div>
-   <div id="siDraftSelection" class="si-draft-selection" aria-live="polite">Henüz fatura seçilmedi.</div>
-   <div class="si-draft-actions"><p id="siDraftConnection" role="status">Kontrolü tamamlanan en fazla iki faturayı seçin.</p><button type="button" class="si-btn si-btn-mint" id="siCreateDraft" disabled aria-describedby="siDraftConnection">İzibiz’e taslak kaydet</button></div>
+   <div class="si-draft-heading"><div><span class="si-overline">İZİBİZ · E-FATURA</span><h2 id="siDraftTitle">Taslak listesi</h2></div><span class="si-draft-badge">Yalnızca taslak</span></div>
+   <div id="siDraftSelection" class="si-draft-selection" aria-live="polite">Hazır fatura bekleniyor.</div>
+   <div class="si-draft-actions"><p id="siDraftConnection" role="status"></p><button type="button" class="si-btn si-btn-mint" id="siCreateDraft" disabled aria-describedby="siDraftConnection">Hazır faturaların tümünü taslağa kaydet</button></div>
   </section>
   <details class="si-backup si-panel"><summary>Çalışmayı yedekle / geri yükle</summary><p>Hazırlık bu tarayıcıda saklanır. Yedek, fatura bilgilerini içerir; kaynak Excel ve XML/PDF’leri içermez.</p><div class="si-actions"><button class="si-btn" id="siSaveBackup" type="button" disabled>Yedek indir</button><button class="si-btn" id="siRestoreBackup" type="button">Hazırlık yedeği aç</button><input type="file" id="siBackupFile" accept=".json" hidden></div></details>
   <footer class="si-footer"><span>Yalnızca İzibiz taslağı · Fatura gönderimi kapalı</span><span id="siSaveState" role="status">Dosyalarını ekleyerek başla.</span></footer>
