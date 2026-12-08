@@ -305,14 +305,17 @@
     // distinctive first name, previous Excel amount and a unique XML; never
     // infer a dental branch from an unrelated hospital or an SS NO alone.
     const commonFirst=new Set(['istanbul','ankara','izmir','turkiye','anadolu','medikal','medical','saglik','hastane','hastanesi','universitesi','egitim','hizmetleri','merkez','ozel','grup']);
-    const firstName=text=>words(text).split(/[^A-Z0-9]+/).map(normalize).find(t=>t.length>=6&&!commonFirst.has(t))||'';
+    const firstName=text=>words(text).split(/[^A-Z0-9]+/).map(normalize).find(t=>t.length>=4&&!commonFirst.has(t))||'';
     const anchor=firstName(matchTitle),branchWords=words(row.branch||''),dentalBranch=/\bDIS\b/.test(branchWords),hospitalBranch=/\bHASTANE(?:SI|LERI)?\b/.test(branchWords)&&!dentalBranch;
-    const assured=ref=>ref.sourceKind==='xml'&&Number(ref.invoiceDate.slice(8,10))>=20&&anchor&&firstName(ref.title)===anchor&&ref.currency===row.currency&&Number.isSafeInteger(row.excelPreviousAmountCents)&&ref.amountCents===row.excelPreviousAmountCents&&!row.ssno&&!(ref.ssnos||[]).length&&(!dentalBranch||/\bDIS\b/.test(words(ref.title)))&&(!hospitalBranch||!/\bDIS\b/.test(words(ref.title)));
-    const assuredRefs=eligible.filter(assured),assuredRef=assuredRefs.length===1?assuredRefs[0]:null;
+    const assured=ref=>ref.sourceKind==='xml'&&(Number(ref.invoiceDate.slice(8,10))>=20||!(/\b(?:UNIVERSITESI|FAKULTESI)\b/.test(words(matchTitle))))&&anchor&&firstName(ref.title)===anchor&&ref.currency===row.currency&&Number.isSafeInteger(row.excelPreviousAmountCents)&&ref.amountCents===row.excelPreviousAmountCents&&!row.ssno&&!(ref.ssnos||[]).length&&(!dentalBranch||/\bDIS\b/.test(words(ref.title)))&&(!hospitalBranch||!/\bDIS\b/.test(words(ref.title)));
+    const assuredRefs=eligible.filter(assured);
+    const branchTerms=words(row.branch||'').split(/[^A-Z0-9]+/).map(normalize).filter(token=>token.length>=4&&!commonFirst.has(token));
+    const addressMatches=assuredRefs.filter(ref=>branchTerms.some(token=>normalize(ref.address).includes(token)&&!assuredRefs.some(other=>other!==ref&&normalize(other.address).includes(token))));
+    const assuredRef=assuredRefs.length===1?assuredRefs[0]:addressMatches.length===1?addressMatches[0]:null;
     let selected=null,reason=!candidates.length?'no_title':!hasFirstDay?'no_baseline':'ambiguous';
     if(hasFirstDay){
       const best=candidates[0],second=candidates[1];
-      if(candidates.length===1&&assuredRef&&best.ref===assuredRef){selected=best.ref;reason='matched';}
+      if(assuredRef&&candidates.some(candidate=>candidate.ref===assuredRef)){selected=assuredRef;reason='matched';}
       if(row.ssno&&candidates.length===1&&best.ref.ssnos?.includes(row.ssno))selected=best.ref;
       if(!selected&&best&&best.score>=.94&&(!second||best.score-second.score>=.075))selected=best.ref;
       const sameIdentity=best&&candidates.every(c=>c.ref.vkn===best.ref.vkn&&normalize(c.ref.address)===normalize(best.ref.address)&&c.ref.ssno===best.ref.ssno);
@@ -395,7 +398,7 @@
     const net=ref.lineItems.reduce((s,l)=>s+(l.amountCents||0),0);if(ref.lineItems.some(l=>l.quantity===null||l.unitPrice===null||Math.abs(Math.round(l.quantity*l.unitPrice*100)-l.amountCents)>1))ref.warnings.push('XML miktar × birim fiyat ile satır tutarı farklı; iskonto / masrafı kontrol et.');if(ref.amountCents===null||net!==ref.amountCents)ref.warnings.push('XML satır toplamı ile matrah uyuşmuyor.');
     ref.sourceTotals={net:ref.amountCents,vat:kids(root,'TaxTotal').reduce((s,n)=>s+(amount(n,'TaxAmount')||0),0),withholding:kids(root,'WithholdingTaxTotal').reduce((s,n)=>s+(amount(n,'TaxAmount')||0),0),payable:amount(root,'LegalMonetaryTotal','PayableAmount')};
     ref.noteLines=ref.noteLines.flatMap(note=>{if(!/^#?YALN[ıiİI]Z\b/i.test(note.text))return [note];const parsed=parseReference([[{y:100,items:[{x:35,text:note.text.replace(/^#/,''),w:200}]}]],name);if(parsed.writtenAmountSource){ref.writtenAmountSource=parsed.writtenAmountSource;return parsed.noteLines.map(n=>({...n,source:'XML notu'}));}return [note];});
-    const t=totals({...ref,lineItems:ref.lineItems});if(!t||['net','vat','withholding','payable'].some(k=>t[k]!==ref.sourceTotals[k]))ref.warnings.push('XML resmi toplamları hesaplanan tutarlardan farklı; yeni ay kontrolü gerekli.');
+    const t=totals({...ref,lineItems:ref.lineItems}),source=ref.sourceTotals;const vatMatches=t&&(t.vat===source.vat||t.withholding>0&&t.vat===source.vat+source.withholding);if(!t||!vatMatches||['net','withholding','payable'].some(k=>t[k]!==source[k]))ref.warnings.push('XML resmi toplamları hesaplanan tutarlardan farklı; yeni ay kontrolü gerekli.');
     ref.warnings=[...new Set(ref.warnings)];return ref;
   }
   function applyReference(row,ref){
