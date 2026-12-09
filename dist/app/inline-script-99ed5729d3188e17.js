@@ -1010,7 +1010,8 @@ const COMPANY_CONFIG = {
     expenseAccountDesc: 'Bilgi İşlem Lisans Giderleri',
     cards: [
       { uiCode: '309.01.001', glCode: '309.01.001', label: '309.01.001 (4288 KK)', desc: 'Kredi Kartı' },
-      { uiCode: '309.01.003', glCode: '309.01.003', label: '309.01.003 (6298 KK)', desc: 'Kredi Kartı' }
+      { uiCode: '309.01.003', glCode: '309.01.003', label: '309.01.003 (6298 KK)', desc: 'Kredi Kartı' },
+      { uiCode: '309.01.004', glCode: '309.01.004', label: '309.01.004 (7692 KK)', desc: 'Kredi Kartı' }
     ]
   }
 };

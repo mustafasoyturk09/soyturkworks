@@ -19,7 +19,7 @@
     },
     {
       "file": "app/calculator-ui.js",
-      "sha256": "fdb0ebdf7a95f327016512b0d54842cd33854ef52355e32f8d0756dbbaebdf8b"
+      "sha256": "e2720dc3006faa931ae254fa63699eb23bb6e7e9e7352c9798adcdd7c55e81b0"
     },
     {
       "file": "app/clear-controls.css",
@@ -34,16 +34,16 @@
       "sha256": "1ac1990d75fefc9b2c216d3b8013b84aa4c75689daadf3f70fc406430d5979ab"
     },
     {
-      "file": "app/inline-script-31bf93c256d285d5.js",
-      "sha256": "31bf93c256d285d5d9909db9b81e11674419822511fc283472b61c0c96a1aabd"
-    },
-    {
       "file": "app/inline-script-53b982f70b8c9f18.js",
       "sha256": "53b982f70b8c9f183c882aea110bfdea6d26adcd6895726f2ff43d7b54399223"
     },
     {
       "file": "app/inline-script-54e63816b09f9121.js",
       "sha256": "54e63816b09f912124b455f3855bbd36d75246ce31e00847b5834033ec9b0809"
+    },
+    {
+      "file": "app/inline-script-99ed5729d3188e17.js",
+      "sha256": "99ed5729d3188e17a0eba1d90313facf52e126bd07422f8567465f880598806e"
     },
     {
       "file": "app/inline-script-b27fe8453274c010.js",
@@ -71,7 +71,7 @@
     },
     {
       "file": "app/journal.css",
-      "sha256": "5781601a9d6b6e2fcb293b7b21fa2b0f9687ca1c2e94bd8be1d45b22d1ee1a02"
+      "sha256": "4aeb0a0917e977c2befd863f9b1758c2c8e6637cbeacaa2db3b208e2d28043e7"
     },
     {
       "file": "app/mobile.css",
@@ -311,7 +311,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "4cd2f682bf67c5e8d25b3449744aee1176a9e860355f2d8a6127fbb779c5ade0"
+      "sha256": "f547cd445871fe6061bbe5bb17db7a966a81230759cf660e9fe14ac5571379da"
     },
     {
       "file": "manifest.webmanifest",
@@ -319,7 +319,7 @@
     },
     {
       "file": "portal/index.html",
-      "sha256": "3989d643e0c8f3b1ea7e98f579ebb3fe8fdb253e8515466532a932e5ffd4ac1e"
+      "sha256": "b941bd1601ce07ff4bce6550d1a637753c9958bc006ae86b4c9bc42775e421e6"
     },
     {
       "file": "portal/passkeys.js",
