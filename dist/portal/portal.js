@@ -77,7 +77,12 @@
     let assets=[];try{assets=JSON.parse(source.textContent);}catch{}source.remove();
     for(const href of assets){if(!/^\/app\/inline-(?:script|style)-[a-f0-9]{16}\.(?:js|css)$/.test(href))continue;const link=document.createElement('link');link.rel='prefetch';link.href=href;link.as=href.endsWith('.css')?'style':'script';document.head.append(link);}
   }
-  function companies(){template('companiesTemplate');renderCompanies();prefetchWorkspace();$('archiveButton').onclick=()=>{renderArchive();$('archiveDialog').showModal();};}
+  function companies(){template('companiesTemplate');renderCompanies();prefetchWorkspace();$('archiveButton').onclick=()=>{renderArchive();$('archiveDialog').showModal();};
+    const account=$('topActions').querySelector('a[href="/account"]'),logout=$('logout');
+    account.classList.add('companies-account-action');logout.classList.add('companies-logout-action');
+    account.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>');
+    logout.replaceChildren();logout.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>');logout.append('\u00c7\u0131k\u0131\u015f Yap');
+  }
   function renderArchive(){const list=$('archiveList');list.replaceChildren();const archived=state.companies.filter(c=>c.deleted);if(!archived.length)list.textContent='Kaldırılan firma yok.';archived.forEach(company=>{const row=document.createElement('div');row.className='archive-row';const name=document.createElement('span');name.textContent=company.name;const restore=document.createElement('button');restore.type='button';restore.textContent='Geri getir';restore.onclick=()=>busy(restore,()=>updateCompany(company,{active:true,deleted:false}));row.append(name,restore);list.append(row);});}
   async function account(){
     template('accountTemplate');$('accountUsername').textContent=state.account.username;$('accountEmail').textContent=state.account.recoveryEmail;

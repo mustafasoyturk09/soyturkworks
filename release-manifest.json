@@ -1,5 +1,5 @@
 {
-  "version": 221,
+  "version": 222,
   "files": [
     {
       "file": "404.html",
@@ -319,7 +319,7 @@
     },
     {
       "file": "portal/index.html",
-      "sha256": "b941bd1601ce07ff4bce6550d1a637753c9958bc006ae86b4c9bc42775e421e6"
+      "sha256": "ef4939469246801486bcd8e2dbf737d88b6277c7758135908fc7034fabcb1218"
     },
     {
       "file": "portal/passkeys.js",
@@ -327,11 +327,11 @@
     },
     {
       "file": "portal/portal.css",
-      "sha256": "1292608c1dc379d662256cfc276498af55b00c060102e527983f83272c5b381e"
+      "sha256": "c414348b4b2d051bde5e1cdf574f9de92b30069f388a7590dc86945c8ceaa1fe"
     },
     {
       "file": "portal/portal.js",
-      "sha256": "0615e9fac620c65ffb653202ee986096963c7dadfad0804a75c1b43ab8b15e9d"
+      "sha256": "15f3d876a46e579a8010a3ed0d4a5c81015bf13b8e904f6117a81a79973b5de7"
     },
     {
       "file": "push-sw.js",
