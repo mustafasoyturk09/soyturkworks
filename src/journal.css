@@ -295,5 +295,7 @@
 #page-yevmiye .mah-tbl .acc.ind .ind-code {position:absolute;left:20%;white-space:nowrap}
 
 /* Move only the requested descriptions inside their existing cells. */
-#page-yevmiye .mah-tbl :is(#kdvLblVat,#kdvLblGider) {text-align:left !important}
+#page-yevmiye .mah-tbl :is(#kdvLblVat,#kdvLblGider) {text-align:left !important;text-indent:-4px}
 #page-yevmiye .mah-tbl tr:has(#kdvKdv2) .lbltxt {position:relative;left:7px}
+
+#page-yevmiye .mah-tbl #kdvLblKart {position:relative;left:3px}

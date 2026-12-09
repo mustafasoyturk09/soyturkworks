@@ -71,7 +71,7 @@
     },
     {
       "file": "app/journal.css",
-      "sha256": "4d32924b87d61fada8ebf8b98cfa95b2183b73fd7f00db16ab0d081aa241684b"
+      "sha256": "2cdd4ffa24583d6411148f4949415dd7735673b8b7c35c3454996a9cca1a5ae5"
     },
     {
       "file": "app/mobile.css",
@@ -311,7 +311,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "b85de3d7baf5b83da88e85995165b3f661591c28e6bbc46b2fe31db4c816b250"
+      "sha256": "873b9f1ece117ba285f8ab6445d447155807cf06eb4ce13e20b04515c79f7574"
     },
     {
       "file": "manifest.webmanifest",
