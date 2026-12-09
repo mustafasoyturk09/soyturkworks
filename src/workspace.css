@@ -13,13 +13,15 @@ body:has(#swFollowSubmenu:not([hidden]))>aside{overflow-y:auto}
 
 @media(max-width:480px){.sw-company-picker{padding:20px 12px}.sw-company-picker h2{font-size:19px}}
 
-/* Account controls remain available at the foot of the shared sidebar. */
-body > aside .sidebar-foot {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:18px 2px 6px}
-body > aside .sidebar-foot > :is(.sw-account-action,.sw-logout-action) {box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:10px 13px;border:1px solid var(--action-border);border-radius:10px;background:linear-gradient(135deg,var(--action-bg),#152637);color:var(--action-text);box-shadow:0 0 16px var(--action-glow),inset 0 1px #ffffff18;font:600 12px/1.3 Arial,sans-serif;text-align:left;text-decoration:none;cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s,transform .2s}
-body > aside .sidebar-foot > .sw-account-action {--action-border:#91b9a388;--action-bg:#668d7650;--action-text:#e3f1e7;--action-glow:#8ebda64d}
-body > aside .sidebar-foot > .sw-logout-action {--action-border:#c9d2d988;--action-bg:#aebac34a;--action-text:#f0f3f5;--action-glow:#ced9e14a}
-body > aside .sidebar-foot > :is(.sw-account-action,.sw-logout-action)::before {display:grid;place-items:center;flex:none;width:25px;height:25px;border:1px solid var(--action-border);border-radius:7px;background:#ffffff0d;font:15px/1 Arial,sans-serif}
-body > aside .sidebar-foot > .sw-account-action::before {content:'\25ce'}
-body > aside .sidebar-foot > .sw-logout-action::before {content:'\2197'}
-body > aside .sidebar-foot > :is(.sw-account-action,.sw-logout-action):is(:hover,:focus-visible) {border-color:var(--action-text);box-shadow:0 0 25px var(--action-glow),0 0 34px var(--action-glow),inset 0 0 16px var(--action-glow);transform:translateY(-1px);outline:none}
+/* Workspace sidebar account and logout actions. */
+body > aside .sidebar-foot {display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px 2px 6px;overflow:visible}
+body > aside .sidebar-foot > :is(.sw-account-action,.sw-logout-action) {box-sizing:border-box;display:inline-flex;align-items:center;justify-content:flex-start;width:fit-content;height:42px;min-height:42px;padding:0 14px;gap:10px;border-radius:24px;font-family:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;text-decoration:none;transition:box-shadow 300ms ease,border-color 300ms ease,color 300ms ease,transform 300ms ease}
+body > aside .sidebar-foot > .sw-account-action {color:#A6AFB9;border:1px solid rgba(166,175,185,.48);background:radial-gradient(ellipse at 15% 100%,rgba(166,175,185,.22),#141A24 75%);box-shadow:0 0 14px rgba(166,175,185,.17),inset 0 0 12px rgba(166,175,185,.07)}
+body > aside .sidebar-foot > .sw-logout-action {color:#D6AD7D;border:1px solid rgba(214,173,125,.48);background:radial-gradient(ellipse at 15% 100%,rgba(214,173,125,.22),#141A24 75%);box-shadow:0 0 14px rgba(214,173,125,.17),inset 0 0 12px rgba(214,173,125,.07)}
+body > aside .sidebar-foot > :is(.sw-account-action,.sw-logout-action) svg {width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+body > aside .sidebar-foot > .sw-account-action:is(:hover,:focus-visible) {color:#fff;border-color:#A6AFB9;box-shadow:0 0 12px rgba(166,175,185,.65),0 0 30px rgba(166,175,185,.36),0 0 45px rgba(166,175,185,.16),inset 0 0 20px rgba(166,175,185,.16);transform:translateY(-2px)}
+body > aside .sidebar-foot > .sw-logout-action:is(:hover,:focus-visible) {color:#fff;border-color:#D6AD7D;box-shadow:0 0 12px rgba(214,173,125,.65),0 0 30px rgba(214,173,125,.36),0 0 45px rgba(214,173,125,.16),inset 0 0 20px rgba(214,173,125,.16);transform:translateY(-2px)}
+body > aside .sidebar-foot > :is(.sw-account-action,.sw-logout-action):active {transform:scale(.98)}
+:is([data-theme="light"],.light-theme) > aside .sidebar-foot > .sw-account-action {color:#59636F;background:radial-gradient(ellipse at 15% 100%,rgba(166,175,185,.2),#f5f7f9 75%);box-shadow:0 0 12px rgba(166,175,185,.14),inset 0 0 12px rgba(166,175,185,.07)}
+:is([data-theme="light"],.light-theme) > aside .sidebar-foot > .sw-logout-action {color:#926332;background:radial-gradient(ellipse at 15% 100%,rgba(214,173,125,.2),#faf7f3 75%);box-shadow:0 0 12px rgba(214,173,125,.14),inset 0 0 12px rgba(214,173,125,.07)}
 @media (prefers-reduced-motion:reduce) {body > aside .sidebar-foot > :is(.sw-account-action,.sw-logout-action) {transition:none}}

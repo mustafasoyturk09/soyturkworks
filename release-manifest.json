@@ -86,8 +86,8 @@
       "sha256": "bc937a7477242263402010aae265b937bad2580323e2df281814953395544965"
     },
     {
-      "file": "app/portable-template-b7073a46f0ca1cdb.json",
-      "sha256": "b7073a46f0ca1cdbdc201b74c1525c437facd0ed176becc98dc90e066e937976"
+      "file": "app/portable-template-dd81cfaa29d94631.json",
+      "sha256": "dd81cfaa29d94631ec2e3449cf1708bbf22bf1ef28d113a3bae2958e7a037e70"
     },
     {
       "file": "app/runtime.js",
@@ -119,11 +119,11 @@
     },
     {
       "file": "app/workspace.css",
-      "sha256": "e10d16c2baa1e9a73b32517f33a7deccf82495c575ec6792b4afcc8228f2d99d"
+      "sha256": "2d45ec472fb61460f0518790a602e900d2777e2b010524ccd67590bedbb15fcc"
     },
     {
       "file": "app/workspace.js",
-      "sha256": "ed77678b1b17cdb0c9fdc686f2e386f662b36512a36856caebdf52b7518fa979"
+      "sha256": "62423c6674d17752149fc24e9a59bf685d5e64fb0c6c75854db332301fa0b5ef"
     },
     {
       "file": "assets/brand/apple-touch-icon.png",
@@ -311,7 +311,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "ea8a6e5627092bb076c27ec46c6c8ec25a1f7fd77e37048da77f0047aa745a5f"
+      "sha256": "284beefcb888875710df4fb2f72694d5a23454e2b0a0487a27202915743fe1a8"
     },
     {
       "file": "manifest.webmanifest",
@@ -319,7 +319,7 @@
     },
     {
       "file": "portal/index.html",
-      "sha256": "ef4939469246801486bcd8e2dbf737d88b6277c7758135908fc7034fabcb1218"
+      "sha256": "b941bd1601ce07ff4bce6550d1a637753c9958bc006ae86b4c9bc42775e421e6"
     },
     {
       "file": "portal/passkeys.js",
@@ -327,11 +327,11 @@
     },
     {
       "file": "portal/portal.css",
-      "sha256": "c414348b4b2d051bde5e1cdf574f9de92b30069f388a7590dc86945c8ceaa1fe"
+      "sha256": "1292608c1dc379d662256cfc276498af55b00c060102e527983f83272c5b381e"
     },
     {
       "file": "portal/portal.js",
-      "sha256": "15f3d876a46e579a8010a3ed0d4a5c81015bf13b8e904f6117a81a79973b5de7"
+      "sha256": "0615e9fac620c65ffb653202ee986096963c7dadfad0804a75c1b43ab8b15e9d"
     },
     {
       "file": "push-sw.js",

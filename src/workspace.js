@@ -58,7 +58,7 @@
       const title=document.createElement('strong');title.textContent=names[companyId];
       box.append(label,title);
       aside.querySelector('nav')?.before(box);
-      const foot=aside.querySelector('.sidebar-foot');if(foot&&window.SW_CONTEXT){const account=document.createElement('a');account.href='/account';account.className='sw-account-action';account.textContent='Hesabım';const out=document.createElement('button');out.type='button';out.className='sw-logout-action';out.textContent='Çıkış yap';out.onclick=logout;foot.append(account,out);}
+      const foot=aside.querySelector('.sidebar-foot');if(foot&&window.SW_CONTEXT){const account=document.createElement('a');account.href='/account';account.className='sw-account-action';account.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>Hesabım';const out=document.createElement('button');out.type='button';out.className='sw-logout-action';out.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>Çıkış Yap';out.onclick=logout;foot.append(account,out);}
     }
     document.querySelector('.brand-mark')?.addEventListener('click',()=>{if(window.SW_CONTEXT)location.href='/companies';});
     function restrictSelectors(){
