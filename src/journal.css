@@ -299,3 +299,6 @@
 #page-yevmiye .mah-tbl tr:has(#kdvKdv2) .lbltxt {position:relative;left:7px}
 
 #page-yevmiye .mah-tbl #kdvLblKart {position:relative;left:3px}
+
+/* Highlight the current Kendine Iyi Bak company in the journal header. */
+body[data-workspace="KIB"] #page-yevmiye #fcCompanySeg button[data-company="KIB"] {background:#703451;color:#fff;border-color:#c784aa;box-shadow:0 0 18px #c36a9b88;opacity:1}
