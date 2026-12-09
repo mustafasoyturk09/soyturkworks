@@ -19,7 +19,7 @@
     },
     {
       "file": "app/calculator-ui.js",
-      "sha256": "e2720dc3006faa931ae254fa63699eb23bb6e7e9e7352c9798adcdd7c55e81b0"
+      "sha256": "1e2f8906831b171f4fe3a3fc2cf035327b66c4c094de217f8827b0457d03cfa6"
     },
     {
       "file": "app/clear-controls.css",
@@ -71,7 +71,7 @@
     },
     {
       "file": "app/journal.css",
-      "sha256": "4aeb0a0917e977c2befd863f9b1758c2c8e6637cbeacaa2db3b208e2d28043e7"
+      "sha256": "a92d03db3023d3ec72221f77e20fe2ce0cf40b0702e9f24e43612276e54fa31b"
     },
     {
       "file": "app/mobile.css",
@@ -311,7 +311,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "f547cd445871fe6061bbe5bb17db7a966a81230759cf660e9fe14ac5571379da"
+      "sha256": "6c497e4dacb131c97b6f907ae7f1684e9571c4df02ada340830a4bfad5c136ac"
     },
     {
       "file": "manifest.webmanifest",

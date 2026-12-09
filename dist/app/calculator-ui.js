@@ -39,6 +39,7 @@
   function cardVisual(number, mixed){
     const visual=document.createElement('span');
     visual.className='yj-bank-card';
+    visual.dataset.card=number;
     visual.setAttribute('aria-hidden','true');
     visual.dataset.bank=number==='3915'?'akbank':number==='7692'?'card7692':['4288','6298','9190'].includes(number)?'isbank':mixed?'mixed':'other';
     const bank=document.createElement('span');bank.className='yj-bank-name';

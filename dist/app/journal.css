@@ -228,8 +228,9 @@
 #page-yevmiye .yj-bank-card {box-sizing:border-box;position:relative;display:flex;flex-direction:column;justify-content:space-between;width:104px;height:64px;padding:7px 8px;border:1px solid #ffffff54;border-radius:8px;overflow:hidden;color:white;background:linear-gradient(135deg,#687a91,#263750 60%,#15243b);box-shadow:0 4px 12px #0005;transition:box-shadow .18s,transform .18s}
 #page-yevmiye .yj-bank-card::before {content:'';position:absolute;inset:0;background:linear-gradient(115deg,#ffffff2b,transparent 40%,#ffffff0a 65%,transparent);pointer-events:none}
 #page-yevmiye .yj-bank-card[data-bank=akbank] {background:linear-gradient(135deg,#d72436,#8b1022 70%,#510b1a)}
-#page-yevmiye .yj-bank-card[data-bank=isbank],
-#page-yevmiye .yj-bank-card[data-bank=card7692] {background:linear-gradient(135deg,#1688c5,#07558d 60%,#06345f)}
+#page-yevmiye .yj-bank-card[data-bank=isbank] {background:linear-gradient(135deg,#1688c5,#07558d 60%,#06345f)}
+#page-yevmiye .yj-bank-card[data-card="6298"] {background:linear-gradient(135deg,#159f83,#08735d 60%,#064639)}
+#page-yevmiye .yj-bank-card[data-bank=card7692] {background:linear-gradient(135deg,#9c69cb,#6d3d9d 60%,#39205e)}
 #page-yevmiye .yj-bank-card[data-bank=mixed] {background:linear-gradient(135deg,#90744c,#43405d 52%,#1c4157)}
 #page-yevmiye .yj-picker-option:is(:hover,:focus-visible) .yj-bank-card {box-shadow:0 0 18px color-mix(in srgb,var(--option-accent) 65%,transparent),0 5px 12px #0006;transform:translateY(-1px)}
 #page-yevmiye .yj-bank-name {position:relative;align-self:flex-end;font:700 8px/1 Arial,sans-serif;letter-spacing:.01em}
