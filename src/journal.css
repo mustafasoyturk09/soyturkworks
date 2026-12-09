@@ -288,3 +288,6 @@
 #page-yevmiye .yj-picker-reset:hover {color:#fff;text-decoration:underline}
 
 #page-yevmiye .yj-bank-card[data-bank=mixed] .yj-bank-digits {font-size:6px;letter-spacing:0}
+
+/* Align the KDV account code without moving its label or amount. */
+#page-yevmiye .mah-tbl tr:has(#kdvKdv2) .ind-code {position:relative;left:5px}
