@@ -15,13 +15,15 @@ body:has(#swFollowSubmenu:not([hidden]))>aside{overflow-y:auto}
 
 /* Workspace sidebar account and logout actions. */
 body > aside .sidebar-foot {display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px 2px 6px;overflow:visible}
-body > aside .sidebar-foot > :is(.sw-account-action,.sw-logout-action) {box-sizing:border-box;display:inline-flex;align-items:center;justify-content:flex-start;width:fit-content;height:42px;min-height:42px;padding:0 14px;gap:10px;border-radius:24px;font-family:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;text-decoration:none;transition:box-shadow 300ms ease,border-color 300ms ease,color 300ms ease,transform 300ms ease}
+body > aside .sidebar-foot > :is(.sw-account-action,.sw-logout-action) {box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:fit-content;height:36px;min-height:36px;padding:0 11px;gap:7px;border-radius:24px;font-family:inherit;font-size:11.5px;line-height:1;font-weight:600;white-space:nowrap;cursor:pointer;text-decoration:none;transition:box-shadow 300ms ease,border-color 300ms ease,color 300ms ease,transform 300ms ease}
 body > aside .sidebar-foot > .sw-account-action {color:#A6AFB9;border:1px solid rgba(166,175,185,.48);background:radial-gradient(ellipse at 15% 100%,rgba(166,175,185,.22),#141A24 75%);box-shadow:0 0 14px rgba(166,175,185,.17),inset 0 0 12px rgba(166,175,185,.07)}
 body > aside .sidebar-foot > .sw-logout-action {color:#D6AD7D;border:1px solid rgba(214,173,125,.48);background:radial-gradient(ellipse at 15% 100%,rgba(214,173,125,.22),#141A24 75%);box-shadow:0 0 14px rgba(214,173,125,.17),inset 0 0 12px rgba(214,173,125,.07)}
-body > aside .sidebar-foot > :is(.sw-account-action,.sw-logout-action) svg {width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+body > aside .sidebar-foot > :is(.sw-account-action,.sw-logout-action) svg {width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 body > aside .sidebar-foot > .sw-account-action:is(:hover,:focus-visible) {color:#fff;border-color:#A6AFB9;box-shadow:0 0 12px rgba(166,175,185,.65),0 0 30px rgba(166,175,185,.36),0 0 45px rgba(166,175,185,.16),inset 0 0 20px rgba(166,175,185,.16);transform:translateY(-2px)}
 body > aside .sidebar-foot > .sw-logout-action:is(:hover,:focus-visible) {color:#fff;border-color:#D6AD7D;box-shadow:0 0 12px rgba(214,173,125,.65),0 0 30px rgba(214,173,125,.36),0 0 45px rgba(214,173,125,.16),inset 0 0 20px rgba(214,173,125,.16);transform:translateY(-2px)}
 body > aside .sidebar-foot > :is(.sw-account-action,.sw-logout-action):active {transform:scale(.98)}
 :is([data-theme="light"],.light-theme) > aside .sidebar-foot > .sw-account-action {color:#59636F;background:radial-gradient(ellipse at 15% 100%,rgba(166,175,185,.2),#f5f7f9 75%);box-shadow:0 0 12px rgba(166,175,185,.14),inset 0 0 12px rgba(166,175,185,.07)}
 :is([data-theme="light"],.light-theme) > aside .sidebar-foot > .sw-logout-action {color:#926332;background:radial-gradient(ellipse at 15% 100%,rgba(214,173,125,.2),#faf7f3 75%);box-shadow:0 0 12px rgba(214,173,125,.14),inset 0 0 12px rgba(214,173,125,.07)}
 @media (prefers-reduced-motion:reduce) {body > aside .sidebar-foot > :is(.sw-account-action,.sw-logout-action) {transition:none}}
+
+@media(max-width:1024px) {body > aside .sidebar-foot > :is(.sw-account-action,.sw-logout-action) {height:40px;min-height:40px}}
