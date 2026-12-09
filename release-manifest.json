@@ -86,8 +86,8 @@
       "sha256": "bc937a7477242263402010aae265b937bad2580323e2df281814953395544965"
     },
     {
-      "file": "app/portable-template-625be18a08b8ee60.json",
-      "sha256": "625be18a08b8ee607c3784817ac360b94b53c5fbefa84c1ba9fc24181cd5ab8f"
+      "file": "app/portable-template-65f592db75ea0e55.json",
+      "sha256": "65f592db75ea0e55c6834bd010533b77714afcdb0c2776fc1d269f03fc0625d6"
     },
     {
       "file": "app/runtime.js",
@@ -119,7 +119,7 @@
     },
     {
       "file": "app/workspace.css",
-      "sha256": "ec0f032d2c6a40c3113e3ed7a42435f6e2504a63b0de8ce5a26015b58364ab9d"
+      "sha256": "e24c5dd065534152a27a4e91620cc46a334a351875fff1a2c0694e5b92dad7ae"
     },
     {
       "file": "app/workspace.js",
@@ -311,7 +311,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "820b65cb0f6b1d6846ef666a7f2e41cfe2c072fb98586b446d2e4d448174a7ab"
+      "sha256": "7e98f96ed1a69333deb26a44c2d48e9631db727f23616eeef77d35f38f0fd5fc"
     },
     {
       "file": "manifest.webmanifest",
