@@ -289,5 +289,7 @@
 
 #page-yevmiye .yj-bank-card[data-bank=mixed] .yj-bank-digits {font-size:6px;letter-spacing:0}
 
-/* Align the KDV account code without moving its label or amount. */
-#page-yevmiye .mah-tbl tr:has(#kdvKdv2) .ind-code {position:relative;left:5px}
+/* Reserve the existing text width while aligning the three credit account codes. */
+#page-yevmiye .mah-tbl .acc.ind {position:relative}
+#page-yevmiye .mah-tbl .acc.ind::before {content:"000.00.000";display:inline-block;visibility:hidden}
+#page-yevmiye .mah-tbl .acc.ind .ind-code {position:absolute;left:20%;white-space:nowrap}
