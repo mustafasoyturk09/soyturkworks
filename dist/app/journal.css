@@ -293,3 +293,7 @@
 #page-yevmiye .mah-tbl .acc.ind {position:relative}
 #page-yevmiye .mah-tbl .acc.ind::before {content:"000.00.000";display:inline-block;visibility:hidden}
 #page-yevmiye .mah-tbl .acc.ind .ind-code {position:absolute;left:20%;white-space:nowrap}
+
+/* Move only the requested descriptions inside their existing cells. */
+#page-yevmiye .mah-tbl :is(#kdvLblVat,#kdvLblGider) {text-align:left !important}
+#page-yevmiye .mah-tbl tr:has(#kdvKdv2) .lbltxt {position:relative;left:7px}
