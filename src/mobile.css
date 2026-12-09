@@ -214,7 +214,7 @@ html { -webkit-text-size-adjust: 100%; }
   body > aside .brand-sub { margin: 4px 0 8px 44px; font-size: 9px; }
   body > aside .nav-label { margin-top: 6px; }
   body > aside .nav-item { min-height: 40px; padding-top: 7px; padding-bottom: 7px; }
-  body > aside .nav-item.disabled, body > aside .sidebar-foot { display: none; }
+  body > aside .nav-item.disabled { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

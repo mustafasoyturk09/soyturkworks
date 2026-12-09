@@ -58,7 +58,7 @@
       const title=document.createElement('strong');title.textContent=names[companyId];
       box.append(label,title);
       aside.querySelector('nav')?.before(box);
-      const foot=aside.querySelector('.sidebar-foot');if(foot){const legacy=document.createElement('button');legacy.type='button';legacy.textContent='Eski yerel kayıtları aktar';legacy.onclick=legacyDialog;foot.append(legacy);if(window.SW_CONTEXT){const account=document.createElement('a');account.href='/account';account.textContent='Hesabım';const out=document.createElement('button');out.type='button';out.textContent='Çıkış yap';out.onclick=logout;foot.append(account,out);}}
+      const foot=aside.querySelector('.sidebar-foot');if(foot&&window.SW_CONTEXT){const account=document.createElement('a');account.href='/account';account.className='sw-account-action';account.textContent='Hesabım';const out=document.createElement('button');out.type='button';out.className='sw-logout-action';out.textContent='Çıkış yap';out.onclick=logout;foot.append(account,out);}
     }
     document.querySelector('.brand-mark')?.addEventListener('click',()=>{if(window.SW_CONTEXT)location.href='/companies';});
     function restrictSelectors(){
