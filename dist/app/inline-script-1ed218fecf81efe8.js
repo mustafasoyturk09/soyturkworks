@@ -375,7 +375,7 @@ function setupDropzone(dzId, inputId, handler){
   dz.setAttribute('role','button');
   dz.tabIndex = 0;
   dz.setAttribute('aria-label',dz.querySelector('.dz-text').textContent);
-  dz.addEventListener('click', e=>{ if(e.target!==input) input.click(); });
+  dz.addEventListener('click', e=>{ if(e.target!==input&&!e.target.closest?.('.pusula-excel-preview')) input.click(); });
   dz.addEventListener('keydown', e=>{
     if(e.target===dz && (e.key==='Enter' || e.key===' ')){ e.preventDefault(); input.click(); }
   });
@@ -385,25 +385,28 @@ function setupDropzone(dzId, inputId, handler){
   dz.addEventListener('drop', e=>{ if(e.dataTransfer.files[0]) handler(e.dataTransfer.files[0]); });
 }
 
-// Yalnızca görünen birkaç hücreyi kullan; dosya içeriğini önizleme için tekrar işleme.
-function pusulaExcelPreview(sheet, fileName, stepId){
+// Büyük dosyalarda yalnızca kaydırılan görünümdeki hücreler çizilir.
+let pusulaRawPreview=null;
+function pusulaExcelPreview(sheet, fileName, stepId, filteredRows){
   if(window.SWWorkspace.companyId!=='PUSULA')return;
   const step=document.getElementById(stepId),drop=step?.querySelector('.dropzone');
-  if(!drop||!sheet||!sheet['!ref'])return;
+  if(!drop||(!filteredRows&&(!sheet||!sheet['!ref'])))return;
   try{
-    const range=XLSX.utils.decode_range(sheet['!ref']),preview=document.createElement('div');
-    preview.className='pusula-excel-preview';preview.setAttribute('aria-hidden','true');
+    const range=filteredRows?null:XLSX.utils.decode_range(sheet['!ref']),preview=document.createElement('div');
+    const columns=filteredRows?7:range.e.c-range.s.c+1,rows=filteredRows?filteredRows.length+1:range.e.r-range.s.r+1;
+    const headers=['Fatura No','Tarih','Unvan','Tip','Tutar','Birim','Yanıt'];
+    preview.className='pusula-excel-preview';
     const bar=document.createElement('div');bar.className='pusula-excel-preview-bar';
     const symbol=document.createElement('span');symbol.className='pusula-excel-preview-symbol';symbol.textContent='X';
-    const title=document.createElement('span');title.className='pusula-excel-preview-title';title.textContent=(stepId==='step1'?'İşlenmiş Excel':'Yeni Excel')+' · '+fileName;
-    const hint=document.createElement('span');hint.className='pusula-excel-preview-hint';hint.textContent='Değiştir';bar.append(symbol,title,hint);preview.append(bar);
-    const table=document.createElement('table');table.className='pusula-excel-preview-grid';const body=document.createElement('tbody');
-    const columns=Math.min(7,Math.max(1,range.e.c-range.s.c+1)),rows=Math.min(6,Math.max(1,range.e.r-range.s.r+1));
-    for(let row=0;row<rows;row++){const tr=document.createElement('tr');for(let col=0;col<columns;col++){const td=document.createElement(row===0?'th':'td'),cell=sheet[XLSX.utils.encode_cell({r:range.s.r+row,c:range.s.c+col})];if(cell){let value;try{value=XLSX.utils.format_cell(cell);}catch{value=cell.v??'';}td.textContent=String(value??'').slice(0,90);}tr.append(td);}body.append(tr);}
-    table.append(body);preview.append(table);drop.querySelector('.pusula-excel-preview')?.remove();drop.append(preview);step.classList.add('has-pusula-preview');
+    const title=document.createElement('span');title.className='pusula-excel-preview-title';title.textContent=(filteredRows?'Yeni Gelenler':stepId==='step1'?'İşlenmiş Excel':'Ham Excel')+' · '+fileName;
+    const change=document.createElement('button');change.type='button';change.className='pusula-excel-preview-hint';change.textContent='Değiştir';change.addEventListener('click',e=>{e.stopPropagation();drop.querySelector('input[type="file"]').click();});bar.append(symbol,title,change);preview.append(bar);
+    const viewport=document.createElement('div');viewport.className='pusula-excel-preview-scroll';viewport.tabIndex=0;viewport.setAttribute('aria-label',(filteredRows?'Yeni gelenlerin':'Excel dosyasının')+' kaydırılabilir önizlemesi');
+    const canvas=document.createElement('div');canvas.className='pusula-excel-preview-canvas';canvas.style.width=Math.max(1,columns)*112+'px';canvas.style.height=Math.max(1,rows)*22+'px';viewport.append(canvas);preview.append(viewport);
+    function draw(){const top=Math.max(0,Math.floor(viewport.scrollTop/22)-1),bottom=Math.min(rows,top+Math.ceil(viewport.clientHeight/22)+3),left=Math.max(0,Math.floor(viewport.scrollLeft/112)-1),right=Math.min(columns,left+Math.ceil(viewport.clientWidth/112)+3),fragment=document.createDocumentFragment();for(let r=top;r<bottom;r++)for(let c=left;c<right;c++){const el=document.createElement('div');el.className='pusula-excel-cell'+(r===0?' is-header':'');el.style.left=c*112+'px';el.style.top=r*22+'px';let value='';if(filteredRows){if(r===0)value=headers[c];else{const item=filteredRows[r-1];value=[item.fatno,item.tarih,item.unvan,item.tip,Number(item.tutar).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}),item.birim,item.yanit][c];}}else{const cell=sheet[XLSX.utils.encode_cell({r:range.s.r+r,c:range.s.c+c})];if(cell){try{value=XLSX.utils.format_cell(cell);}catch{value=cell.v??'';}}}el.textContent=String(value??'').slice(0,150);fragment.append(el);}canvas.replaceChildren(fragment);}
+    viewport.addEventListener('scroll',draw,{passive:true});const old=drop.querySelector('.pusula-excel-preview');old?._resizeObserver?.disconnect();old?.remove();drop.append(preview);step.classList.add('has-pusula-preview');preview.dataset.fileName=fileName;if(typeof ResizeObserver!=='undefined'){preview._resizeObserver=new ResizeObserver(draw);preview._resizeObserver.observe(viewport);}draw();
   }catch(error){console.warn('Excel önizlemesi oluşturulamadı:',error);}
 }
-function pusulaClearExcelPreview(stepId){const step=document.getElementById(stepId);step?.querySelector('.pusula-excel-preview')?.remove();step?.classList.remove('has-pusula-preview');}
+function pusulaClearExcelPreview(stepId){const step=document.getElementById(stepId),preview=step?.querySelector('.pusula-excel-preview');preview?._resizeObserver?.disconnect();preview?.remove();step?.classList.remove('has-pusula-preview');}
 
 // ADIM 1: ESKİ (önceden işlenmiş) Excel — içindeki tüm fatura no'ları "işlenmiş" listesi yap
 setupDropzone('dz1','file1', file=>{
@@ -434,6 +437,7 @@ setupDropzone('dz1','file1', file=>{
 
       // yeni ham zaten yüklüyse yeniden eşleştir
       if(parsedRows.length){ applyMatching(); buildLedgerTable(); }
+      if(pusulaRawPreview)pusulaExcelPreview(pusulaRawPreview.sheet,pusulaRawPreview.fileName,'step2');
       pusulaExcelPreview(wb.Sheets[wb.SheetNames[0]],file.name,'step1');
       toast(`Eski dosya okundu: ${list.length} işlenmiş fatura.`);
     }catch(err){
@@ -561,6 +565,7 @@ setupDropzone('dz2','file2', file=>{
     document.getElementById('file2chip').innerHTML='';
     efaturaUploads.raw.token++;efaturaUploads.raw.loading=false;efaturaUploads.raw.error='';
     pusulaClearExcelPreview('step2');
+    pusulaRawPreview=null;
     parsedRows = [];
     document.getElementById('summaryRow').style.display='none';
     document.getElementById('titleEdit').style.display='none';
@@ -588,7 +593,7 @@ setupDropzone('dz2','file2', file=>{
       const gridRaw  = XLSX.utils.sheet_to_json(ws, {header:1, raw:true,  defval:''});
       processRawGrid(gridText, gridRaw);
       state.loading=false;renderEfaturaUploads();
-      pusulaExcelPreview(ws,file.name,'step2');
+      if(window.SWWorkspace.companyId==='PUSULA'){pusulaRawPreview={sheet:ws,fileName:file.name};pusulaExcelPreview(ws,file.name,'step2');}
     }catch(err){
       failed(err && err.message ? err.message : String(err));
     }
@@ -654,6 +659,18 @@ const ef115Esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','
 function ef115Key(r,i){return normFatno(r.fatno)+'|'+i;}
 function ef115Status(r){const s=String(r.yanit||'').toLocaleLowerCase('tr-TR');return r.isRet||/ret|redd/.test(s)?'ret':/kanunen/.test(s)?'legal':/bekl/.test(s)?'pending':/gerekm/.test(s)?'none':'other';}
 function ef115Iade(r){return /iade/i.test(String(r.tip).toLocaleLowerCase('tr-TR'));}
+function pusulaComparisonGroups(rows,reference){const fresh=[],returns=[],rejected=[],visible=[];for(const row of rows){const isRet=ef115Status(row)==='ret',isReturn=ef115Iade(row),isNew=!row.isRet&&!reference.has(normFatno(row.fatno));if(isNew)fresh.push(row);if(isReturn)returns.push(row);if(isRet)rejected.push(row);if(isNew||isReturn||isRet)visible.push(row);}return {fresh,returns,rejected,visible};}
+function pusulaComparisonDialog(groups){
+ const previous=document.getElementById('pusulaComparisonDialog');if(previous){if(previous.open)previous.close();previous.remove();}
+ const dialog=document.createElement('dialog');dialog.id='pusulaComparisonDialog';dialog.className='pusula-comparison-dialog';dialog.setAttribute('aria-labelledby','pusulaComparisonTitle');
+ const header=document.createElement('div');header.className='pusula-comparison-head';const title=document.createElement('h2');title.id='pusulaComparisonTitle';title.textContent='Karşılaştırma sonucu';const close=document.createElement('button');close.type='button';close.className='pusula-comparison-close';close.setAttribute('aria-label','Kapat');close.textContent='×';close.addEventListener('click',()=>dialog.close());header.append(title,close);
+ const subtitle=document.createElement('p');subtitle.className='pusula-comparison-subtitle';subtitle.textContent='Yeni gelen, iade ve ret faturalar';
+ const scroller=document.createElement('div');scroller.className='pusula-comparison-scroll';const table=document.createElement('table');const thead=document.createElement('thead'),head=document.createElement('tr');for(const label of ['Fatura No','Tarih','Firma','Tür','Tutar','Durum']){const th=document.createElement('th');th.textContent=label;head.append(th);}thead.append(head);const body=document.createElement('tbody');table.append(thead,body);scroller.append(table);
+ const more=document.createElement('button');more.type='button';more.className='pusula-comparison-more';more.textContent='Daha fazla göster';let rendered=0;function renderMore(){const end=Math.min(rendered+40,groups.visible.length);for(;rendered<end;rendered++){const row=groups.visible[rendered],tr=document.createElement('tr'),flags=[];if(groups.freshSet.has(row))flags.push('Yeni gelen');if(groups.returnsSet.has(row))flags.push('İade');if(groups.rejectedSet.has(row))flags.push('RET');for(const value of [row.fatno,row.tarih,row.unvan,row.tip,Number(row.tutar).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(row.birim||''),flags.join(' · ')]){const td=document.createElement('td');td.textContent=String(value??'');tr.append(td);}body.append(tr);}more.hidden=rendered>=groups.visible.length;}
+ groups.freshSet=new Set(groups.fresh);groups.returnsSet=new Set(groups.returns);groups.rejectedSet=new Set(groups.rejected);more.addEventListener('click',renderMore);renderMore();if(!groups.visible.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=6;cell.textContent='Gösterilecek yeni gelen, iade veya ret fatura yok.';row.append(cell);body.append(row);}
+ const summary=document.createElement('div');summary.className='pusula-comparison-summary';for(const [count,label,cls] of [[groups.fresh.length,'Yeni Gelen E-Fatura','new'],[groups.returns.length,'İade Fatura','return'],[groups.rejected.length,'Ret Fatura','rejected']]){const item=document.createElement('span');item.className='is-'+cls;item.textContent=count+' '+label;summary.append(item);}const note=document.createElement('p');note.className='pusula-comparison-note';note.textContent='Bir fatura birden fazla grupta yer alabilir.';
+ dialog.append(header,subtitle,scroller,more,summary,note);document.body.append(dialog);dialog.addEventListener('close',()=>{dialog.remove();document.querySelector('.pusula-compare')?.focus();},{once:true});dialog.showModal();close.focus();
+}
 function pusulaRowMonth(r){const d=parseTRDate(r.tarih);return d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'):'';}
 function ef115Render(){
  updateCounts();
@@ -704,11 +721,11 @@ if(window.SWWorkspace.companyId==='PUSULA'){
  const uploads=document.createElement('div');uploads.className='pusula-uploads';
  const compare=document.createElement('button');compare.type='button';compare.className='pusula-compare';compare.textContent='⇄  Karşılaştır';
  const comparisonResult=document.createElement('div');comparisonResult.className='pusula-comparison-result';comparisonResult.setAttribute('role','status');comparisonResult.setAttribute('aria-live','polite');
- compare.onclick=()=>{if(efaturaUploads.reference.loading||efaturaUploads.raw.loading){comparisonResult.textContent='Dosyalar okunuyor, lütfen bekleyin.';return;}if(!eskiIslenmisSet||!parsedRows.length){comparisonResult.textContent='İşlenmiş ve yeni Excel dosyalarını yükleyin.';return;}const matched=parsedRows.filter(r=>!r.isRet&&eskiIslenmisSet.has(normFatno(r.fatno))).length,fresh=parsedRows.filter(r=>!r.isRet&&!eskiIslenmisSet.has(normFatno(r.fatno))).length,rejected=parsedRows.filter(r=>r.isRet).length;comparisonResult.textContent=`Karşılaştırıldı: ${matched} eşleşen, ${fresh} yeni${rejected?' · '+rejected+' RET':''}.`;ef115.status='all';ef115.tab='all';ef115.page=0;ef115Render();};
+ compare.onclick=()=>{if(efaturaUploads.reference.loading||efaturaUploads.raw.loading){comparisonResult.textContent='Dosyalar okunuyor, lütfen bekleyin.';return;}if(!eskiIslenmisSet||!parsedRows.length){comparisonResult.textContent='İşlenmiş ve yeni Excel dosyalarını yükleyin.';return;}const groups=pusulaComparisonGroups(parsedRows,eskiIslenmisSet);const matched=parsedRows.filter(r=>!r.isRet&&eskiIslenmisSet.has(normFatno(r.fatno))).length;comparisonResult.textContent=`Karşılaştırıldı: ${matched} eşleşen, ${groups.fresh.length} yeni${groups.rejected.length?' · '+groups.rejected.length+' RET':''}.`;ef115.status='all';ef115.tab='all';ef115.page=0;ef115Render();if(pusulaRawPreview)pusulaExcelPreview(null,pusulaRawPreview.fileName,'step2',groups.fresh);pusulaComparisonDialog(groups);};
  uploads.append(document.getElementById('step1'),compare,document.getElementById('step2'));page.insertBefore(uploads,status);main.prepend(status);main.append(document.getElementById('step3'));side.remove();
  const footer=document.createElement('div');footer.className='pusula-table-footer';const pagination=document.getElementById('ef115Pages');pagination.before(footer);footer.append(pagination,document.getElementById('step3'));
  uploads.after(comparisonResult);
- document.addEventListener('sw-efatura-reset',()=>{pusulaClearExcelPreview('step1');pusulaClearExcelPreview('step2');comparisonResult.textContent='';const searchBox=document.getElementById('pusulaInvoiceSearch');if(searchBox)searchBox.value='';const period=document.getElementById('pusulaPeriod');if(period)period.value='both';});
+ document.addEventListener('sw-efatura-reset',()=>{pusulaClearExcelPreview('step1');pusulaClearExcelPreview('step2');pusulaRawPreview=null;document.getElementById('pusulaComparisonDialog')?.close();comparisonResult.textContent='';const searchBox=document.getElementById('pusulaInvoiceSearch');if(searchBox)searchBox.value='';const period=document.getElementById('pusulaPeriod');if(period)period.value='both';});
  const search=document.createElement('input');search.id='pusulaInvoiceSearch';search.type='search';search.placeholder='Fatura no / unvan / tutar ara…';search.setAttribute('aria-label','Fatura ara');search.addEventListener('input',()=>{ef115.page=0;ef115Render();});main.insertBefore(search,document.getElementById('ef115Tabs'));
  const periodWrap=document.createElement('div');periodWrap.className='pusula-period-wrap';const periodTrigger=document.createElement('button');periodTrigger.type='button';periodTrigger.className='pusula-period-trigger';periodTrigger.setAttribute('aria-haspopup','listbox');periodTrigger.setAttribute('aria-expanded','false');periodTrigger.setAttribute('aria-controls','pusulaPeriodOptions');const periodLabel=document.createElement('span');periodLabel.className='pusula-period-label';periodTrigger.append(periodLabel);const periodOptions=document.createElement('div');periodOptions.id='pusulaPeriodOptions';periodOptions.className='pusula-period-options';periodOptions.setAttribute('role','listbox');periodOptions.setAttribute('aria-label','Fatura dönemi');periodOptions.hidden=true;const period=document.createElement('select');period.id='pusulaPeriod';period.hidden=true;period.addEventListener('change',()=>{ef115.page=0;ef115Render();});periodWrap.append(periodTrigger,periodOptions,period);main.insertBefore(periodWrap,search);
  const closePeriod=()=>{periodOptions.hidden=true;periodTrigger.setAttribute('aria-expanded','false');};periodTrigger.addEventListener('click',()=>{const opening=periodOptions.hidden;periodOptions.hidden=!opening;periodTrigger.setAttribute('aria-expanded',String(opening));if(opening)periodOptions.querySelector('[aria-selected="true"]')?.focus();});periodOptions.addEventListener('click',e=>{const choice=e.target.closest('[data-period]');if(!choice)return;period.value=choice.dataset.period;closePeriod();period.dispatchEvent(new Event('change',{bubbles:true}));periodTrigger.focus();});periodOptions.addEventListener('keydown',e=>{const choices=[...periodOptions.querySelectorAll('[data-period]')],index=choices.indexOf(document.activeElement);if(e.key==='Escape'){e.preventDefault();closePeriod();periodTrigger.focus();}else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?choices.length-1:e.key==='ArrowDown'?(index+1)%choices.length:(index-1+choices.length)%choices.length;choices[next]?.focus();}});document.addEventListener('click',e=>{if(!periodWrap.contains(e.target))closePeriod();});
@@ -774,16 +791,28 @@ if(window.SWWorkspace.companyId==='PUSULA'){
  #page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone{position:absolute;inset:8px;margin:0;padding:0;overflow:hidden;border-radius:10px;cursor:pointer}
  #page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone>.dz-icon,#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone>.dz-text,#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone>.dz-hint,#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone>.step-head,#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone>.step-sub,#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview>div[id^="file"],#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview>.ef115-loaded:not([data-state="error"]){display:none}
  #page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview>.ef115-loaded[data-state="error"]{position:absolute;z-index:2;inset:auto 12px 12px;padding:5px 8px;border-radius:6px;background:#7c2434;color:#fff;pointer-events:none}
- #page-efatura.pusula-invoice-design .pusula-excel-preview{position:absolute;inset:0;overflow:hidden;background:#f7faf8;pointer-events:none;text-align:left;box-shadow:0 4px 16px #0005}
+ #page-efatura.pusula-invoice-design .pusula-excel-preview{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;background:#f7faf8;text-align:left;box-shadow:0 4px 16px #0005}
  #page-efatura.pusula-invoice-design .pusula-excel-preview-bar{height:29px;display:flex;align-items:center;gap:7px;padding:0 9px;background:linear-gradient(110deg,#0a724c,#15a76d);color:white;font-size:11px;font-weight:700}
  #page-efatura.pusula-invoice-design #step2 .pusula-excel-preview-bar{background:linear-gradient(110deg,#075799,#209ceb)}
  #page-efatura.pusula-invoice-design .pusula-excel-preview-symbol{display:grid;place-items:center;width:19px;height:19px;flex:none;border-radius:4px;background:#ffffff28;border:1px solid #ffffff75;color:#fff;font-size:12px}
  #page-efatura.pusula-invoice-design .pusula-excel-preview-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- #page-efatura.pusula-invoice-design .pusula-excel-preview-hint{margin-left:auto;flex:none;color:#fff;opacity:.85;font-size:10px}
- #page-efatura.pusula-invoice-design .pusula-excel-preview-grid{width:100%;table-layout:fixed;border-collapse:collapse;background:#fff;color:#334b46;font:10px/1.2 Arial,sans-serif}
- #page-efatura.pusula-invoice-design .pusula-excel-preview-grid th,#page-efatura.pusula-invoice-design .pusula-excel-preview-grid td{height:18px;box-sizing:border-box;padding:2px 5px;overflow:hidden;border:1px solid #cfded8;white-space:nowrap;text-overflow:ellipsis;text-align:left}
- #page-efatura.pusula-invoice-design .pusula-excel-preview-grid th{background:#dcefe6;color:#145a40;font-weight:700}
- #page-efatura.pusula-invoice-design #step2 .pusula-excel-preview-grid th{background:#dceefb;color:#135681}
+ #page-efatura.pusula-invoice-design .pusula-excel-preview-hint{margin-left:auto;flex:none;border:1px solid #ffffff80;border-radius:5px;background:#ffffff20;padding:3px 7px;color:#fff;font:700 10px Arial,sans-serif;cursor:pointer}
+ #page-efatura.pusula-invoice-design .pusula-excel-preview-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:#fff;cursor:default;scrollbar-width:thin;scrollbar-color:#7691a0 #e4eceb}
+ #page-efatura.pusula-invoice-design .pusula-excel-preview-canvas{position:relative;background:#fff;color:#334b46;font:10px/1.2 Arial,sans-serif}
+ #page-efatura.pusula-invoice-design .pusula-excel-cell{position:absolute;width:112px;height:22px;box-sizing:border-box;padding:4px 5px;overflow:hidden;border-right:1px solid #cfded8;border-bottom:1px solid #cfded8;white-space:nowrap;text-overflow:ellipsis;text-align:left}
+ #page-efatura.pusula-invoice-design .pusula-excel-cell.is-header{background:#dcefe6;color:#145a40;font-weight:700}
+ #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-header{background:#dceefb;color:#135681}
+ #pusulaComparisonDialog{position:fixed;inset:0;box-sizing:border-box;width:min(1050px,calc(100vw - 32px));max-width:none;max-height:min(80vh,760px);padding:22px;border:1px solid #58758e;border-radius:18px;background:#101f32;color:#ecf5ff;box-shadow:0 25px 80px #000b;font-family:Arial,sans-serif}
+ #pusulaComparisonDialog::backdrop{background:#020915bc;backdrop-filter:blur(6px)}
+ #pusulaComparisonDialog .pusula-comparison-head{display:flex;align-items:center;justify-content:space-between;gap:15px}#pusulaComparisonDialog h2{margin:0;font-size:22px;color:#fff}
+ #pusulaComparisonDialog .pusula-comparison-close{width:38px;height:38px;border:1px solid #648098;border-radius:9px;background:#21374f;color:#fff;font-size:25px;cursor:pointer}
+ #pusulaComparisonDialog .pusula-comparison-subtitle{margin:4px 0 16px;color:#b6cbe0;font-size:13px}
+ #pusulaComparisonDialog .pusula-comparison-scroll{max-height:45vh;overflow:auto;border:1px solid #395570;border-radius:9px;background:#15273a}
+ #pusulaComparisonDialog table{width:100%;min-width:760px;border-collapse:collapse;text-align:left;font-size:12px}#pusulaComparisonDialog th{position:sticky;top:0;background:#29415b;color:#fff}#pusulaComparisonDialog td,#pusulaComparisonDialog th{padding:10px;border-bottom:1px solid #344d65}#pusulaComparisonDialog td{color:#e3edf7}
+ #pusulaComparisonDialog .pusula-comparison-more{display:block;margin:10px auto;padding:8px 14px;border:1px solid #5f91bc;border-radius:8px;background:#25435f;color:#fff;cursor:pointer}#pusulaComparisonDialog .pusula-comparison-more[hidden]{display:none}
+ #pusulaComparisonDialog .pusula-comparison-summary{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}#pusulaComparisonDialog .pusula-comparison-summary span{padding:8px 11px;border-radius:8px;font-size:13px;font-weight:700}#pusulaComparisonDialog .is-new{background:#12674f;color:#d5fff1}#pusulaComparisonDialog .is-return{background:#80364f;color:#ffe1ec}#pusulaComparisonDialog .is-rejected{background:#5e368b;color:#f2e2ff}
+ #pusulaComparisonDialog .pusula-comparison-note{margin:9px 0 0;color:#b6cbe0;font-size:11px}
+ @media(max-width:600px){#pusulaComparisonDialog{width:calc(100vw - 20px);max-height:85vh;padding:15px}#pusulaComparisonDialog h2{font-size:18px}#pusulaComparisonDialog .pusula-comparison-scroll{max-height:45vh}}
  #page-efatura.pusula-invoice-design .pusula-uploads .dropzone{border:0;background:transparent;padding:4px;margin:0}
  #page-efatura.pusula-invoice-design .pusula-uploads .dz-icon{font-size:34px;color:#00db76;line-height:1;opacity:1;filter:drop-shadow(0 0 7px #00dc7777)}
  #page-efatura.pusula-invoice-design .pusula-uploads #step2 .dz-icon{color:#159dff;filter:drop-shadow(0 0 7px #159dff88)}
