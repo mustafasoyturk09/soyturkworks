@@ -394,7 +394,8 @@ function pusulaExcelPreview(sheet, fileName, stepId, filteredRows){
   try{
     const range=filteredRows?null:XLSX.utils.decode_range(sheet['!ref']),preview=document.createElement('div');
     const columns=filteredRows?7:range.e.c-range.s.c+1,rows=filteredRows?filteredRows.length+2:range.e.r-range.s.r+1;
-    const offsets=filteredRows?[0,160,270,570,700,825,915,1080]:null;
+    const referenceMerge=!filteredRows&&stepId==='step1'&&columns===7&&(sheet['!merges']||[]).find(m=>m.s.r===range.s.r&&m.e.r===range.s.r&&m.s.c===range.s.c&&m.e.c===range.e.c);
+    const offsets=(filteredRows||referenceMerge)?[0,160,270,570,700,825,915,1080]:null;
     const headers=['Fatura No','Tarih','Unvan','Tip','Tutar','Birim','Yanıt'];
     preview.className='pusula-excel-preview';
     const bar=document.createElement('div');bar.className='pusula-excel-preview-bar';
@@ -405,14 +406,14 @@ function pusulaExcelPreview(sheet, fileName, stepId, filteredRows){
     const canvas=document.createElement('div');canvas.className='pusula-excel-preview-canvas';canvas.style.width=(offsets?offsets[columns]:Math.max(1,columns)*112)+'px';canvas.style.height=Math.max(1,rows)*22+'px';viewport.append(canvas);preview.append(viewport);
     function draw(){
       const top=Math.max(0,Math.floor(viewport.scrollTop/22)-1),bottom=Math.min(rows,top+Math.ceil(viewport.clientHeight/22)+3),fragment=document.createDocumentFragment();
-      const left=filteredRows?0:Math.max(0,Math.floor(viewport.scrollLeft/112)-1),right=filteredRows?columns:Math.min(columns,left+Math.ceil(viewport.clientWidth/112)+3);
+      const left=offsets?0:Math.max(0,Math.floor(viewport.scrollLeft/112)-1),right=offsets?columns:Math.min(columns,left+Math.ceil(viewport.clientWidth/112)+3);
       for(let r=top;r<bottom;r++){
-        if(filteredRows&&r===0){const el=document.createElement('div');el.className='pusula-excel-cell is-output-title';el.style.left='0px';el.style.top='0px';el.style.width=offsets[columns]+'px';el.textContent=String(document.getElementById('titleInput')?.value||detectedTitle||'').toLocaleUpperCase('tr-TR');fragment.append(el);continue;}
+        if((filteredRows||referenceMerge)&&r===0){const el=document.createElement('div');el.className='pusula-excel-cell is-output-title';el.style.left='0px';el.style.top='0px';el.style.width=offsets[columns]+'px';if(filteredRows)el.textContent=String(document.getElementById('titleInput')?.value||detectedTitle||'').toLocaleUpperCase('tr-TR');else{const cell=sheet[XLSX.utils.encode_cell({r:range.s.r,c:range.s.c})];el.textContent=cell?String(cell.w??cell.v??''):'';}fragment.append(el);continue;}
         for(let c=left;c<right;c++){
-          if(filteredRows&&(offsets[c+1]<viewport.scrollLeft||offsets[c]>viewport.scrollLeft+viewport.clientWidth))continue;
-          const el=document.createElement('div');el.className='pusula-excel-cell'+(filteredRows?(r===1?' is-output-header':''):(r===0?' is-header':''));el.style.left=(offsets?offsets[c]:c*112)+'px';el.style.top=r*22+'px';if(offsets)el.style.width=(offsets[c+1]-offsets[c])+'px';let value='';
+          if(offsets&&(offsets[c+1]<viewport.scrollLeft||offsets[c]>viewport.scrollLeft+viewport.clientWidth))continue;
+          const el=document.createElement('div');el.className='pusula-excel-cell'+((filteredRows||referenceMerge)?(r===1?' is-output-header':''):(r===0?' is-header':''));if(referenceMerge&&r>1)el.className+=' is-output-data';el.style.left=(offsets?offsets[c]:c*112)+'px';el.style.top=r*22+'px';if(offsets)el.style.width=(offsets[c+1]-offsets[c])+'px';let value='';
           if(filteredRows){if(r===1)value=headers[c];else{const item=filteredRows[r-2];value=[item.fatno,item.tarih,item.unvan,item.tip,Number(item.tutar).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}),item.birim,!item.isRet&&!item.islendi?'YENİ GELEN':item.yanit][c];if(item.isRet)el.className+=' is-output-ret';else if(c===4&&item.islendi)el.className+=' is-output-done';else if(c===6&&!item.islendi)el.className+=' is-output-new';else if(c===5&&String(item.birim).toUpperCase()==='USD')el.className+=' is-output-usd';else if(c===5&&String(item.birim).toUpperCase()==='EUR')el.className+=' is-output-eur';else if(c===3&&item.tip&&String(item.tip).includes('İade'))el.className+=' is-output-return';}}
-          else{const cell=sheet[XLSX.utils.encode_cell({r:range.s.r+r,c:range.s.c+c})];if(cell){try{value=XLSX.utils.format_cell(cell);}catch{value=cell.v??'';}}}
+          else{const cell=sheet[XLSX.utils.encode_cell({r:range.s.r+r,c:range.s.c+c})];if(cell){try{value=XLSX.utils.format_cell(cell);}catch{value=cell.v??'';}if(stepId==='step1'){const rgb=cell.s?.fgColor?.rgb;if(typeof rgb==='string'&&/^(?:[0-9a-f]{6}|[0-9a-f]{8})$/i.test(rgb)){const color=rgb.slice(-6);el.style.backgroundColor='#'+color;if(['FF0000','0070C0','8B0000','00CCFF'].includes(color.toUpperCase())){el.style.color='#fff';el.style.fontWeight='700';}else el.style.color='#111';}}}}
           el.textContent=String(value??'').slice(0,150);fragment.append(el);
         }
       }
@@ -803,8 +804,8 @@ if(window.SWWorkspace.companyId==='PUSULA'){
  #page-efatura.pusula-invoice-design .pusula-table-footer{display:grid;grid-template-columns:1fr auto;align-items:center;background:#1e2632;padding-right:12px}
  #page-efatura.pusula-invoice-design .pusula-table-footer #step3{margin:0;padding:0;min-width:0}
  #page-efatura.pusula-invoice-design .pusula-table-footer #step3 .btn-row{margin:0}
- #page-efatura.pusula-invoice-design .pusula-uploads .step{min-height:160px;padding:12px}
- #page-efatura.pusula-invoice-design .pusula-uploads .step.has-pusula-preview{height:160px;box-sizing:border-box}
+ #page-efatura.pusula-invoice-design .pusula-uploads .step{min-height:210px;padding:12px}
+ #page-efatura.pusula-invoice-design .pusula-uploads .step.has-pusula-preview{height:210px;box-sizing:border-box}
  #page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone{position:absolute;inset:8px;margin:0;padding:0;overflow:hidden;border-radius:10px;cursor:pointer}
  #page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone>.dz-icon,#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone>.dz-text,#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone>.dz-hint,#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone>.step-head,#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone>.step-sub,#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview>div[id^="file"],#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview>.ef115-loaded:not([data-state="error"]){display:none}
  #page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview>.ef115-loaded[data-state="error"]{position:absolute;z-index:2;inset:auto 12px 12px;padding:5px 8px;border-radius:6px;background:#7c2434;color:#fff;pointer-events:none}
@@ -819,9 +820,9 @@ if(window.SWWorkspace.companyId==='PUSULA'){
  #page-efatura.pusula-invoice-design .pusula-excel-cell{position:absolute;width:112px;height:22px;box-sizing:border-box;padding:4px 5px;overflow:hidden;border-right:1px solid #cfded8;border-bottom:1px solid #cfded8;white-space:nowrap;text-overflow:ellipsis;text-align:left}
  #page-efatura.pusula-invoice-design .pusula-excel-cell.is-header{background:#dcefe6;color:#145a40;font-weight:700}
  #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-header{background:#dceefb;color:#135681}
- #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-output-title{background:#fff;color:#111;text-align:center;font-weight:700;border-color:#333}
- #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-output-header{background:#00ccff;color:#fff;text-align:center;font-weight:700;border-color:#555}
- #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell:not(.is-header){text-align:center}
+ #page-efatura.pusula-invoice-design .pusula-excel-cell.is-output-title{background:#fff;color:#111;text-align:center;font-weight:700;border-color:#333}
+ #page-efatura.pusula-invoice-design .pusula-excel-cell.is-output-header{background:#00ccff;color:#fff;text-align:center;font-weight:700;border-color:#555}
+ #page-efatura.pusula-invoice-design .pusula-excel-cell.is-output-data,#page-efatura.pusula-invoice-design .pusula-excel-cell.is-output-header,#page-efatura.pusula-invoice-design .pusula-excel-cell.is-output-title,#page-efatura.pusula-invoice-design #step2 .pusula-excel-cell:not(.is-header){text-align:center}
  #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-output-ret,#page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-output-return{background:#f00;color:#fff;font-weight:700}
  #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-output-done{background:#ff0;color:#111}
  #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-output-new{background:#ffc000;color:#7c4a00;font-weight:700}

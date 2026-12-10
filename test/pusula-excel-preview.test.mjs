@@ -28,6 +28,15 @@ test('Pusula Excel preview is bounded, treats cells as text and clears completel
  const firstReads=reads;viewport.scrollTop=220;viewport.scrollLeft=224;viewport.handlers.scroll();assert(reads-firstReads<=80);assert.equal(canvas.children[0].style.top,'198px');
  context.pusulaExcelPreview(sheet,'yeni.xlsx','step1');assert.equal(step.drop.children.length,1);
  context.pusulaClearExcelPreview('step1');assert.equal(step.drop.children.length,0);assert(!step.classes.has('has-pusula-preview'));
+ const oldDecode=context.XLSX.utils.decode_range;
+ context.XLSX.utils.decode_range=()=>({s:{r:0,c:0},e:{r:2,c:6}});
+ const reference={'!ref':'A1:G3','!merges':[{s:{r:0,c:0},e:{r:0,c:6}}],'0:0':{v:'01.11.2026 - 26.11.2026 PUSULA'},'1:0':{v:'Fatura No',s:{fgColor:{rgb:'00CCFF'}}},'2:4':{v:'72.000,00',s:{fgColor:{rgb:'FFFFFF00'}}}};
+ context.pusulaExcelPreview(reference,'islenmis.xlsx','step1');
+ const referencePreview=step.drop.children[0],referenceViewport=referencePreview.children[1],referenceCanvas=referenceViewport.children[0];referenceViewport.clientWidth=1200;referencePreview._draw();
+ assert.equal(referenceCanvas.children[0].textContent,'01.11.2026 - 26.11.2026 PUSULA');assert.equal(referenceCanvas.children[0].style.width,'1080px');
+ assert.equal(referenceCanvas.children.find(el=>el.style.top==='22px'&&el.style.left==='0px').style.backgroundColor,'#00CCFF');
+ assert.equal(referenceCanvas.children.find(el=>el.style.top==='44px'&&el.style.left==='700px').style.backgroundColor,'#FFFF00');
+ context.pusulaClearExcelPreview('step1');context.XLSX.utils.decode_range=oldDecode;
  context.detectedTitle='Fatura listesi';
  const sample=[{fatno:'A',tarih:'01.01.2026',unvan:'Firma',tip:'Sat??',tutar:100,birim:'TRY',yanit:'Yanıt gerekmez',islendi:false,isRet:false},{fatno:'B',tip:'İade',tutar:20,birim:'USD',yanit:'Kabul',islendi:true,isRet:false},{fatno:'C',tip:'Sat??',tutar:30,birim:'EUR',yanit:'RET',islendi:false,isRet:true}];
  context.pusulaExcelPreview(null,'ham.xlsx','step2',sample);
