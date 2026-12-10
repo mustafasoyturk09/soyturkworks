@@ -38,6 +38,16 @@ for(const [name,source] of [['web',live],['portable',portable]]){
   const dropped=new Event('drop',{cancelable:true});Object.defineProperty(dropped,'dataTransfer',{value:{files:[{name:'dropped.xlsx'}]}});dz.dispatchEvent(dropped);
   assert.deepEqual(files.map(f=>f.name),['selected.xlsx','dropped.xlsx']);assert(dropped.defaultPrevented);
  });
+ if(name==='web')test('Pusula accepts raw Excel drops across the whole frame once',()=>{
+  class Element extends EventTarget{classList={add(){},remove(){}};setAttribute(){}querySelector(){return {textContent:'Excel'};}}
+  const frame=new Element(),dropzone=new Element(),input=new Element(),files=[];
+  const context={window:{SWWorkspace:{companyId:'PUSULA'}},document:{getElementById:id=>({step2:frame,dz2:dropzone,file2:input})[id]}};
+  vm.createContext(context);vm.runInContext(source.slice(source.indexOf('function setupDropzone('),source.indexOf('// ADIM 1:')),context);
+  context.setupDropzone('dz2','file2',file=>files.push(file));
+  const over=new Event('dragover',{cancelable:true});frame.dispatchEvent(over);assert(over.defaultPrevented);
+  const drop=new Event('drop',{cancelable:true});Object.defineProperty(drop,'dataTransfer',{value:{files:[{name:'raw.xls'}]}});frame.dispatchEvent(drop);
+  assert(drop.defaultPrevented);assert.deepEqual(files.map(file=>file.name),['raw.xls']);
+ });
  test(name+': new uploads stay available after reset and a late reference rematches invoices',()=>{
   const elements=new Map();
   const document={dispatchEvent(){},getElementById(id){if(!elements.has(id))elements.set(id,{style:{},attrs:{},setAttribute(k,v){this.attrs[k]=v;},removeAttribute(k){delete this.attrs[k];}});return elements.get(id);}};

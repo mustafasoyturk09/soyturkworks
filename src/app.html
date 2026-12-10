@@ -2966,9 +2966,10 @@ function setupDropzone(dzId, inputId, handler){
     if(e.target===dz && (e.key==='Enter' || e.key===' ')){ e.preventDefault(); input.click(); }
   });
   input.addEventListener('change', e=>{ const file=e.target.files[0];input.value='';if(file)handler(file); });
-  ['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev, e=>{e.preventDefault(); dz.classList.add('drag');}));
-  ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev, e=>{e.preventDefault(); dz.classList.remove('drag');}));
-  dz.addEventListener('drop', e=>{ if(e.dataTransfer.files[0]) handler(e.dataTransfer.files[0]); });
+  const dragArea=dzId==='dz2'&&typeof window!=='undefined'&&window.SWWorkspace?.companyId==='PUSULA'?(document.getElementById('step2')||dz):dz;
+  ['dragover','dragenter'].forEach(ev=>dragArea.addEventListener(ev, e=>{e.preventDefault(); dz.classList.add('drag');}));
+  ['dragleave','drop'].forEach(ev=>dragArea.addEventListener(ev, e=>{e.preventDefault(); dz.classList.remove('drag');}));
+  dragArea.addEventListener('drop', e=>{ const file=e.dataTransfer?.files?.[0];if(file)handler(file); });
 }
 
 // Büyük dosyalarda yalnızca kaydırılan görünümdeki hücreler çizilir.
@@ -3012,6 +3013,7 @@ function pusulaExcelPreview(sheet, fileName, stepId, filteredRows){
 function pusulaClearExcelPreview(stepId){const step=document.getElementById(stepId),preview=step?.querySelector('.pusula-excel-preview');preview?._resizeObserver?.disconnect();preview?.remove();step?.classList.remove('has-pusula-preview');}
 
 function pusulaFitInvoiceTitle(){
+  try{
   if(window.SWWorkspace.companyId!=='PUSULA')return;
   const input=document.getElementById('titleInput'),width=input?.clientWidth;
   if(!width||!input.value)return;
@@ -3020,6 +3022,7 @@ function pusulaFitInvoiceTitle(){
   context.font='700 32px Arial, sans-serif';
   const measured=context.measureText(input.value).width;
   if(measured>0){const size=Math.min(32,Math.max(8,32*(width-24)*0.9/measured));input.style.fontSize=size.toFixed(2)+'px';}
+  }catch(error){console.warn('Title sizing failed:',error);}
 }
 
 // ADIM 1: ESKİ (önceden işlenmiş) Excel — içindeki tüm fatura no'ları "işlenmiş" listesi yap
