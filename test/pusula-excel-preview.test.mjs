@@ -48,7 +48,7 @@ test('Pusula Excel preview is bounded, treats cells as text and clears completel
  assert.equal(cell(4,915).textContent,'RET');assert.match(cell(4,0).className,/is-output-ret/);
  sample[0].islendi=true;output._draw();assert.equal(cell(2,915).textContent,'Yanıt gerekmez');assert.match(cell(2,700).className,/is-output-done/);
  context.pusulaClearExcelPreview('step1');
- context.window.SWWorkspace.companyId='KIB';context.pusulaExcelPreview(sheet,'deneme.xlsx','step1');assert.equal(step.drop.children.length,0);
+ for(const companyId of ['KIB','COMED','DIJITAL_GARAJ','KIB_DIJITAL']){context.window.SWWorkspace.companyId=companyId;context.pusulaExcelPreview(sheet,'deneme.xlsx','step1');assert.equal(step.drop.children.length,1);context.pusulaClearExcelPreview('step1');}
 });
 
 test('comparison shows each invoice once while counting overlapping categories',()=>{

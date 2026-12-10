@@ -44,6 +44,7 @@ for(const [name,source] of [['web',live],['portable',portable]]){
   const context={window:{SWWorkspace:{companyId:'PUSULA'}},document:{getElementById:id=>({step2:frame,dz2:dropzone,file2:input})[id]}};
   vm.createContext(context);vm.runInContext(source.slice(source.indexOf('function setupDropzone('),source.indexOf('// ADIM 1:')),context);
   context.setupDropzone('dz2','file2',file=>files.push(file));
+  context.window.SWWorkspace.companyId='KIB';
   const over=new Event('dragover',{cancelable:true});frame.dispatchEvent(over);assert(over.defaultPrevented);
   const drop=new Event('drop',{cancelable:true});Object.defineProperty(drop,'dataTransfer',{value:{files:[{name:'raw.xls'}]}});frame.dispatchEvent(drop);
   assert(drop.defaultPrevented);assert.deepEqual(files.map(file=>file.name),['raw.xls']);
