@@ -639,7 +639,8 @@ function ef115Render(){
  const period=monthControl?.value;const [latest,previous]=(monthControl?.dataset.periods||'|').split('|');const rows=monthControl?allRows.filter(({r})=>{const m=pusulaRowMonth(r);return !m||(period==='both'?(m===latest||m===previous):m===period);}):allRows;
  const labels=window.SWWorkspace.companyId==='PUSULA'?[['all','Tüm Faturalar'],['new','Yeni Gelen'],['done','İşlenmiş'],['iade','İade'],['currency','Döviz'],['ret','RET']]:[['all','Tüm Faturalar'],['legal','Kanunen Kabul'],['new','Yeni Gelen'],['ret','Reddedilen'],['iade','İade'],['none','Yanıt Gerekmiyor']];
  const matchesStatus=(r,k)=>k==='all'||(k==='new'?(!r.isRet&&!r.islendi):k==='done'?(!r.isRet&&r.islendi):k==='currency'?!!r.birim&&!/^(TRY|TL|₺)$/i.test(String(r.birim).trim()):k==='iade'?ef115Iade(r):ef115Status(r)===k);
- const icons={all:'▱',new:'＋',done:'✓',iade:'↶',currency:'$',ret:'RET'};
+ const iconPaths={all:'<rect x="6" y="3" width="13" height="17" rx="2"/><path d="M9 8h7M9 11h7M9 14h4M3 7v13a2 2 0 0 0 2 2h11"/>',new:'<path d="M5 3h10l4 4v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V3Z"/><path d="M14 3v5h5M12 10v7m-3-3 3 3 3-3"/>',done:'<path d="M5 3h10l4 4v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V3Z"/><path d="M14 3v5h5M8.5 14l2.3 2.3 4.7-5"/>',iade:'<path d="M5 3h10l4 4v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V3Z"/><path d="M14 3v5h5M9 12h3.5a3 3 0 0 1 0 6H11m-2-6 2-2m-2 2 2 2"/>',currency:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5c-.6-.8-1.9-1.3-3.5-1.3-1.9 0-3.2.9-3.2 2.3 0 3.5 6.4 1.4 6.4 4.9 0 1.4-1.4 2.4-3.3 2.4-1.6 0-3-.5-3.7-1.5M12 5.5v13"/>',ret:'<path d="M5 3h10l4 4v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V3Z"/><path d="M14 3v5h5m-9.5 3.5 5 5m0-5-5 5"/>'};
+ const icons=Object.fromEntries(Object.entries(iconPaths).map(([key,paths])=>[key,'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>']));
  document.getElementById('ef115Status').innerHTML=labels.map(([k,l])=>window.SWWorkspace.companyId==='PUSULA'?`<button data-status="${k}" aria-pressed="${ef115.status===k}"><span class="pusula-stat-icon">${icons[k]}</span><span class="pusula-stat-text">${l}<strong>${rows.filter(({r})=>matchesStatus(r,k)).length}</strong></span></button>`:`<button data-status="${k}" aria-pressed="${ef115.status===k}">${l} · ${rows.filter(({r})=>matchesStatus(r,k)).length}</button>`).join('');
  const term=(document.getElementById('pusulaInvoiceSearch')?.value||'').trim().toLocaleLowerCase('tr-TR');
  const filtered=rows.filter(({r})=>(!term||[r.fatno,r.unvan,r.tutar].some(v=>String(v??'').toLocaleLowerCase('tr-TR').includes(term)))&&(ef115.tab==='all'||(!r.isRet&&(ef115.tab==='done'?r.islendi:!r.islendi)))&&matchesStatus(r,ef115.status));
@@ -752,7 +753,8 @@ if(window.SWWorkspace.companyId==='PUSULA'){
  #page-efatura.pusula-invoice-design .pusula-uploads .dz-text b{display:inline-block;padding:9px 22px;border:1px solid #64809b;border-radius:24px;background:#263c57;color:#fff}
  #page-efatura.pusula-invoice-design .pusula-uploads .dz-text span{display:block;margin-top:7px;color:#d5e3f5}
  #page-efatura.pusula-invoice-design #ef115Status button{display:flex;align-items:center;justify-content:center;gap:12px;text-align:left;padding:10px;min-height:76px}
- #page-efatura.pusula-invoice-design .pusula-stat-icon{display:grid;place-items:center;width:42px;height:42px;flex-shrink:0;border-radius:50%;background:#ffffff26;color:white;font-size:22px}
+ #page-efatura.pusula-invoice-design .pusula-stat-icon{display:grid;place-items:center;width:42px;height:42px;flex-shrink:0;border-radius:50%;background:rgba(var(--pusula-glow),.18);color:var(--pusula-icon);box-shadow:inset 0 0 12px rgba(var(--pusula-glow),.2),0 0 12px rgba(var(--pusula-glow),.35)}
+ #page-efatura.pusula-invoice-design .pusula-stat-icon svg{display:block;width:23px;height:23px;filter:drop-shadow(0 0 4px rgba(var(--pusula-glow),.7))}
  #page-efatura.pusula-invoice-design .pusula-stat-text{font-size:12px}.pusula-invoice-design .pusula-stat-text strong{display:block;font-size:23px}
  #page-efatura.pusula-invoice-design #ef115Status button{position:relative;justify-content:center;text-align:center}
  #page-efatura.pusula-invoice-design #ef115Status .pusula-stat-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%)}
@@ -761,12 +763,12 @@ if(window.SWWorkspace.companyId==='PUSULA'){
  @media(max-width:900px){#page-efatura.pusula-invoice-design .pusula-uploads{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#page-efatura.pusula-invoice-design .pusula-uploads #step1{grid-column:1;grid-row:1}#page-efatura.pusula-invoice-design .pusula-uploads #step2{grid-column:2;grid-row:1}#page-efatura.pusula-invoice-design .pusula-compare{grid-column:1/-1;grid-row:2;justify-self:center;min-width:170px}#page-efatura.pusula-invoice-design #ef115Status{grid-template-columns:repeat(3,minmax(0,1fr))}}
  @media(max-width:1400px){#page-efatura.pusula-invoice-design #ef115Status{grid-template-columns:repeat(3,minmax(0,1fr))}}
  @media(max-width:600px){#page-efatura.pusula-invoice-design .pusula-uploads{grid-template-columns:minmax(0,1fr)}#page-efatura.pusula-invoice-design .pusula-uploads #step1,#page-efatura.pusula-invoice-design .pusula-uploads #step2,#page-efatura.pusula-invoice-design .pusula-compare{grid-column:1;grid-row:auto}#page-efatura.pusula-invoice-design #ef115Status{grid-template-columns:repeat(2,minmax(0,1fr))}#page-efatura.pusula-invoice-design #ef115Status .pusula-stat-icon{left:7px;width:30px;height:30px;font-size:17px}#page-efatura.pusula-invoice-design #ef115Status .pusula-stat-text{flex-basis:calc(100% - 74px);font-size:11px}}
- #page-efatura.pusula-invoice-design #ef115Status button[data-status="all"]{--pusula-glow:130,170,255}
- #page-efatura.pusula-invoice-design #ef115Status button[data-status="new"]{--pusula-glow:53,205,164}
- #page-efatura.pusula-invoice-design #ef115Status button[data-status="done"]{--pusula-glow:84,178,244}
- #page-efatura.pusula-invoice-design #ef115Status button[data-status="iade"]{--pusula-glow:228,93,148}
- #page-efatura.pusula-invoice-design #ef115Status button[data-status="currency"]{--pusula-glow:210,171,56}
- #page-efatura.pusula-invoice-design #ef115Status button[data-status="ret"]{--pusula-glow:164,106,231}
+ #page-efatura.pusula-invoice-design #ef115Status button[data-status="all"]{--pusula-glow:130,170,255;--pusula-icon:#c4d8ff}
+ #page-efatura.pusula-invoice-design #ef115Status button[data-status="new"]{--pusula-glow:53,205,164;--pusula-icon:#94ffdf}
+ #page-efatura.pusula-invoice-design #ef115Status button[data-status="done"]{--pusula-glow:84,178,244;--pusula-icon:#b9e5ff}
+ #page-efatura.pusula-invoice-design #ef115Status button[data-status="iade"]{--pusula-glow:228,93,148;--pusula-icon:#ffc1d9}
+ #page-efatura.pusula-invoice-design #ef115Status button[data-status="currency"]{--pusula-glow:210,171,56;--pusula-icon:#ffe699}
+ #page-efatura.pusula-invoice-design #ef115Status button[data-status="ret"]{--pusula-glow:164,106,231;--pusula-icon:#e4c9ff}
  #page-efatura.pusula-invoice-design #ef115Status button[aria-pressed="true"]{box-shadow:none}
  #page-efatura.pusula-invoice-design #ef115Status button:hover,#page-efatura.pusula-invoice-design #ef115Status button:focus-visible{box-shadow:inset 0 -3px rgb(var(--pusula-glow)),0 2px 15px rgba(var(--pusula-glow),.55)}
  #page-efatura.pusula-invoice-design .pusula-period-wrap{position:relative;display:inline-block;vertical-align:middle;width:320px;max-width:100%;margin:10px 10px 10px 0}
@@ -775,6 +777,7 @@ if(window.SWWorkspace.companyId==='PUSULA'){
  #page-efatura.pusula-invoice-design .pusula-period-trigger:focus-visible,#page-efatura.pusula-invoice-design .pusula-period-options button:focus-visible{outline:2px solid #82aaff;outline-offset:2px}
  #page-efatura.pusula-invoice-design .pusula-period-label{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;text-align:center;font-size:12px;font-weight:700;line-height:1.3;pointer-events:none}
  #page-efatura.pusula-invoice-design .pusula-period-previous{color:#87c8f0}#page-efatura.pusula-invoice-design .pusula-period-current{color:#c9a8f5}#page-efatura.pusula-invoice-design .pusula-period-plus{color:#e3eaf5}
+ #page-efatura.pusula-invoice-design .pusula-period-previous,#page-efatura.pusula-invoice-design .pusula-period-current{white-space:nowrap}
  #page-efatura.pusula-invoice-design .pusula-period-options:not([hidden]){position:absolute;z-index:20;top:calc(100% + 6px);left:0;width:100%;display:grid;gap:6px;box-sizing:border-box;padding:8px;border:1px solid #526c88;border-radius:10px;background:#142238;box-shadow:0 10px 22px #0008}
  #page-efatura.pusula-invoice-design .pusula-period-options button{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;min-width:0;min-height:38px;padding:7px 10px;border:1px solid #526c88;border-radius:7px;background:#1b2d43;text-align:center;font-family:inherit;font-size:12px;font-weight:700;line-height:1.3;cursor:pointer}
  #page-efatura.pusula-invoice-design #pusulaPeriod[hidden]{display:none!important}
