@@ -38,4 +38,5 @@ test('comparison shows each invoice once while counting overlapping categories',
  const fresh={fatno:'A',tip:'Temel',yanit:'',isRet:false},freshReturn={fatno:'B',tip:'İade',yanit:'',isRet:false},oldReturn={fatno:'C',tip:'İade',yanit:'',isRet:false},rejected={fatno:'D',tip:'Temel',yanit:'RET',isRet:true},old={fatno:'E',tip:'Temel',yanit:'',isRet:false};
  const result=context.pusulaComparisonGroups([fresh,freshReturn,oldReturn,rejected,old],new Set(['C','E']));
  assert.equal(result.fresh.length,2);assert.equal(result.returns.length,2);assert.equal(result.rejected.length,1);assert.equal(result.visible.length,4);assert.equal(new Set(result.visible).size,4);
+ assert.deepEqual([...context.pusulaComparisonRows(result,'new')],[fresh,freshReturn]);assert.deepEqual([...context.pusulaComparisonRows(result,'return')],[freshReturn,oldReturn]);assert.deepEqual([...context.pusulaComparisonRows(result,'rejected')],[rejected]);assert.deepEqual([...context.pusulaComparisonRows(result,'')],[fresh,freshReturn,oldReturn,rejected]);
 });
