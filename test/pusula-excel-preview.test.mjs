@@ -28,6 +28,17 @@ test('Pusula Excel preview is bounded, treats cells as text and clears completel
  const firstReads=reads;viewport.scrollTop=220;viewport.scrollLeft=224;viewport.handlers.scroll();assert(reads-firstReads<=80);assert.equal(canvas.children[0].style.top,'198px');
  context.pusulaExcelPreview(sheet,'yeni.xlsx','step1');assert.equal(step.drop.children.length,1);
  context.pusulaClearExcelPreview('step1');assert.equal(step.drop.children.length,0);assert(!step.classes.has('has-pusula-preview'));
+ context.detectedTitle='Fatura listesi';
+ const sample=[{fatno:'A',tarih:'01.01.2026',unvan:'Firma',tip:'Sat??',tutar:100,birim:'TRY',yanit:'Yanıt gerekmez',islendi:false,isRet:false},{fatno:'B',tip:'İade',tutar:20,birim:'USD',yanit:'Kabul',islendi:true,isRet:false},{fatno:'C',tip:'Sat??',tutar:30,birim:'EUR',yanit:'RET',islendi:false,isRet:true}];
+ context.pusulaExcelPreview(null,'ham.xlsx','step2',sample);
+ const output=step.drop.children[0],outputViewport=output.children[1],outputCanvas=outputViewport.children[0];outputViewport.clientWidth=1200;output._draw();
+ const cell=(row,col)=>outputCanvas.children.find(el=>el.style.top===row*22+'px'&&el.style.left===col+'px');
+ assert.equal(cell(0,0).textContent,'FATURA LİSTESİ');assert.equal(cell(1,0).textContent,'Fatura No');
+ assert.equal(cell(2,915).textContent,'YENİ GELEN');assert.match(cell(2,915).className,/is-output-new/);
+ assert.match(cell(3,700).className,/is-output-done/);assert.match(cell(3,570).className,/is-output-return/);assert.match(cell(3,825).className,/is-output-usd/);
+ assert.equal(cell(4,915).textContent,'RET');assert.match(cell(4,0).className,/is-output-ret/);
+ sample[0].islendi=true;output._draw();assert.equal(cell(2,915).textContent,'Yanıt gerekmez');assert.match(cell(2,700).className,/is-output-done/);
+ context.pusulaClearExcelPreview('step1');
  context.window.SWWorkspace.companyId='KIB';context.pusulaExcelPreview(sheet,'deneme.xlsx','step1');assert.equal(step.drop.children.length,0);
 });
 

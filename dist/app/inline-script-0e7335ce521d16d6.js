@@ -393,17 +393,33 @@ function pusulaExcelPreview(sheet, fileName, stepId, filteredRows){
   if(!drop||(!filteredRows&&(!sheet||!sheet['!ref'])))return;
   try{
     const range=filteredRows?null:XLSX.utils.decode_range(sheet['!ref']),preview=document.createElement('div');
-    const columns=filteredRows?7:range.e.c-range.s.c+1,rows=filteredRows?filteredRows.length+1:range.e.r-range.s.r+1;
+    const columns=filteredRows?7:range.e.c-range.s.c+1,rows=filteredRows?filteredRows.length+2:range.e.r-range.s.r+1;
+    const offsets=filteredRows?[0,160,270,570,700,825,915,1080]:null;
     const headers=['Fatura No','Tarih','Unvan','Tip','Tutar','Birim','Yanıt'];
     preview.className='pusula-excel-preview';
     const bar=document.createElement('div');bar.className='pusula-excel-preview-bar';
     const symbol=document.createElement('span');symbol.className='pusula-excel-preview-symbol';symbol.textContent='X';
-    const title=document.createElement('span');title.className='pusula-excel-preview-title';title.textContent=(filteredRows?'Yeni Gelenler':stepId==='step1'?'İşlenmiş Excel':'Ham Excel')+' · '+fileName;
+    const title=document.createElement('span');title.className='pusula-excel-preview-title';title.textContent=(filteredRows?'Düzenlenmiş Excel':stepId==='step1'?'İşlenmiş Excel':'Ham Excel')+' · '+fileName;
     const change=document.createElement('button');change.type='button';change.className='pusula-excel-preview-hint';change.textContent='Değiştir';change.addEventListener('click',e=>{e.stopPropagation();drop.querySelector('input[type="file"]').click();});bar.append(symbol,title,change);preview.append(bar);
-    const viewport=document.createElement('div');viewport.className='pusula-excel-preview-scroll';viewport.tabIndex=0;viewport.setAttribute('aria-label',(filteredRows?'Yeni gelenlerin':'Excel dosyasının')+' kaydırılabilir önizlemesi');
-    const canvas=document.createElement('div');canvas.className='pusula-excel-preview-canvas';canvas.style.width=Math.max(1,columns)*112+'px';canvas.style.height=Math.max(1,rows)*22+'px';viewport.append(canvas);preview.append(viewport);
-    function draw(){const top=Math.max(0,Math.floor(viewport.scrollTop/22)-1),bottom=Math.min(rows,top+Math.ceil(viewport.clientHeight/22)+3),left=Math.max(0,Math.floor(viewport.scrollLeft/112)-1),right=Math.min(columns,left+Math.ceil(viewport.clientWidth/112)+3),fragment=document.createDocumentFragment();for(let r=top;r<bottom;r++)for(let c=left;c<right;c++){const el=document.createElement('div');el.className='pusula-excel-cell'+(r===0?' is-header':'');el.style.left=c*112+'px';el.style.top=r*22+'px';let value='';if(filteredRows){if(r===0)value=headers[c];else{const item=filteredRows[r-1];value=[item.fatno,item.tarih,item.unvan,item.tip,Number(item.tutar).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}),item.birim,item.yanit][c];}}else{const cell=sheet[XLSX.utils.encode_cell({r:range.s.r+r,c:range.s.c+c})];if(cell){try{value=XLSX.utils.format_cell(cell);}catch{value=cell.v??'';}}}el.textContent=String(value??'').slice(0,150);fragment.append(el);}canvas.replaceChildren(fragment);}
-    viewport.addEventListener('scroll',draw,{passive:true});const old=drop.querySelector('.pusula-excel-preview');old?._resizeObserver?.disconnect();old?.remove();drop.append(preview);step.classList.add('has-pusula-preview');preview.dataset.fileName=fileName;if(typeof ResizeObserver!=='undefined'){preview._resizeObserver=new ResizeObserver(draw);preview._resizeObserver.observe(viewport);}draw();
+    const viewport=document.createElement('div');viewport.className='pusula-excel-preview-scroll';viewport.tabIndex=0;viewport.setAttribute('aria-label',(filteredRows?'Düzenlenmiş Excel dosyasının':'Excel dosyasının')+' kaydırılabilir önizlemesi');
+    const canvas=document.createElement('div');canvas.className='pusula-excel-preview-canvas';canvas.style.width=(offsets?offsets[columns]:Math.max(1,columns)*112)+'px';canvas.style.height=Math.max(1,rows)*22+'px';viewport.append(canvas);preview.append(viewport);
+    function draw(){
+      const top=Math.max(0,Math.floor(viewport.scrollTop/22)-1),bottom=Math.min(rows,top+Math.ceil(viewport.clientHeight/22)+3),fragment=document.createDocumentFragment();
+      const left=filteredRows?0:Math.max(0,Math.floor(viewport.scrollLeft/112)-1),right=filteredRows?columns:Math.min(columns,left+Math.ceil(viewport.clientWidth/112)+3);
+      for(let r=top;r<bottom;r++){
+        if(filteredRows&&r===0){const el=document.createElement('div');el.className='pusula-excel-cell is-output-title';el.style.left='0px';el.style.top='0px';el.style.width=offsets[columns]+'px';el.textContent=String(document.getElementById('titleInput')?.value||detectedTitle||'').toLocaleUpperCase('tr-TR');fragment.append(el);continue;}
+        for(let c=left;c<right;c++){
+          if(filteredRows&&(offsets[c+1]<viewport.scrollLeft||offsets[c]>viewport.scrollLeft+viewport.clientWidth))continue;
+          const el=document.createElement('div');el.className='pusula-excel-cell'+(filteredRows?(r===1?' is-output-header':''):(r===0?' is-header':''));el.style.left=(offsets?offsets[c]:c*112)+'px';el.style.top=r*22+'px';if(offsets)el.style.width=(offsets[c+1]-offsets[c])+'px';let value='';
+          if(filteredRows){if(r===1)value=headers[c];else{const item=filteredRows[r-2];value=[item.fatno,item.tarih,item.unvan,item.tip,Number(item.tutar).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}),item.birim,!item.isRet&&!item.islendi?'YENİ GELEN':item.yanit][c];if(item.isRet)el.className+=' is-output-ret';else if(c===4&&item.islendi)el.className+=' is-output-done';else if(c===6&&!item.islendi)el.className+=' is-output-new';else if(c===5&&String(item.birim).toUpperCase()==='USD')el.className+=' is-output-usd';else if(c===5&&String(item.birim).toUpperCase()==='EUR')el.className+=' is-output-eur';else if(c===3&&item.tip&&String(item.tip).includes('İade'))el.className+=' is-output-return';}}
+          else{const cell=sheet[XLSX.utils.encode_cell({r:range.s.r+r,c:range.s.c+c})];if(cell){try{value=XLSX.utils.format_cell(cell);}catch{value=cell.v??'';}}}
+          el.textContent=String(value??'').slice(0,150);fragment.append(el);
+        }
+      }
+      canvas.replaceChildren(fragment);
+    }
+    preview._draw=draw;
+    viewport.addEventListener('scroll',draw,{passive:true});const old=drop.querySelector('.pusula-excel-preview'),oldScroll=old?.querySelector('.pusula-excel-preview-scroll');const scrollTop=oldScroll?.scrollTop||0,scrollLeft=oldScroll?.scrollLeft||0;old?._resizeObserver?.disconnect();old?.remove();drop.append(preview);viewport.scrollTop=scrollTop;viewport.scrollLeft=scrollLeft;step.classList.add('has-pusula-preview');preview.dataset.fileName=fileName;if(typeof ResizeObserver!=='undefined'){preview._resizeObserver=new ResizeObserver(draw);preview._resizeObserver.observe(viewport);}draw();
   }catch(error){console.warn('Excel önizlemesi oluşturulamadı:',error);}
 }
 function pusulaClearExcelPreview(stepId){const step=document.getElementById(stepId),preview=step?.querySelector('.pusula-excel-preview');preview?._resizeObserver?.disconnect();preview?.remove();step?.classList.remove('has-pusula-preview');}
@@ -437,7 +453,7 @@ setupDropzone('dz1','file1', file=>{
 
       // yeni ham zaten yüklüyse yeniden eşleştir
       if(parsedRows.length){ applyMatching(); buildLedgerTable(); }
-      if(pusulaRawPreview)pusulaExcelPreview(pusulaRawPreview.sheet,pusulaRawPreview.fileName,'step2');
+      if(pusulaRawPreview)pusulaExcelPreview(null,pusulaRawPreview.fileName,'step2',parsedRows);
       pusulaExcelPreview(wb.Sheets[wb.SheetNames[0]],file.name,'step1');
       toast(`Eski dosya okundu: ${list.length} işlenmiş fatura.`);
     }catch(err){
@@ -593,7 +609,7 @@ setupDropzone('dz2','file2', file=>{
       const gridRaw  = XLSX.utils.sheet_to_json(ws, {header:1, raw:true,  defval:''});
       processRawGrid(gridText, gridRaw);
       state.loading=false;renderEfaturaUploads();
-      if(window.SWWorkspace.companyId==='PUSULA'){pusulaRawPreview={sheet:ws,fileName:file.name};pusulaExcelPreview(ws,file.name,'step2');}
+      if(window.SWWorkspace.companyId==='PUSULA'){pusulaRawPreview={sheet:ws,fileName:file.name};pusulaExcelPreview(null,file.name,'step2',parsedRows);}
     }catch(err){
       failed(err && err.message ? err.message : String(err));
     }
@@ -722,7 +738,7 @@ if(window.SWWorkspace.companyId==='PUSULA'){
  const uploads=document.createElement('div');uploads.className='pusula-uploads';
  const compare=document.createElement('button');compare.type='button';compare.className='pusula-compare';compare.textContent='⇄  Karşılaştır';
  const comparisonResult=document.createElement('div');comparisonResult.className='pusula-comparison-result';comparisonResult.setAttribute('role','status');comparisonResult.setAttribute('aria-live','polite');
- compare.onclick=()=>{if(efaturaUploads.reference.loading||efaturaUploads.raw.loading){comparisonResult.textContent='Dosyalar okunuyor, lütfen bekleyin.';return;}if(!eskiIslenmisSet||!parsedRows.length){comparisonResult.textContent='İşlenmiş ve yeni Excel dosyalarını yükleyin.';return;}const groups=pusulaComparisonGroups(parsedRows,eskiIslenmisSet);const matched=parsedRows.filter(r=>!r.isRet&&eskiIslenmisSet.has(normFatno(r.fatno))).length;comparisonResult.textContent=`Karşılaştırıldı: ${matched} eşleşen, ${groups.fresh.length} yeni${groups.rejected.length?' · '+groups.rejected.length+' RET':''}.`;ef115.status='all';ef115.tab='all';ef115.page=0;ef115Render();if(pusulaRawPreview)pusulaExcelPreview(null,pusulaRawPreview.fileName,'step2',groups.fresh);pusulaComparisonDialog(groups);};
+ compare.onclick=()=>{if(efaturaUploads.reference.loading||efaturaUploads.raw.loading){comparisonResult.textContent='Dosyalar okunuyor, lütfen bekleyin.';return;}if(!eskiIslenmisSet||!parsedRows.length){comparisonResult.textContent='İşlenmiş ve yeni Excel dosyalarını yükleyin.';return;}const groups=pusulaComparisonGroups(parsedRows,eskiIslenmisSet);const matched=parsedRows.filter(r=>!r.isRet&&eskiIslenmisSet.has(normFatno(r.fatno))).length;comparisonResult.textContent=`Karşılaştırıldı: ${matched} eşleşen, ${groups.fresh.length} yeni${groups.rejected.length?' · '+groups.rejected.length+' RET':''}.`;ef115.status='all';ef115.tab='all';ef115.page=0;ef115Render();if(pusulaRawPreview)pusulaExcelPreview(null,pusulaRawPreview.fileName,'step2',parsedRows);pusulaComparisonDialog(groups);};
  uploads.append(document.getElementById('step1'),compare,document.getElementById('step2'));page.insertBefore(uploads,status);main.prepend(status);main.append(document.getElementById('step3'));side.remove();
  const footer=document.createElement('div');footer.className='pusula-table-footer';const pagination=document.getElementById('ef115Pages');pagination.before(footer);footer.append(pagination,document.getElementById('step3'));
  uploads.after(comparisonResult);
@@ -803,6 +819,14 @@ if(window.SWWorkspace.companyId==='PUSULA'){
  #page-efatura.pusula-invoice-design .pusula-excel-cell{position:absolute;width:112px;height:22px;box-sizing:border-box;padding:4px 5px;overflow:hidden;border-right:1px solid #cfded8;border-bottom:1px solid #cfded8;white-space:nowrap;text-overflow:ellipsis;text-align:left}
  #page-efatura.pusula-invoice-design .pusula-excel-cell.is-header{background:#dcefe6;color:#145a40;font-weight:700}
  #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-header{background:#dceefb;color:#135681}
+ #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-output-title{background:#fff;color:#111;text-align:center;font-weight:700;border-color:#333}
+ #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-output-header{background:#00ccff;color:#fff;text-align:center;font-weight:700;border-color:#555}
+ #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell:not(.is-header){text-align:center}
+ #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-output-ret,#page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-output-return{background:#f00;color:#fff;font-weight:700}
+ #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-output-done{background:#ff0;color:#111}
+ #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-output-new{background:#ffc000;color:#7c4a00;font-weight:700}
+ #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-output-usd{background:#0070c0;color:#fff;font-weight:700}
+ #page-efatura.pusula-invoice-design #step2 .pusula-excel-cell.is-output-eur{background:#8b0000;color:#fff;font-weight:700}
  #pusulaComparisonDialog{position:fixed;inset:0;box-sizing:border-box;width:min(1050px,calc(100vw - 32px));max-width:none;max-height:min(80vh,760px);padding:22px;border:1px solid #58758e;border-radius:18px;background:#101f32;color:#ecf5ff;box-shadow:0 25px 80px #000b;font-family:Arial,sans-serif}
  #pusulaComparisonDialog::backdrop{background:#020915bc;backdrop-filter:blur(6px)}
  #pusulaComparisonDialog .pusula-comparison-head{display:flex;justify-content:flex-end;margin-bottom:10px}
@@ -860,7 +884,7 @@ setInterval(updateCounts,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateCounts();});
 window.addEventListener('storage',event=>{if(event.key===null||event.key==='sw:company:v2:'+window.SWWorkspace.companyId+':efatura_monthly_v1'){efMonthly.sync();updateCounts();}});
 
-function buildLedgerTable(){document.getElementById('bulkBtns').style.display='flex';document.getElementById('tableWrap').style.display='block';updateCounts();ef115Render();}
+function buildLedgerTable(){document.getElementById('bulkBtns').style.display='flex';document.getElementById('tableWrap').style.display='block';updateCounts();ef115Render();if(pusulaRawPreview)pusulaExcelPreview(null,pusulaRawPreview.fileName,'step2',parsedRows);}
 document.getElementById('checkAll').addEventListener('click', ()=>{
   parsedRows.forEach(r=>{ if(!r.isRet) r.islendi=true; });
   buildLedgerTable();
@@ -949,7 +973,7 @@ document.getElementById('exportBtn').addEventListener('click', async ()=>{
   }
 });
 
-document.getElementById('titleInput').addEventListener('input',function(){const start=this.selectionStart,end=this.selectionEnd;this.value=this.value.toLocaleUpperCase('tr-TR');this.setSelectionRange(start,end);});
+document.getElementById('titleInput').addEventListener('input',function(){const start=this.selectionStart,end=this.selectionEnd;this.value=this.value.toLocaleUpperCase('tr-TR');this.setSelectionRange(start,end);document.querySelector?.('#step2 .pusula-excel-preview')?._draw?.();});
 
 async function buildAndDownloadExcel(options={}){
   const wb = new ExcelJS.Workbook();
