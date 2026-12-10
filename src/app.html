@@ -2971,6 +2971,26 @@ function setupDropzone(dzId, inputId, handler){
   dz.addEventListener('drop', e=>{ if(e.dataTransfer.files[0]) handler(e.dataTransfer.files[0]); });
 }
 
+// Yalnızca görünen birkaç hücreyi kullan; dosya içeriğini önizleme için tekrar işleme.
+function pusulaExcelPreview(sheet, fileName, stepId){
+  if(window.SWWorkspace.companyId!=='PUSULA')return;
+  const step=document.getElementById(stepId),drop=step?.querySelector('.dropzone');
+  if(!drop||!sheet||!sheet['!ref'])return;
+  try{
+    const range=XLSX.utils.decode_range(sheet['!ref']),preview=document.createElement('div');
+    preview.className='pusula-excel-preview';preview.setAttribute('aria-hidden','true');
+    const bar=document.createElement('div');bar.className='pusula-excel-preview-bar';
+    const symbol=document.createElement('span');symbol.className='pusula-excel-preview-symbol';symbol.textContent='X';
+    const title=document.createElement('span');title.className='pusula-excel-preview-title';title.textContent=(stepId==='step1'?'İşlenmiş Excel':'Yeni Excel')+' · '+fileName;
+    const hint=document.createElement('span');hint.className='pusula-excel-preview-hint';hint.textContent='Değiştir';bar.append(symbol,title,hint);preview.append(bar);
+    const table=document.createElement('table');table.className='pusula-excel-preview-grid';const body=document.createElement('tbody');
+    const columns=Math.min(7,Math.max(1,range.e.c-range.s.c+1)),rows=Math.min(6,Math.max(1,range.e.r-range.s.r+1));
+    for(let row=0;row<rows;row++){const tr=document.createElement('tr');for(let col=0;col<columns;col++){const td=document.createElement(row===0?'th':'td'),cell=sheet[XLSX.utils.encode_cell({r:range.s.r+row,c:range.s.c+col})];if(cell){let value;try{value=XLSX.utils.format_cell(cell);}catch{value=cell.v??'';}td.textContent=String(value??'').slice(0,90);}tr.append(td);}body.append(tr);}
+    table.append(body);preview.append(table);drop.querySelector('.pusula-excel-preview')?.remove();drop.append(preview);step.classList.add('has-pusula-preview');
+  }catch(error){console.warn('Excel önizlemesi oluşturulamadı:',error);}
+}
+function pusulaClearExcelPreview(stepId){const step=document.getElementById(stepId);step?.querySelector('.pusula-excel-preview')?.remove();step?.classList.remove('has-pusula-preview');}
+
 // ADIM 1: ESKİ (önceden işlenmiş) Excel — içindeki tüm fatura no'ları "işlenmiş" listesi yap
 setupDropzone('dz1','file1', file=>{
   document.getElementById('file1chip').innerHTML =
@@ -3000,6 +3020,7 @@ setupDropzone('dz1','file1', file=>{
 
       // yeni ham zaten yüklüyse yeniden eşleştir
       if(parsedRows.length){ applyMatching(); buildLedgerTable(); }
+      pusulaExcelPreview(wb.Sheets[wb.SheetNames[0]],file.name,'step1');
       toast(`Eski dosya okundu: ${list.length} işlenmiş fatura.`);
     }catch(err){
       failed(err && err.message ? err.message : String(err));
@@ -3125,6 +3146,7 @@ setupDropzone('dz2','file2', file=>{
   document.getElementById('clear2').addEventListener('click', ()=>{
     document.getElementById('file2chip').innerHTML='';
     efaturaUploads.raw.token++;efaturaUploads.raw.loading=false;efaturaUploads.raw.error='';
+    pusulaClearExcelPreview('step2');
     parsedRows = [];
     document.getElementById('summaryRow').style.display='none';
     document.getElementById('titleEdit').style.display='none';
@@ -3152,6 +3174,7 @@ setupDropzone('dz2','file2', file=>{
       const gridRaw  = XLSX.utils.sheet_to_json(ws, {header:1, raw:true,  defval:''});
       processRawGrid(gridText, gridRaw);
       state.loading=false;renderEfaturaUploads();
+      pusulaExcelPreview(ws,file.name,'step2');
     }catch(err){
       failed(err && err.message ? err.message : String(err));
     }
@@ -3271,6 +3294,7 @@ if(window.SWWorkspace.companyId==='PUSULA'){
  uploads.append(document.getElementById('step1'),compare,document.getElementById('step2'));page.insertBefore(uploads,status);main.prepend(status);main.append(document.getElementById('step3'));side.remove();
  const footer=document.createElement('div');footer.className='pusula-table-footer';const pagination=document.getElementById('ef115Pages');pagination.before(footer);footer.append(pagination,document.getElementById('step3'));
  uploads.after(comparisonResult);
+ document.addEventListener('sw-efatura-reset',()=>{pusulaClearExcelPreview('step1');pusulaClearExcelPreview('step2');comparisonResult.textContent='';const searchBox=document.getElementById('pusulaInvoiceSearch');if(searchBox)searchBox.value='';const period=document.getElementById('pusulaPeriod');if(period)period.value='both';});
  const search=document.createElement('input');search.id='pusulaInvoiceSearch';search.type='search';search.placeholder='Fatura no / unvan / tutar ara…';search.setAttribute('aria-label','Fatura ara');search.addEventListener('input',()=>{ef115.page=0;ef115Render();});main.insertBefore(search,document.getElementById('ef115Tabs'));
  const periodWrap=document.createElement('div');periodWrap.className='pusula-period-wrap';const periodTrigger=document.createElement('button');periodTrigger.type='button';periodTrigger.className='pusula-period-trigger';periodTrigger.setAttribute('aria-haspopup','listbox');periodTrigger.setAttribute('aria-expanded','false');periodTrigger.setAttribute('aria-controls','pusulaPeriodOptions');const periodLabel=document.createElement('span');periodLabel.className='pusula-period-label';periodTrigger.append(periodLabel);const periodOptions=document.createElement('div');periodOptions.id='pusulaPeriodOptions';periodOptions.className='pusula-period-options';periodOptions.setAttribute('role','listbox');periodOptions.setAttribute('aria-label','Fatura dönemi');periodOptions.hidden=true;const period=document.createElement('select');period.id='pusulaPeriod';period.hidden=true;period.addEventListener('change',()=>{ef115.page=0;ef115Render();});periodWrap.append(periodTrigger,periodOptions,period);main.insertBefore(periodWrap,search);
  const closePeriod=()=>{periodOptions.hidden=true;periodTrigger.setAttribute('aria-expanded','false');};periodTrigger.addEventListener('click',()=>{const opening=periodOptions.hidden;periodOptions.hidden=!opening;periodTrigger.setAttribute('aria-expanded',String(opening));if(opening)periodOptions.querySelector('[aria-selected="true"]')?.focus();});periodOptions.addEventListener('click',e=>{const choice=e.target.closest('[data-period]');if(!choice)return;period.value=choice.dataset.period;closePeriod();period.dispatchEvent(new Event('change',{bubbles:true}));periodTrigger.focus();});periodOptions.addEventListener('keydown',e=>{const choices=[...periodOptions.querySelectorAll('[data-period]')],index=choices.indexOf(document.activeElement);if(e.key==='Escape'){e.preventDefault();closePeriod();periodTrigger.focus();}else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?choices.length-1:e.key==='ArrowDown'?(index+1)%choices.length:(index-1+choices.length)%choices.length;choices[next]?.focus();}});document.addEventListener('click',e=>{if(!periodWrap.contains(e.target))closePeriod();});
@@ -3332,6 +3356,20 @@ if(window.SWWorkspace.companyId==='PUSULA'){
  #page-efatura.pusula-invoice-design .pusula-table-footer #step3{margin:0;padding:0;min-width:0}
  #page-efatura.pusula-invoice-design .pusula-table-footer #step3 .btn-row{margin:0}
  #page-efatura.pusula-invoice-design .pusula-uploads .step{min-height:160px;padding:12px}
+ #page-efatura.pusula-invoice-design .pusula-uploads .step.has-pusula-preview{height:160px;box-sizing:border-box}
+ #page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone{position:absolute;inset:8px;margin:0;padding:0;overflow:hidden;border-radius:10px;cursor:pointer}
+ #page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone>.dz-icon,#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone>.dz-text,#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone>.dz-hint,#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone>.step-head,#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview .dropzone>.step-sub,#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview>div[id^="file"],#page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview>.ef115-loaded:not([data-state="error"]){display:none}
+ #page-efatura.pusula-invoice-design .pusula-uploads .has-pusula-preview>.ef115-loaded[data-state="error"]{position:absolute;z-index:2;inset:auto 12px 12px;padding:5px 8px;border-radius:6px;background:#7c2434;color:#fff;pointer-events:none}
+ #page-efatura.pusula-invoice-design .pusula-excel-preview{position:absolute;inset:0;overflow:hidden;background:#f7faf8;pointer-events:none;text-align:left;box-shadow:0 4px 16px #0005}
+ #page-efatura.pusula-invoice-design .pusula-excel-preview-bar{height:29px;display:flex;align-items:center;gap:7px;padding:0 9px;background:linear-gradient(110deg,#0a724c,#15a76d);color:white;font-size:11px;font-weight:700}
+ #page-efatura.pusula-invoice-design #step2 .pusula-excel-preview-bar{background:linear-gradient(110deg,#075799,#209ceb)}
+ #page-efatura.pusula-invoice-design .pusula-excel-preview-symbol{display:grid;place-items:center;width:19px;height:19px;flex:none;border-radius:4px;background:#ffffff28;border:1px solid #ffffff75;color:#fff;font-size:12px}
+ #page-efatura.pusula-invoice-design .pusula-excel-preview-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #page-efatura.pusula-invoice-design .pusula-excel-preview-hint{margin-left:auto;flex:none;color:#fff;opacity:.85;font-size:10px}
+ #page-efatura.pusula-invoice-design .pusula-excel-preview-grid{width:100%;table-layout:fixed;border-collapse:collapse;background:#fff;color:#334b46;font:10px/1.2 Arial,sans-serif}
+ #page-efatura.pusula-invoice-design .pusula-excel-preview-grid th,#page-efatura.pusula-invoice-design .pusula-excel-preview-grid td{height:18px;box-sizing:border-box;padding:2px 5px;overflow:hidden;border:1px solid #cfded8;white-space:nowrap;text-overflow:ellipsis;text-align:left}
+ #page-efatura.pusula-invoice-design .pusula-excel-preview-grid th{background:#dcefe6;color:#145a40;font-weight:700}
+ #page-efatura.pusula-invoice-design #step2 .pusula-excel-preview-grid th{background:#dceefb;color:#135681}
  #page-efatura.pusula-invoice-design .pusula-uploads .dropzone{border:0;background:transparent;padding:4px;margin:0}
  #page-efatura.pusula-invoice-design .pusula-uploads .dz-icon{font-size:34px;color:#00db76;line-height:1;opacity:1;filter:drop-shadow(0 0 7px #00dc7777)}
  #page-efatura.pusula-invoice-design .pusula-uploads #step2 .dz-icon{color:#159dff;filter:drop-shadow(0 0 7px #159dff88)}
