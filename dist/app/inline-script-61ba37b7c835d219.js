@@ -808,7 +808,7 @@ if(window.SWWorkspace.companyId==='PUSULA'){
  #page-efatura.pusula-invoice-design #ledgerTable td:last-child small{display:inline;margin-left:6px}
  #page-efatura.pusula-invoice-design #ledgerTable td:last-child label{display:inline-flex;margin-left:8px;align-items:center;gap:4px}
  #page-efatura.pusula-invoice-design #ef115Tabs{padding:8px 10px}
- #page-efatura.pusula-invoice-design .pusula-comparison-result:not(:empty){margin:0 0 12px;padding:10px 14px;border:1px solid #38bd9f;border-radius:9px;background:#103d38;color:#d6fff3;font-weight:600}
+ #page-efatura.pusula-invoice-design .pusula-comparison-result:not(:empty){margin:0 0 12px;padding:10px 14px;border:1px solid #38bd9f;border-radius:9px;background:#103d38;color:#d6fff3;font-weight:600;text-align:center}
  #page-efatura.pusula-invoice-design #countPanel,#page-efatura.pusula-invoice-design #summaryRow{display:none!important}
  #page-efatura.pusula-invoice-design #titleEdit{margin:8px 0;padding:8px 12px;background:linear-gradient(135deg,#919ba6 0%,#edf1f3 24%,#b0bac4 48%,#f7f8f9 68%,#a2adb7 100%);border:1px solid #e4eaf0;border-radius:8px;box-shadow:inset 0 1px 3px #fff9,0 3px 10px #0005}
  #page-efatura.pusula-invoice-design #titleEdit label{display:none}
