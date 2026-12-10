@@ -708,7 +708,7 @@ if(window.SWWorkspace.companyId==='PUSULA'){
  .pusula-invoice-design .pusula-uploads #step2 .dropzone{border-color:#76aaff}.pusula-invoice-design .pusula-uploads .dz-text,.pusula-invoice-design .pusula-uploads .dz-hint{color:#d8e6f9}.pusula-invoice-design .pusula-uploads .dz-icon{font-size:25px}
  .pusula-invoice-design .pusula-compare{border:1px solid #58bfff;border-radius:16px;padding:19px 12px;background:linear-gradient(110deg,#08c4f1,#5a36ef);color:white;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 0 18px #209cf06b}
  #page-efatura.pusula-invoice-design .pusula-compare{transition:box-shadow .25s ease}
- #page-efatura.pusula-invoice-design .pusula-compare:hover,#page-efatura.pusula-invoice-design .pusula-compare:focus-visible{box-shadow:0 0 22px #299fffaa,0 0 42px #299fff66;animation:pusula-compare-shake .35s ease-in-out infinite}
+ #page-efatura.pusula-invoice-design .pusula-compare:hover,#page-efatura.pusula-invoice-design .pusula-compare:focus-visible{box-shadow:0 0 22px #299fffaa,0 0 42px #299fff66;animation:pusula-compare-shake .27s ease-in-out infinite}
  @keyframes pusula-compare-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
  @media(prefers-reduced-motion:reduce){#page-efatura.pusula-invoice-design .pusula-compare:hover,#page-efatura.pusula-invoice-design .pusula-compare:focus-visible{animation:none}}
  .pusula-invoice-design #ef115Layout{display:block}.pusula-invoice-design #ef115Status{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:0 0 14px}
