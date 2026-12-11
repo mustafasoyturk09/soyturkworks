@@ -247,7 +247,7 @@
     },
     {
       "file": "automation/app.js",
-      "sha256": "c7c9461aaad3fb1acd2107bff2a87696a1a4ef3c21040626f84a00cdf3b25a63"
+      "sha256": "b5441e5a612c3f12101a3e162c0312bc89ea3b35478e492b527b5cec8d84fae9"
     },
     {
       "file": "automation/assets/folder.png",
@@ -263,7 +263,7 @@
     },
     {
       "file": "automation/index.html",
-      "sha256": "8510809b8840cadd929c6074cff84fb96060dd7b8eaa988acf3b55df9bc34099"
+      "sha256": "15f355efddf6f5cee8268f6501543eb0901f6d1c19540bdb1f37823622714405"
     },
     {
       "file": "automation/redesign.css",
