@@ -75,6 +75,14 @@ test('Worker protects assets, sessions, company lifecycle, recovery and real Web
       assert.equal((await request('/api/expenses/COMED/list',null,cookie)).value.receipts.length,0);
       assert.equal((await request('/api/expenses/COMED/image/'+id,null,cookie)).status,404);
       const raw=await fetch(origin+'/api/expenses/PUSULA/image/'+id,{headers:{Cookie:cookie}});assert.equal(raw.status,200);assert.deepEqual(Buffer.from(await raw.arrayBuffer()),bytes);assert.match(raw.headers.get('cache-control'),/no-store/);
+      const beforeClear=(await request('/api/expenses/PUSULA/list',null,cookie)).value.receipts;
+      const clearPayload={receipts:beforeClear.map(({id,revision})=>({id,revision})),profileRevision:0};
+      assert.equal((await request('/api/expenses/PUSULA/clear-all',clearPayload)).status,401);
+      assert.equal((await request('/api/expenses/PUSULA/clear-all',clearPayload,cookie,'POST',{Origin:'https://other.example'})).status,403);
+      assert.equal((await request('/api/expenses/PUSULA/clear-all',{...clearPayload,receipts:[]},cookie)).status,409);
+      assert.equal((await request('/api/expenses/PUSULA/clear-all',clearPayload,cookie)).status,200);
+      assert.equal((await request('/api/expenses/PUSULA/list',null,cookie)).value.receipts.length,0);
+      assert.equal((await request('/api/expenses/PUSULA/image/'+id,null,cookie)).status,404);
       assert.equal((await request('/api/companies',{id:'PUSULA',active:false,deleted:false},cookie,'PATCH')).status,200);assert.equal((await request('/api/expenses/PUSULA/list',null,cookie)).status,403);
       await request('/api/companies',{id:'PUSULA',active:true,deleted:false},cookie,'PATCH');
     });
