@@ -87,6 +87,12 @@ export async function clearNotificationHistory(storage,company,body){
     return {ok:true,deleted};
   });
 }
+export async function includeCycleNotifications(storage,event){
+  if(event.kind!=='company-result'||!event.cycleId)return event;
+  const saved=await storage.list({prefix:'push:event:'}),candidates=[...saved.values()].filter(item=>item.cycleId===event.cycleId&&item.kind==='company-result'&&item.id!==event.id).sort((a,b)=>a.created-b.created),batch=[];
+  for(const item of candidates){if(!await notificationsEnabled(storage,item))continue;const entry={title:item.title,body:item.body,tag:item.tag,url:item.url,created:item.created,kind:item.kind};const candidate={...event,batch:[...batch,entry]};if(Buffer.byteLength(JSON.stringify(candidate),'utf8')<=3000)batch.push(entry);}
+  return batch.length?{...event,batch}:event;
+}
 export async function flushNotifications(storage,origin,revision,fetcher=fetch){
   const keys=await vapidKeys(storage),items=[...(await storage.list({prefix:'push:outbox:'}))].filter(([,item])=>!(item.nextAttempt>Date.now())).slice(0,20);
   // One slow/offline provider must not hold every other phone and company.
@@ -94,7 +100,7 @@ export async function flushNotifications(storage,origin,revision,fetcher=fetch){
     const device=await storage.get('push:device:'+item.device);
     if(!await notificationsEnabled(storage,item.event)){await setEventDelivery(storage,item.event,item.device,'disabled');await storage.delete(key);return;}
     if(!device||device.revision!==revision||Date.now()-item.event.created>86400000){await setEventDelivery(storage,item.event,item.device,'unavailable');await storage.delete(key);return;}
-    try{const result=await deliver(device.subscription,item.event,keys,origin,fetcher);if(result==='expired'){await setEventDelivery(storage,item.event,device.id,'unavailable');await storage.delete('push:device:'+device.id);}else{await setEventDelivery(storage,item.event,device.id,'accepted');await touchDevice(storage,device.id,revision,item.event.company);}await storage.delete(key);}
+    try{const outgoing=await includeCycleNotifications(storage,item.event);const result=await deliver(device.subscription,outgoing,keys,origin,fetcher);if(result==='expired'){await setEventDelivery(storage,item.event,device.id,'unavailable');await storage.delete('push:device:'+device.id);}else{await setEventDelivery(storage,item.event,device.id,'accepted');await touchDevice(storage,device.id,revision,item.event.company);}await storage.delete(key);}
     catch(error){await setEventDelivery(storage,item.event,device.id,'retrying');await touchDevice(storage,device.id,revision,item.event.company,'retrying',Number(error.httpStatus)||null);item.attempts++;await storage.put(key,{...item,nextAttempt:Date.now()+Math.min(3600000,15000*2**Math.min(8,item.attempts-1))});}
   }));
 }

@@ -6,7 +6,7 @@ import {unzipSync,strFromU8} from 'fflate';
 import {InvoiceArchive,nextCheck,workHours,previousMonth,trackingPeriod} from '../server/automation.mjs';
 import {folderName,makeExcel,supplierFromXML,unwrapDocument,EXCEL_TEMPLATE_VERSION,excelTitleFontSize,excelTitle} from '../server/invoice-files.mjs';
 import {IzibizConnector} from '../server/izibiz.mjs';
-import {validateSubscription,vapidKeys,deliver,pushAPI,enqueueNotification,flushNotifications,digestNotification,notificationHistory,clearNotificationHistory} from '../server/push.mjs';
+import {validateSubscription,vapidKeys,deliver,pushAPI,enqueueNotification,flushNotifications,includeCycleNotifications,digestNotification,notificationHistory,clearNotificationHistory} from '../server/push.mjs';
 import {notificationMonthCounts,formatNotificationMonths} from '../server/notification-format.mjs';
 
 function storage(){
@@ -672,4 +672,13 @@ test('One global subscription gets all five firms, and provider acceptance or re
  let device=await db.get('push:device:one');assert.equal(Object.keys(device.deliveries).length,5);assert(Object.values(device.deliveries).every(d=>d.status==='sent'));
  await enqueueNotification(db,{id:'COMED-next',company:'COMED',title:'Comed',body:'İşlenmemiş 1',created:Date.now(),tag:'cycle-2-COMED'});
  await flushNotifications(db,'https://soyturkworks.com','current',async()=>new Response('',{status:503}));device=await db.get('push:device:one');assert.equal(device.deliveries.COMED.status,'retrying');assert.equal(device.deliveries.COMED.httpStatus,503);assert.equal(device.deliveries.PUSULA.status,'sent');
+});
+
+
+test('A later company push retains other company notifications in the same cycle',async()=>{
+ const db=storage(),cycleId='cycle-test',ids=['PUSULA','COMED','KIB','DIJITAL_GARAJ','KIB_DIJITAL'],created=Date.now();
+ for(const company of ids)await enqueueNotification(db,{id:company,company,cycleId,kind:'company-result',title:company+' - 2',body:'Ekim 1 Adet - Kasim 1 Adet',tag:'check-'+company,url:'/workspace/'+company+'/takip/',created});
+ const event=await db.get('push:event:KIB'),merged=await includeCycleNotifications(db,event);
+ assert.equal(merged.title,event.title);assert.equal(merged.batch.length,4);assert.deepEqual(new Set([merged.title,...merged.batch.map(x=>x.title)]),new Set(ids.map(x=>x+' - 2')));assert(Buffer.byteLength(JSON.stringify(merged))<=3000);
+ await db.put('push:preferences:COMED',{newInvoice:false});const filtered=await includeCycleNotifications(db,event);assert(!filtered.batch.some(x=>x.title.startsWith('COMED')));
 });
