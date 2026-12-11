@@ -9,7 +9,7 @@ function fixture(api){
  const nodes=new Map();
  const context=vm.createContext({URLSearchParams,Map,Set,Intl,Date,console,api,company:'PUSULA',companyContext:{id:'PUSULA'},status:'waiting',month:'2026-10',query:'test',rows:[],offset:0,more:false,selected:new Map(),invoiceRequest:0,folderRequest:0,folderPageRequest:0,currentFolder:null,view:'folders',viewHistory:[],periodPinned:false,location:{},window:{SW_EMBEDDED:false},previewAuto:false,previewId:null,openInvoicePreview(){},closeInvoicePreview(){},
   $:id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:'',open:false,scrollIntoView(){this.scrolled=true;},showModal(){this.open=true;},close(){this.open=false;}});return nodes.get(id);},
-  apiURL:(id,action)=>'/api/automation/'+id+'/'+action,escape:s=>String(s??''),icon:()=>'<svg></svg>',info:()=>({period:{startMonth:'2026-10'}}),monthName:m=>m,calendarDate:d=>d,datetime:d=>d,collectionDates:g=>g.receivedDates.join(', '),receivedLabel:r=>r.receivedDate,localMonth:()=> '2026-11',stateLabel:()=> 'BEKLENİYOR',pdfLink:(id,uuid,download=false)=>'href="/'+uuid+(download?'?download=1':'')+'"',pdfActions:()=>'<a>PDF önizle</a><a>PDF indir</a>',
+  folderImage:'<img class="sw-folder-art" src="/automation/assets/folder.png">',apiURL:(id,action)=>'/api/automation/'+id+'/'+action,escape:s=>String(s??''),icon:()=>'<svg></svg>',info:()=>({period:{startMonth:'2026-10'}}),monthName:m=>m,calendarDate:d=>d,datetime:d=>d,collectionDates:g=>g.receivedDates.join(', '),receivedLabel:r=>r.receivedDate,localMonth:()=> '2026-11',stateLabel:()=> 'BEKLENİYOR',pdfLink:(id,uuid,download=false)=>'href="/'+uuid+(download?'?download=1':'')+'"',pdfActions:()=>'<a>PDF önizle</a><a>PDF indir</a>',
   renderSelection(){},renderFilters(){},updateButtons(){},invoiceHeader:()=>'<header>',invoiceHTML:r=>r.uuid,empty:()=>'',toast(){},changeView:async view=>{context.view=view;},
  });
  vm.runInContext(functions('async function loadInvoices(','const invoiceColumns='),context);
@@ -42,9 +42,9 @@ test('Invoice page automatically opens the first available PDF and keeps the cur
  await f.run('loadInvoices()');assert.deepEqual(opened,['2']);
 });
 
-test('Folder cards show the invoice month, collection dates, accounting icon and their own delete action',async()=>{
+test('Folder cards show the invoice month, collection dates, folder artwork and their own delete action',async()=>{
  const f=fixture(async()=>({folders:[group]}));await f.run('loadFolders()');const html=f.nodes.get('folderList').innerHTML;
- assert(html.includes(group.name));assert(html.includes('2026-11-01, 2026-11-06'));assert(html.includes('data-delete-folder="monthly"'));assert(html.includes('data-folder="monthly"'));assert(!html.includes('İlk 100'));
+ assert(html.includes(group.name));assert(html.includes('sw-folder-art'));assert(html.includes('2026-11-01, 2026-11-06'));assert(html.includes('data-delete-folder="monthly"'));assert(html.includes('data-folder="monthly"'));assert(!html.includes('İlk 100'));
 });
 
 test('Folder dialog displays every page, separate PDF actions and each invoice collection date',async()=>{

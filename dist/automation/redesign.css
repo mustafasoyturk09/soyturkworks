@@ -79,3 +79,12 @@
 .iz-notification-layout .device-row>span{flex:1 1 100px;overflow-wrap:normal}.iz-notification-layout .device-actions{flex:0 0 auto}
 @media(max-width:600px){.iz-notification-layout .device-row{flex-wrap:wrap}.iz-notification-layout .device-actions{flex:0 0 auto}}
 @media(max-width:900px){.iz-notification-left,.iz-notification-right{display:contents}.iz-notification-left>section{order:1}.iz-notification-layout .notification-settings{order:2}.iz-notification-layout .notification-history{order:3}.iz-notification-right>section:not(.notification-settings){order:4}}
+
+/* Ar?ivlerde ortak klas?r g?rseli */
+.sw-folder-art{display:block;width:42px;height:42px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 3px #0008);transform-origin:50% 75%}
+.iz-archive-title>.sw-folder-art{width:60px;height:60px}
+.iz-timeline button .sw-folder-art{width:54px;height:54px}
+.iz-period>.sw-folder-art{width:48px;height:48px}
+.overview-month>.sw-folder-art{width:46px;height:46px}
+.folder-icon .sw-folder-art{width:48px;height:48px}
+@media(prefers-reduced-motion:no-preference){button:hover .sw-folder-art,.folder-card:hover .sw-folder-art,.iz-archive-card:hover .sw-folder-art{animation:sw-folder-wiggle .55s ease-in-out infinite}@keyframes sw-folder-wiggle{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}}
