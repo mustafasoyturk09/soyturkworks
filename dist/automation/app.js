@@ -21,7 +21,8 @@ const selectedEvents=new Set();
 let invoiceRequest=0,folderRequest=0,refreshRequest=0,overviewRequest=0,typeRefreshTimer,deviceRefreshPromise,periodPinned=/^\d{4}-(0[1-9]|1[0-2])$/.test(params.get('month')||''),resetting=false,scanning=false,deviceStateKnown=false,pushRepairing=false;
 const monthNames=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 function localMonth(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit'}).format(new Date());}
-let registrationPromise='serviceWorker' in navigator?navigator.serviceWorker.register('/push-sw.js',{scope:'/'}).catch(()=>null):Promise.resolve(null);
+const pushWindow=window.SW_EMBEDDED?window.parent:window;
+let registrationPromise='serviceWorker' in pushWindow.navigator?pushWindow.navigator.serviceWorker.register('/push-sw.js',{scope:'/'}).catch(()=>null):Promise.resolve(null);
 const date=ms=>ms?new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(ms)):'—';
 const datetime=ms=>ms?new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(ms)):'Henüz kontrol edilmedi';
 const calendarDate=value=>value?value.split('-').reverse().join('.'):'Bilinmiyor';
@@ -272,16 +273,17 @@ async function previousPage(){
   month=previous.month;status=previous.status;query=previous.query;periodPinned=true;$('searchInput').value=query;view=previous.view;await changeView(view,null,previous.offset||0);
 }
 function pushEnvironment(){
-  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-  return {ios,standalone,supported:'Notification' in window&&'PushManager' in window&&'serviceWorker' in navigator};
+  const nav=pushWindow.navigator;
+  const ios=/iPad|iPhone|iPod/.test(nav.userAgent)||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1);
+  const standalone=pushWindow.matchMedia('(display-mode: standalone)').matches||nav.standalone===true;
+  return {ios,standalone,supported:'Notification' in pushWindow&&'PushManager' in pushWindow&&'serviceWorker' in nav};
 }
 async function renderNotifications(){
   const preferenceVersion=++preferenceRequest;
   if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{});
   const {ios,standalone,supported}=pushEnvironment();
   const registration=supported?await registrationPromise:null,usable=supported&&!!registration?.pushManager;
-  const subscription=usable?await registration.pushManager.getSubscription():null,permission=supported?Notification.permission:'default';
+  const subscription=usable?await registration.pushManager.getSubscription():null,permission=supported?pushWindow.Notification.permission:'default';
   const [firstDevices,history,settings]=await Promise.all([api(pushURL('devices')),api(apiURL(company,'events')).catch(()=>({events:[],unavailable:true})),api(pushURL('preferences')).catch(()=>null)]);state.events=history.events;state.eventsUnavailable=!!history.unavailable;if(preferenceVersion===preferenceRequest)renderNotificationPreferences(settings?.preferences||null);
   let data=firstDevices;devices=data.devices;deviceStateKnown=true;pushId=subscription?await subscriptionId(subscription.endpoint):null;
   let saved=devices.find(d=>d.id===pushId);
@@ -333,7 +335,7 @@ function loadSpreadsheetLibrary(){
   spreadsheetPromise=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/assets/vendor/xlsx.full.min.js';script.onload=()=>{if(window.XLSX)resolve(window.XLSX);else{spreadsheetPromise=null;reject(Error('Excel okuyucu başlatılamadı.'));}};script.onerror=()=>{spreadsheetPromise=null;reject(Error('Excel okuyucu yüklenemedi. İnternet bağlantını kontrol et.'));};document.head.append(script);});return spreadsheetPromise;
 }
 async function repairPushSubscription(){
-  if(pushRepairing||!('Notification' in window)||Notification.permission!=='granted')return;pushRepairing=true;
+  if(pushRepairing||!('Notification' in pushWindow)||pushWindow.Notification.permission!=='granted')return;pushRepairing=true;
   try{const registration=await registrationPromise,subscription=await registration?.pushManager?.getSubscription();if(!subscription)return;const id=await subscriptionId(subscription.endpoint),saved=devices.find(device=>device.id===id);if(saved&&saved.active!==false)return;await api(pushURL('subscribe'),{subscription:subscription.toJSON(),name:deviceName()});devices=(await api(pushURL('devices'))).devices;deviceStateKnown=true;}
   finally{pushRepairing=false;}
 }
@@ -341,9 +343,9 @@ async function connectPushForAll(){
   const environment=pushEnvironment();
   if(environment.ios&&!environment.standalone)throw Error('Önce Safari’den Ana Ekrana Ekle; sonra ana ekrandaki SW logolu uygulama simgesinden aç.');
   if(!environment.supported)throw Error('Bu tarayıcı telefon bildirimini desteklemiyor.');
-  const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();if(permission!=='granted')return {ready:false,created:false};
+  const permission=pushWindow.Notification.permission==='granted'?'granted':await pushWindow.Notification.requestPermission();if(permission!=='granted')return {ready:false,created:false};
   const registration=await registrationPromise;if(!registration?.pushManager)throw Error('Bildirim hizmeti açılamadı. iPhone’da ana ekrandaki SW logolu uygulama simgesinden açıp yeniden dene.');
-  await navigator.serviceWorker.ready;const config=await api(pushURL('config'));
+  await pushWindow.navigator.serviceWorker.ready;const config=await api(pushURL('config'));
   const sub=await registration.pushManager.getSubscription()||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:publicBytes(config.publicKey)});
   const saved=await api(pushURL('subscribe'),{subscription:sub.toJSON(),name:deviceName()});pushId=saved.id;return {ready:true,created:!!saved.created,id:saved.id};
 }
@@ -357,7 +359,7 @@ async function runScan(){
   if(scanning||resetting)return;scanning=true;updateButtons();
   try{
     const environment=pushEnvironment();
-    if(environment.standalone&&environment.supported&&Notification.permission!=='denied'){
+    if(environment.standalone&&environment.supported&&pushWindow.Notification.permission!=='denied'){
       try{await connectPushForAll();}catch(e){notice('Telefon bildirimi bağlanamadı: '+e.message);}
     }
     const result=await api('/api/automation/scan-all',{});month=localMonth();periodPinned=false;status='all';query='';$('searchInput').value='';view='invoices';
