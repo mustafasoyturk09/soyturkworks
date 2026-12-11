@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {InvoiceCycles} from '../server/invoice-cycles.mjs';
-import {allNotificationMonthCounts,statusNotifications,notificationMonthCounts,notificationSections} from '../server/notification-format.mjs';
+import {allNotificationMonthCounts,statusNotifications,notificationMonthCounts,notificationSections,returnMonthCounts} from '../server/notification-format.mjs';
 
 function fixture(){
   const data=new Map();let queue=Promise.resolve(),now=Date.parse('2026-11-03T06:00:00Z');
@@ -87,4 +87,25 @@ test('Processed, rejected and deleted invoices leave totals; older outstanding m
   rows[0].done=true;sections=notificationSections({allMonthly:allNotificationMonthCounts(rows)},Date.parse('2026-11-16T06:00Z'));assert.equal(sections.pending,1);assert.equal(sections.olderMonthly.length,0);
   rows[0].done=false;sections=notificationSections({allMonthly:allNotificationMonthCounts(rows)},Date.parse('2026-12-01T06:00Z'));assert.equal(sections.pending,2);assert.deepEqual(sections.monthly,[{month:'2026-11',count:1},{month:'2026-12',count:0}]);assert.equal(sections.olderMonthly[0].month,'2026-10');
   const event=statusNotifications({id:'COMED',name:'Comed'},{allMonthly:[{month:'2026-12',count:1},{month:'2027-01',count:2}]},'rollover',Date.parse('2027-01-01T06:00Z'))[0];assert.match(event.body,/Aralık 2026 1 Adet · Ocak 2027 2 Adet/);
+});
+
+
+test('A scheduled result includes an independent return notification with older month counts',async()=>{
+ const f=fixture(),{id}=await f.cycles.begin();
+ await f.cycles.record({cycleId:id,company:'KIB',fresh:0,returnMonthly:[{month:'2026-10',count:3},{month:'2026-11',count:1}]});
+ const alert=(await f.events()).find(e=>e.kind==='return');assert(alert);assert.equal(alert.company,'KIB');assert.equal(alert.category,'returns');assert.match(alert.body,/Ekim 3 Adet/);assert.match(alert.body,/Kas\u0131m 1 Adet/);assert.equal(alert.cycleId,id);
+ await f.cycles.record({cycleId:id,company:'KIB',returnMonthly:[{month:'2026-10',count:3}]});assert.equal((await f.events()).filter(e=>e.kind==='return').length,1);
+});
+
+
+test('Return counts include old invoices once and ignore deleted and ordinary rows',()=>{
+ const rows=[{tarih:'2026-10-02',tip:'IADE'},{tarih:'2026-10-03',tip:'TEVKIFATIADE',isRet:true},{tarih:'2026-10-04',tip:'SATIS',deletedAt:1,isRet:true},{tarih:'2026-11-05',tip:'SATIS'},{tarih:'2026-12-01',tip:'SATIS',isRet:true}];
+ assert.deepEqual(returnMonthCounts(rows),[{month:'2026-10',count:2},{month:'2026-12',count:1}]);
+});
+
+
+test('Return reminders respect the company return switch even when summary notifications remain enabled',async()=>{
+ const f=fixture();await f.storage.put('push:preferences:KIB',{returns:false,newInvoice:true});const {id}=await f.cycles.begin();
+ await f.cycles.record({cycleId:id,company:'KIB',returnMonthly:[{month:'2026-10',count:3}]});
+ const events=await f.events();assert(events.some(e=>e.company==='KIB'&&e.kind==='company-result'));assert(!events.some(e=>e.company==='KIB'&&e.kind==='return'));
 });

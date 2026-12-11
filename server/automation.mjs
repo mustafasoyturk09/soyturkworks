@@ -2,7 +2,7 @@ import {randomUUID,createHash} from 'node:crypto';
 import {IzibizConnector,invoiceTypeLabel} from './izibiz.mjs';
 import {invoiceState,recentInvoiceDate} from './invoice-state.mjs';
 import {folderName,excelName,safeName,makeExcel,unwrapDocument,supplierFromXML,streamZip,EXCEL_TEMPLATE_VERSION} from './invoice-files.mjs';
-import {notificationMonthCounts,allNotificationMonthCounts,activeNotificationMonths,notificationSections,statusNotifications} from './notification-format.mjs';
+import {notificationMonthCounts,allNotificationMonthCounts,activeNotificationMonths,notificationSections,statusNotifications,returnMonthCounts} from './notification-format.mjs';
 
 const CHUNK=512*1024,MAX_BYTES=512*1024*1024;
 const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
@@ -347,14 +347,14 @@ export class InvoiceArchive{
       const currentJob=await this.storage.get('job');
       if(currentJob?.cycleId){
         const pending=rows.filter(r=>!r.deletedAt&&!r.done&&!r.isRet).length;
-        for(const cycleId of new Set([...(currentJob.cycleIds||[]),currentJob.cycleId].filter(Boolean)))await this.notify({id:sha(this.company.id+':cycle:'+cycleId),company:this.company.id,cycleId,kind:'cycle-result',fresh:fresh.length,pending,errors:errors.length,monthly,allMonthly:allNotificationMonthCounts(rows),error:errors.length?errors.length+' PDF hazırlanamadı':null,lastFinished:this.now(),created:this.now()});
+        for(const cycleId of new Set([...(currentJob.cycleIds||[]),currentJob.cycleId].filter(Boolean)))await this.notify({id:sha(this.company.id+':cycle:'+cycleId),company:this.company.id,cycleId,kind:'cycle-result',fresh:fresh.length,pending,errors:errors.length,monthly,allMonthly:allNotificationMonthCounts(rows),returnMonthly:returnMonthCounts(rows),error:errors.length?errors.length+' PDF hazırlanamadı':null,lastFinished:this.now(),created:this.now()});
       }else{
         const id=sha(this.company.id+':check:'+job.id);
         const summary={monthly,allMonthly:allNotificationMonthCounts(rows),lastFinished:this.now()},pending=notificationSections(summary,this.now()).pending;
         for(const notification of statusNotifications(this.company,summary,id,this.now()))await this.notify({...notification,id:sha(notification.id),title:this.company.name+' · '+(pending?pending+' Yeni Gelen':'Yeni Gelen Fatura Yok'),kind:'company-result',count:pending,pending,monthly});
         }
       const returnPending=await this.storage.list({prefix:'notification:return:'});
-      if(returnPending.size){const entries=[...returnPending],tokens=entries.map(([,value])=>value.id).sort();await this.notify({id:sha(this.company.id+':returns:'+tokens.join(':')),company:this.company.id,title:this.company.name+' · İade / RET',body:entries.length+' iade veya RET faturası algılandı.',url:'/workspace/'+this.company.id+'/takip/?view=invoices',kind:'return',category:'returns',created:this.now()});await this.storage.transaction(async tx=>{await this.requireJob(job,tx);for(const [key,value] of entries)if((await tx.get(key))?.id===value.id)await tx.delete(key);});}
+      if(returnPending.size){const entries=[...returnPending],tokens=entries.map(([,value])=>value.id).sort();if(!currentJob?.cycleId)await this.notify({id:sha(this.company.id+':returns:'+tokens.join(':')),company:this.company.id,title:this.company.name+' · İade / RET',body:entries.length+' iade veya RET faturası algılandı.',url:'/workspace/'+this.company.id+'/takip/?view=invoices',kind:'return',category:'returns',created:this.now()});await this.storage.transaction(async tx=>{await this.requireJob(job,tx);for(const [key,value] of entries)if((await tx.get(key))?.id===value.id)await tx.delete(key);});}
       const currentMonth=today.slice(0,7),previousMonth=await this.storage.get('notification:period');
       if(previousMonth&&previousMonth<currentMonth)await this.notify({id:sha(this.company.id+':period:'+currentMonth),company:this.company.id,title:this.company.name+' · Yeni dönem',body:'Yeni takvim dönemi başladı. Fatura arşivin korunuyor.',url:'/workspace/'+this.company.id+'/takip/?view=folders',kind:'period',category:'period',created:this.now()});
       if(!previousMonth||previousMonth<currentMonth)await this.storage.transaction(async tx=>{await this.requireJob(job,tx);await tx.put('notification:period',currentMonth);});
@@ -395,7 +395,7 @@ export class InvoiceArchive{
   async notificationSummary(){
     const [storedRows,settings,status]=await Promise.all([this.all(),this.settings(),this.status()]),rows=storedRows.filter(r=>!r.deletedAt);
     const allMonthly=allNotificationMonthCounts(rows),sections=notificationSections({allMonthly},this.now());
-    return {company:this.company,enabled:!!settings.enabled,running:!!await this.storage.get('job'),...sections,allMonthly,lastFinished:status.lastFinished||null,lastResult:status.lastResult||null,error:status.error||null};
+    return {company:this.company,enabled:!!settings.enabled,running:!!await this.storage.get('job'),...sections,allMonthly,returnMonthly:returnMonthCounts(rows),lastFinished:status.lastFinished||null,lastResult:status.lastResult||null,error:status.error||null};
   }
   async handle(action,method,body={},params=new URLSearchParams()){
     if(action==='notification-summary'&&method==='GET')return json(await this.notificationSummary());

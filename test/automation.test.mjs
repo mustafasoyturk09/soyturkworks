@@ -682,3 +682,13 @@ test('A later company push retains other company notifications in the same cycle
  assert.equal(merged.title,event.title);assert.equal(merged.batch.length,4);assert.deepEqual(new Set([merged.title,...merged.batch.map(x=>x.title)]),new Set(ids.map(x=>x+' - 2')));assert(Buffer.byteLength(JSON.stringify(merged))<=3000);
  await db.put('push:preferences:COMED',{newInvoice:false});const filtered=await includeCycleNotifications(db,event);assert(!filtered.batch.some(x=>x.title.startsWith('COMED')));
 });
+
+
+test('Scheduled checks carry previously recorded October returns into the later monthly summary',async t=>{
+ const f=fixture({date:'2026-11-01T06:00:00Z'});t.mock.method(globalThis,'fetch',f.fetcher);
+ const invoice={...remoteInvoice(42,'2026-10-20'),invoiceType:'IADE'};f.setRemote([invoice]);
+ await f.engine.start(true);await drain(f.engine,f.db);assert.equal(f.events.filter(e=>e.kind==='return').length,1);
+ f.advanceTime(40*24);await f.engine.start(false,'a'.repeat(64));await drain(f.engine,f.db);
+ const result=f.events.filter(e=>e.kind==='cycle-result').at(-1);assert.deepEqual(result.returnMonthly,[{month:'2026-10',count:1}]);assert.equal(f.events.filter(e=>e.kind==='return').length,1);
+ const summary=await f.engine.notificationSummary();assert.deepEqual(summary.returnMonthly,[{month:'2026-10',count:1}]);
+});

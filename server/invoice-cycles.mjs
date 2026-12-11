@@ -1,5 +1,5 @@
 import {createHash,randomUUID} from 'node:crypto';
-import {statusNotifications,notificationSections} from './notification-format.mjs';
+import {statusNotifications,notificationSections,returnNotifications} from './notification-format.mjs';
 import {enqueueNotification} from './push.mjs';
 
 const hash=value=>createHash('sha256').update(value).digest('hex');
@@ -60,6 +60,10 @@ export class InvoiceCycles{
       for(const notification of notifications){
         notification.id=hash(notification.id);notification.cycleId=cycle.id;notification.kind='company-result';notification.category=event.error?'error':'newInvoice';notification.fresh=event.error?0:Math.max(0,Number(event.fresh)||0);notification.title=company.name+' · '+(event.error?'Kontrol Uyarısı':pending?pending+' Yeni Gelen':'Yeni Gelen Fatura Yok');
         notification.tag='invoice-check-'+cycle.id+'-'+company.id+'-'+notifications.indexOf(notification);
+        await enqueueNotification(tx,notification,true);
+      }
+      for(const notification of returnNotifications(company,event.returnMonthly,'cycle:'+cycle.id,this.now())){
+        notification.id=hash(notification.id);notification.cycleId=cycle.id;
         await enqueueNotification(tx,notification,true);
       }
       const results={...cycle.results,[event.company]:result};

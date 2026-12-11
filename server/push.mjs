@@ -88,8 +88,8 @@ export async function clearNotificationHistory(storage,company,body){
   });
 }
 export async function includeCycleNotifications(storage,event){
-  if(event.kind!=='company-result'||!event.cycleId)return event;
-  const saved=await storage.list({prefix:'push:event:'}),candidates=[...saved.values()].filter(item=>item.cycleId===event.cycleId&&item.kind==='company-result'&&item.id!==event.id).sort((a,b)=>a.created-b.created),batch=[];
+  if(!['company-result','return'].includes(event.kind)||!event.cycleId)return event;
+  const saved=await storage.list({prefix:'push:event:'}),candidates=[...saved.values()].filter(item=>item.cycleId===event.cycleId&&['company-result','return'].includes(item.kind)&&item.id!==event.id).sort((a,b)=>a.created-b.created),batch=[];
   for(const item of candidates){if(!await notificationsEnabled(storage,item))continue;const entry={title:item.title,body:item.body,tag:item.tag,url:item.url,created:item.created,kind:item.kind};const candidate={...event,batch:[...batch,entry]};if(Buffer.byteLength(JSON.stringify(candidate),'utf8')<=3000)batch.push(entry);}
   return batch.length?{...event,batch}:event;
 }
