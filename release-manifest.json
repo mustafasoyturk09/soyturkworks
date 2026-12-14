@@ -50,8 +50,8 @@
       "sha256": "b27fe8453274c0101374179909ef2c310dfb638dbd01e23c2ea3c1e059c51d2a"
     },
     {
-      "file": "app/inline-script-c03c13059b085272.js",
-      "sha256": "c03c13059b085272846c342ffdd5321133527e943176923ff248d0c9ee5360d9"
+      "file": "app/inline-script-fb09ef939cfb1b19.js",
+      "sha256": "fb09ef939cfb1b191409d50554d0040aaf87341799f1098a2837c69570cee1c1"
     },
     {
       "file": "app/inline-style-5b1ac1266f60f414.css",
@@ -315,7 +315,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "f914699ce1b2b4e2f65c13568d98f52b89b2c33184586232016f6ffeaa4f2896"
+      "sha256": "e72412dfa46b29cf523e84d8b375449634d4169b3aea700c5c79023a06fa143e"
     },
     {
       "file": "manifest.webmanifest",
@@ -323,7 +323,7 @@
     },
     {
       "file": "portal/index.html",
-      "sha256": "4aa1579e3e80fb0cd587a8528d76b5952856d0f5d44c31171a6ead99265ec1e2"
+      "sha256": "2a19b8b3a2cc439b974712e02dc649e5e8e475c93b4327f336605e0b00ef53c9"
     },
     {
       "file": "portal/passkeys.js",

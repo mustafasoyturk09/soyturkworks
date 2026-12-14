@@ -3296,9 +3296,10 @@ function swInvoiceFolderMonth(month){
   if(svg.dataset.month===month)return;svg.dataset.month=month;svg.replaceChildren();
   const panels=['M6.5 34 Q14 38 20 27 L22 76 Q21 84 9 82 Z','M44 36 Q53 40 59 29 L61 81 Q61 90 47 87 Z','M85 37 Q96 41 103 30 L103 86 Q101 94 85 91 Z'];
   panels.forEach(d=>{const panel=document.createElementNS('http://www.w3.org/2000/svg','path');panel.setAttribute('d',d);panel.setAttribute('fill','#f4f3ed');svg.append(panel);});
-  const letters=Array.from(monthName),step=Math.min(5.5,32/Math.max(letters.length,1)),size=step*.94,start=47+(32-letters.length*step)/2;
-  for(const x of [15.5,52.5,94]){
-   letters.forEach((letter,i)=>{const label=document.createElementNS('http://www.w3.org/2000/svg','text');label.setAttribute('x',String(x));label.setAttribute('y',String(start+(i+.5)*step));label.setAttribute('font-size',String(size));label.textContent=letter;svg.append(label);});
+  const letters=Array.from(monthName),step=Math.min(5.5,32/Math.max(letters.length,1)),size=step*.94;
+  for(const spine of [{x:15.5,center:59},{x:52.5,center:63},{x:94,center:66}]){
+   const start=spine.center-letters.length*step/2;
+   letters.forEach((letter,i)=>{const label=document.createElementNS('http://www.w3.org/2000/svg','text');label.setAttribute('x',String(spine.x));label.setAttribute('y',String(start+(i+.5)*step));label.setAttribute('font-size',String(size));label.textContent=letter;svg.append(label);});
   }
  });
 }
