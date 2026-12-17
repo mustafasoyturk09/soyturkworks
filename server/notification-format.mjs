@@ -66,9 +66,28 @@ export function returnMonthCounts(rows){
   }
   return [...counts].sort(([a],[b])=>a.localeCompare(b)).map(([month,count])=>({month,count}));
 }
-export function returnNotifications(company,months,id,created=Date.now()){
+// A rejected return is counted as RET once, not as both categories.
+export function separateReturnMonthCounts(rows){
+  const groups={returns:new Map(),rejected:new Map()};
+  for(const row of rows||[]){
+    const month=String(row?.tarih||'').slice(0,7),type=String(row?.tip||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+    if(row?.deletedAt||!validMonth(month))continue;
+    const group=row?.isRet?groups.rejected:/IADE$/.test(type)?groups.returns:null;
+    if(group)group.set(month,(group.get(month)||0)+1);
+  }
+  return Object.fromEntries(Object.entries(groups).map(([key,counts])=>[key,[...counts].sort(([a],[b])=>a.localeCompare(b)).map(([month,count])=>({month,count}))]));
+}
+export function telegramReturnText(company,groups,months){
+  const allowed=months?new Set(months):null, lines=[];
+  for(const [key,label] of [['returns','\u{1F7E3} \u0130ADE'],['rejected','\u{1F534} RET']]){
+    const items=(groups?.[key]||[]).filter(item=>validMonth(item.month)&&item.count>0&&(!allowed||allowed.has(item.month)));
+    if(items.length)lines.push(label+': '+items.map(item=>monthLabel(item.month)+' '+item.month.slice(0,4)+' '+item.count+' Adet').join(' \u00b7 '));
+  }
+  return lines.length?company.name+' \u00b7 Fatura bildirimi\n'+lines.join('\n'):null;
+}
+export function returnNotifications(company,months,id,created=Date.now(),separated=null){
   const valid=(Array.isArray(months)?months:[]).filter(item=>validMonth(item?.month)&&Number.isSafeInteger(item.count)&&item.count>0),events=[],years=new Set(valid.map(item=>item.month.slice(0,4)));
-  for(let i=0;i<valid.length;i+=6){const part=valid.slice(i,i+6),index=i/6;events.push({id:id+':'+company.id+':returns:'+index,company:company.id,title:company.name+' \u00b7 \u0130ade / RET',body:'Mevcut iade / RET: '+part.map(item=>monthLabel(item.month)+(years.size>1?' '+item.month.slice(0,4):'')+' '+item.count+' Adet').join(' \u00b7 '),url:'/workspace/'+company.id+'/takip/?view=invoices',kind:'return',category:'returns',tag:'invoice-returns-'+id+'-'+company.id+'-'+index,created});}
+  for(let i=0;i<valid.length;i+=6){const part=valid.slice(i,i+6),index=i/6;events.push({id:id+':'+company.id+':returns:'+index,company:company.id,title:company.name+' \u00b7 \u0130ade / RET',body:'Mevcut iade / RET: '+part.map(item=>monthLabel(item.month)+(years.size>1?' '+item.month.slice(0,4):'')+' '+item.count+' Adet').join(' \u00b7 '),url:'/workspace/'+company.id+'/takip/?view=invoices',kind:'return',category:'returns',telegramText:telegramReturnText(company,separated,part.map(item=>item.month)),tag:'invoice-returns-'+id+'-'+company.id+'-'+index,created});}
   return events;
 }
 export function notificationSections(summary,created=Date.now()){

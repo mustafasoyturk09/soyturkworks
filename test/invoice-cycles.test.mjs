@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {InvoiceCycles} from '../server/invoice-cycles.mjs';
-import {allNotificationMonthCounts,statusNotifications,notificationMonthCounts,notificationSections,returnMonthCounts} from '../server/notification-format.mjs';
+import {allNotificationMonthCounts,statusNotifications,notificationMonthCounts,notificationSections,returnMonthCounts,separateReturnMonthCounts} from '../server/notification-format.mjs';
 
 function fixture(){
   const data=new Map();let queue=Promise.resolve(),now=Date.parse('2026-11-03T06:00:00Z');
@@ -108,4 +108,13 @@ test('Return reminders respect the company return switch even when summary notif
  const f=fixture();await f.storage.put('push:preferences:KIB',{returns:false,newInvoice:true});const {id}=await f.cycles.begin();
  await f.cycles.record({cycleId:id,company:'KIB',returnMonthly:[{month:'2026-10',count:3}]});
  const events=await f.events();assert(events.some(e=>e.company==='KIB'&&e.kind==='company-result'));assert(!events.some(e=>e.company==='KIB'&&e.kind==='return'));
+});
+
+
+test('Telegram separates return and rejected counts without double-counting rejected returns',async()=>{
+ const rows=[{tarih:'2026-10-02',tip:'IADE'},{tarih:'2026-10-03',tip:'IADE',isRet:true},{tarih:'2026-11-03',tip:'SATIS',isRet:true},{tarih:'2026-11-04',tip:'IADE',deletedAt:1}];
+ const separated=separateReturnMonthCounts(rows),f=fixture(),{id}=await f.cycles.begin();
+ await f.cycles.record({cycleId:id,company:'KIB',returnMonthly:returnMonthCounts(rows),returnSeparated:separated});
+ const alert=(await f.events()).find(e=>e.kind==='return');
+ assert.match(alert.telegramText,/KIB/);assert.match(alert.telegramText,/\u{1F7E3} \u0130ADE: Ekim 2026 1 Adet/u);assert.match(alert.telegramText,/\u{1F534} RET: Ekim 2026 1 Adet \u00b7 Kas\u0131m 2026 1 Adet/u);
 });

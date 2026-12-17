@@ -30,3 +30,12 @@ test('Telegram failures retain the notification for retry without exposing crede
  await enqueueTelegram(db,{id:'event',title:'Firma',body:'2 Adet',kind:'status',created:Date.now()});await flushTelegram(db,key,1,async()=>{throw Error(token);});
  const queued=await db.get('telegram:outbox:event');assert.equal(queued.attempts,1);assert(!JSON.stringify(queued).includes(token));
 });
+
+
+test('Telegram sends the separate return and rejection text for the company',async()=>{
+ const db=storage(),key=randomBytes(32).toString('base64url'),token='123456789:'+ 'c'.repeat(35);let start,sent;
+ const fetcher=async(url,options)=>{const method=url.split('/').at(-1);if(method==='sendMessage')sent=JSON.parse(options.body).text;return Response.json({ok:true,result:method==='getMe'?{is_bot:true,username:'fixture_test_bot'}:method==='getUpdates'?[{message:{chat:{id:5,type:'private'},text:'/start '+start}}]:{}});};
+ const pending=await telegramSetup(db,key,'begin',{token},1,fetcher);start=new URL(pending.link).searchParams.get('start');await telegramSetup(db,key,'finish',{},1,fetcher);
+ await enqueueNotification(db,{id:'returns',company:'PUSULA',kind:'return',title:'Pusula \u00b7 \u0130ade / RET',body:'2 Adet',telegramText:'Pusula\n\u{1F7E3} \u0130ADE: 1 Adet\n\u{1F534} RET: 1 Adet',created:Date.now()});await flushTelegram(db,key,1,fetcher);
+ assert.equal(sent,'Pusula\n\u{1F7E3} \u0130ADE: 1 Adet\n\u{1F534} RET: 1 Adet');
+});

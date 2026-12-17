@@ -62,7 +62,7 @@ export class InvoiceCycles{
         notification.tag='invoice-check-'+cycle.id+'-'+company.id+'-'+notifications.indexOf(notification);
         await enqueueNotification(tx,notification,true);
       }
-      for(const notification of returnNotifications(company,event.returnMonthly,'cycle:'+cycle.id,this.now())){
+      for(const notification of returnNotifications(company,event.returnMonthly,'cycle:'+cycle.id,this.now(),event.returnSeparated)){
         notification.id=hash(notification.id);notification.cycleId=cycle.id;
         await enqueueNotification(tx,notification,true);
       }
