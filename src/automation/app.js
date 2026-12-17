@@ -295,6 +295,7 @@ function pushEnvironment(){
 }
 async function renderNotifications(){
   const preferenceVersion=++preferenceRequest;
+  refreshTelegram().catch(()=>{$('telegramStatus').textContent='Telegram bağlantı durumu alınamadı.';});
   if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{});
   const {ios,standalone,supported}=pushEnvironment();
   const registration=supported?await registrationPromise:null,usable=supported&&!!registration?.pushManager;
@@ -317,6 +318,17 @@ async function renderNotifications(){
   for(const id of selectedEvents)if(!state.events.some(e=>e.id===id))selectedEvents.delete(id);
   renderEventHistory();updateEventSelection();renderTrackingStatus();
 }
+async function refreshTelegram(){
+  const data=await api('/api/telegram/status');$('telegramStatus').textContent=data.connected?'Bağlı · @'+data.username+' · Tüm firmalar':data.pending?'Telegram’da botu açıp Başlat’a basın; ardından bağlantıyı tamamlayın.':'Telegram henüz bağlı değil.';
+  $('telegramSetup').hidden=data.connected;$('telegramConnected').hidden=!data.connected;$('telegramStep').hidden=!data.pending||data.connected;if(data.pending)$('telegramStart').href=data.link;
+}
+$('telegramBegin').onclick=()=>busy($('telegramBegin'),async()=>{
+  const input=$('telegramToken'),token=input.value.trim();input.value='';
+  const result=await api('/api/telegram/begin',{token});$('telegramStart').href=result.link;$('telegramStep').hidden=false;$('telegramStatus').textContent='Telegram’da botu açıp Başlat’a basın; ardından bağlantıyı tamamlayın.';
+});
+$('telegramFinish').onclick=()=>busy($('telegramFinish'),async()=>{await api('/api/telegram/finish',{});$('telegramStep').hidden=true;await refreshTelegram();toast('Telegram tüm firmalar için bağlandı.');});
+$('telegramTest').onclick=()=>busy($('telegramTest'),async()=>{await api('/api/telegram/test',{});toast('Telegram’a test mesajı gönderildi.');});
+$('telegramDisconnect').onclick=()=>busy($('telegramDisconnect'),async()=>{await api('/api/telegram/disconnect',{});$('telegramStep').hidden=true;await refreshTelegram();toast('Telegram bağlantısı kaldırıldı.');});
 const notificationOptions=[['newInvoice','Yeni fatura geldiğinde','file'],['returns','İade / RET geldiğinde','alert'],['period','Yeni dönem başladığında','folders'],['error','Hata oluştuğunda','alert']];
 function renderNotificationPreferences(preferences){const box=$('notificationPreferences');box.innerHTML=preferences?notificationOptions.map(([key,label,symbol])=>'<label class="iz-notification-option">'+icon(symbol)+'<span>'+label+'</span><input type="checkbox" role="switch" data-notification-pref="'+key+'" '+(preferences[key]?'checked':'')+'><i aria-hidden="true"></i></label>').join(''):'<p class="subtle">Bildirim ayarları alınamadı. Yenile ile tekrar deneyin.</p>';}
 $('notificationPreferences').onchange=async event=>{const input=event.target.closest('[data-notification-pref]');if(!input)return;const value=input.checked,controls=[...$('notificationPreferences').querySelectorAll('[data-notification-pref]')];++preferenceRequest;controls.forEach(control=>control.disabled=true);try{const response=await api(pushURL('preferences'),{preferences:{[input.dataset.notificationPref]:value}});renderNotificationPreferences(response.preferences);toast('Bildirim ayarı kaydedildi.');}catch(error){input.checked=!value;controls.forEach(control=>control.disabled=false);notice(error.message);}};

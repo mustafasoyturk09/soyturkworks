@@ -1,6 +1,7 @@
 import webpush from 'web-push';
 import {createHash} from 'node:crypto';
 import {formatNotificationMonths,formatCompanyNotificationLine,normalizeNotificationMonths} from './notification-format.mjs';
+import {enqueueTelegram} from './telegram.mjs';
 
 const COMPANY_IDS=['PUSULA','COMED','KIB','DIJITAL_GARAJ','KIB_DIJITAL'];
 export const DEFAULT_NOTIFICATION_PREFERENCES=Object.freeze({newInvoice:true,returns:true,period:true,error:true});
@@ -65,6 +66,7 @@ export async function enqueueNotification(storage,event,inTransaction=false){
   if(await storage.get('push:event:'+event.id)||await storage.get('push:suppressed:'+event.id))return;
   if(!await notificationsEnabled(storage,event)){await storage.put('push:suppressed:'+event.id,{created:event.created||Date.now()});const suppressed=await storage.list({prefix:'push:suppressed:'}),old=[...suppressed].sort((a,b)=>b[1].created-a[1].created).slice(100);if(old.length)await storage.delete(old.map(([key])=>key));return;}
   event={...event,created:event.created||Date.now()};
+  await enqueueTelegram(storage,event);
   const devices=await storage.list({prefix:'push:device:'});
   const deliveries=Object.fromEntries([...devices.values()].map(device=>[device.id,{status:'queued',at:event.created}]));await storage.put('push:event:'+event.id,{...event,deliveries});
   for(const device of devices.values())await storage.put('push:outbox:'+event.id+':'+device.id,{event,device:device.id,attempts:0});

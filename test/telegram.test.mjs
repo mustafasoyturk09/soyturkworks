@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {telegramSetup,enqueueTelegram,flushTelegram} from '../server/telegram.mjs';
+import {enqueueNotification} from '../server/push.mjs';
+
+function storage(){
+ const values=new Map(),db={get:async k=>structuredClone(values.get(k)),put:async(k,v)=>values.set(k,structuredClone(v)),delete:async keys=>{for(const k of [keys].flat())values.delete(k);},list:async({prefix=''})=>new Map([...values].filter(([k])=>k.startsWith(prefix)).map(([k,v])=>[k,structuredClone(v)])),transaction:async fn=>fn(db)};return db;
+}
+test('Telegram connects only after the private start code and queues the existing company and invoice count',async()=>{
+ const db=storage(),key=randomBytes(32).toString('base64url'),token='123456789:'+ 'a'.repeat(35),calls=[];let updates=[];
+ const fetcher=async(url,options)=>{const method=url.split('/').at(-1),body=JSON.parse(options.body);calls.push({method,body});return Response.json({ok:true,result:method==='getMe'?{is_bot:true,username:'soyturk_test_bot'}:method==='getUpdates'?updates:{message_id:1}});};
+ const started=await telegramSetup(db,key,'begin',{token},1,fetcher),code=new URL(started.link).searchParams.get('start');
+ assert(!JSON.stringify(await db.get('telegram:pending')).includes(token));
+ updates=[{message:{chat:{id:17,type:'group'},text:'/start '+code}},{message:{chat:{id:18,type:'private'},text:'/start wrong'}}];
+ await assert.rejects(()=>telegramSetup(db,key,'finish',{},1,fetcher));
+ updates.push({message:{chat:{id:19,type:'private'},text:'/start '+code}});await telegramSetup(db,key,'finish',{},1,fetcher);
+ const status=await telegramSetup(db,key,'status',{},1,fetcher);assert.equal(status.connected,true);assert(!JSON.stringify(status).includes(token));
+ await enqueueNotification(db,{id:'cycle-one',company:'PUSULA',title:'Pusula · 3 Yeni Gelen',body:'Aralık 3 Adet',kind:'company-result',created:Date.now()});
+ await enqueueNotification(db,{id:'cycle-one',company:'PUSULA',title:'Pusula · 3 Yeni Gelen',body:'Aralık 3 Adet',kind:'company-result',created:Date.now()});
+ assert.equal((await db.list({prefix:'telegram:outbox:'})).size,1);await flushTelegram(db,key,1,fetcher);
+ const sent=calls.filter(c=>c.method==='sendMessage');assert.equal(sent.length,1);assert.equal(sent[0].body.chat_id,19);assert.match(sent[0].body.text,/Pusula/);assert.match(sent[0].body.text,/3 Adet/);
+ assert.equal((await db.list({prefix:'telegram:outbox:'})).size,0);
+ await telegramSetup(db,key,'disconnect',{},1,fetcher);await enqueueTelegram(db,{id:'later',kind:'status'});assert.equal((await db.list({prefix:'telegram:outbox:'})).size,0);
+});
+test('Telegram failures retain the notification for retry without exposing credentials',async()=>{
+ const db=storage(),key=randomBytes(32).toString('base64url'),token='123456789:'+ 'b'.repeat(35);let start;
+ const ok=async(url)=>{const method=url.split('/').at(-1);return Response.json({ok:true,result:method==='getMe'?{is_bot:true,username:'fixture_test_bot'}:method==='getUpdates'?[{message:{chat:{id:5,type:'private'},text:'/start '+start}}]:{}});};
+ const pending=await telegramSetup(db,key,'begin',{token},1,ok);start=new URL(pending.link).searchParams.get('start');await telegramSetup(db,key,'finish',{},1,ok);
+ await enqueueTelegram(db,{id:'event',title:'Firma',body:'2 Adet',kind:'status',created:Date.now()});await flushTelegram(db,key,1,async()=>{throw Error(token);});
+ const queued=await db.get('telegram:outbox:event');assert.equal(queued.attempts,1);assert(!JSON.stringify(queued).includes(token));
+});

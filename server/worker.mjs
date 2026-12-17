@@ -8,6 +8,7 @@ import {automationHealth} from './automation-health.mjs';
 import {ExpenseStore} from './expenses.mjs';
 import {statusNotifications} from './notification-format.mjs';
 import {pushAPI,enqueueNotification,flushNotifications,notificationHistory,clearNotificationHistory} from './push.mjs';
+import {telegramSetup,flushTelegram} from './telegram.mjs';
 import {generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse} from '@simplewebauthn/server';
 
 const derive = promisify(scrypt);
@@ -284,6 +285,12 @@ export class AuthStore extends DurableObject {
     }
     const session=await this.session(request);
     if(!session||!account)fail('Oturum açmanız gerekiyor.',401);
+    if(path.startsWith('/api/telegram/')){
+      const action=path.slice('/api/telegram/'.length);
+      if(!['status','begin','finish','disconnect','test'].includes(action)||request.method!==(action==='status'?'GET':'POST'))return json({error:'İşlem bulunamadı.'},404);
+      if(action!=='status')await this.rate(request,'telegram:'+action,20,15);
+      return json(await telegramSetup(this.storage,await this.izibizKey(),action,body,account.revision));
+    }
     if(path.startsWith('/api/push/')){
       const company=(await this.companies()).find(c=>c.id===url.searchParams.get('company')&&c.active&&!c.deleted);
       if(!company)fail('Bildirim işlemi için etkin bir firma seçin.',400);
@@ -301,6 +308,7 @@ export class AuthStore extends DurableObject {
     if(path==='/api/automation/instant-status'&&request.method==='POST'){
       await this.rate(request,'archive-instant-status',20,15);
       const devices=[...(await this.storage.list({prefix:'push:device:'})).values()].filter(d=>d.revision===account.revision);
+      const telegram=await this.storage.get('telegram:config'),telegramConnected=!!telegram&&telegram.revision===account.revision;
       const created=Date.now(),id=hash('status:'+token()),companies=(await this.companies()).filter(c=>c.active&&!c.deleted);
       const results=await Promise.all(companies.map(async company=>{
         let summary={error:'Firma özeti alınamadı'},connected=!!await this.storage.get('izibiz:config:'+company.id);
@@ -310,7 +318,7 @@ export class AuthStore extends DurableObject {
         return {id:company.id,name:company.name,connected,...summary,company:undefined};
       }));
       await this.scheduleMaintenance(Date.now()+1000);
-      return json({ok:true,queued:devices.length>0,devices:devices.length,created,results});
+      return json({ok:true,queued:devices.length>0||telegramConnected,devices:devices.length,telegramConnected,created,results});
     }
     if(path.startsWith('/api/automation/')){
       const match=path.match(/^\/api\/automation\/([A-Z_]+)\/([a-z-]+)$/),company=match&&(await this.companies()).find(c=>c.id===match[1]&&c.active&&!c.deleted);
@@ -397,8 +405,10 @@ export class AuthStore extends DurableObject {
   async flushPush(revision){
     this.pushQueue=(this.pushQueue||Promise.resolve()).catch(()=>{}).then(async()=>{
       await flushNotifications(this.storage,this.env.APP_ORIGIN,revision);
+      if((await this.storage.list({prefix:'telegram:outbox:',limit:1})).size)await flushTelegram(this.storage,await this.izibizKey(),revision);
       const remaining=await this.storage.list({prefix:'push:outbox:'});
-      if(remaining.size){const soon=Math.min(...[...remaining.values()].map(v=>v.nextAttempt||Date.now()+1000));await this.scheduleMaintenance(Math.max(Date.now()+1000,soon));}
+      const telegram=await this.storage.list({prefix:'telegram:outbox:'}),pending=[...remaining.values(),...telegram.values()];
+      if(pending.length){const soon=Math.min(...pending.map(v=>v.nextAttempt||Date.now()+1000));await this.scheduleMaintenance(Math.max(Date.now()+1000,soon));}
     });
     return this.pushQueue;
   }
