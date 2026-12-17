@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {telegramSetup,enqueueTelegram,flushTelegram} from '../server/telegram.mjs';
-import {enqueueNotification} from '../server/push.mjs';
+import {enqueueNotification,flushNotifications} from '../server/push.mjs';
 
 function storage(){
  const values=new Map(),db={get:async k=>structuredClone(values.get(k)),put:async(k,v)=>values.set(k,structuredClone(v)),delete:async keys=>{for(const k of [keys].flat())values.delete(k);},list:async({prefix=''})=>new Map([...values].filter(([k])=>k.startsWith(prefix)).map(([k,v])=>[k,structuredClone(v)])),transaction:async fn=>fn(db)};return db;
@@ -38,4 +38,13 @@ test('Telegram sends the separate return and rejection text for the company',asy
  const pending=await telegramSetup(db,key,'begin',{token},1,fetcher);start=new URL(pending.link).searchParams.get('start');await telegramSetup(db,key,'finish',{},1,fetcher);
  await enqueueNotification(db,{id:'returns',company:'PUSULA',kind:'return',title:'Pusula \u00b7 \u0130ade / RET',body:'2 Adet',telegramText:'Pusula\n\u{1F7E3} \u0130ADE: 1 Adet\n\u{1F534} RET: 1 Adet',created:Date.now()});await flushTelegram(db,key,1,fetcher);
  assert.equal(sent,'Pusula\n\u{1F7E3} \u0130ADE: 1 Adet\n\u{1F534} RET: 1 Adet');
+});
+
+
+test('Telegram connection stops old browser push and discards pending browser deliveries',async()=>{
+ const db=storage();await db.put('telegram:config',{revision:1});await db.put('push:device:old',{id:'old',revision:1});await db.put('push:outbox:old:old',{event:{id:'old'},device:'old'});
+ await enqueueNotification(db,{id:'new',company:'PUSULA',kind:'company-result',title:'Pusula',body:'1 Adet',created:Date.now()});
+ assert(await db.get('telegram:outbox:new'));assert.equal(await db.get('push:outbox:new:old'),undefined);
+ let calls=0;await flushNotifications(db,'https://example.com',1,async()=>{calls++;});assert.equal(calls,0);assert.equal((await db.list({prefix:'push:outbox:'})).size,0);
+ await db.delete('telegram:config');await enqueueNotification(db,{id:'after',company:'PUSULA',kind:'company-result',created:Date.now()});assert.equal(await db.get('push:outbox:after:old'),undefined);
 });

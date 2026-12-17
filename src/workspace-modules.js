@@ -3,7 +3,7 @@
   'use strict';
   if(!window.SW_CONTEXT?.company?.id)return;
   const company=window.SW_CONTEXT.company.id,validViews=new Set(['overview','invoices','folders','dashboard','notifications']);
-  const labels=[['overview','Genel Bakış'],['invoices','Faturalar'],['folders','Dönem Arşivi'],['dashboard','Otomatik Takip'],['notifications','Telefon Bildirimleri']];
+  const labels=[['overview','Genel Bakış'],['invoices','Faturalar'],['folders','Dönem Arşivi'],['dashboard','Otomatik Takip'],['notifications','Telegram Bildirimleri']];
   const key='sw:company:v2:'+company+':embedded_module',frames=new Map();
   let active=null,desiredView='overview',desiredMonth=null,follow,expenses,submenu,main,loading;
   const url=name=>'/workspace/'+encodeURIComponent(company)+'/'+name+'/';

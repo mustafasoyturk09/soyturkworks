@@ -115,7 +115,7 @@
     },
     {
       "file": "app/workspace-modules.js",
-      "sha256": "e89e796245de28df4a3b3143a67cd3ed51ee273cc932ee3488e12da9d57e1980"
+      "sha256": "2276783521e354e3f00fb4b60631948c9a55eba190dbf48f9a560a01df92d5ef"
     },
     {
       "file": "app/workspace.css",
@@ -247,7 +247,7 @@
     },
     {
       "file": "automation/app.js",
-      "sha256": "98c5fcf7f39d13bb0cc7ad01fbccdf4b36b55c22d1f237e216305650bf82a9ca"
+      "sha256": "69d94d7bc776ab65e3995d7d984ade6fd485015e64711f6d6d11d27d707c24fd"
     },
     {
       "file": "automation/assets/folder.png",
@@ -263,7 +263,7 @@
     },
     {
       "file": "automation/index.html",
-      "sha256": "8471852a0f954777202fb3a4b4510e1305a80a339c002ba14ebd7cee9cab85e3"
+      "sha256": "f375846f583f677aa5377cd1801f1efc5087729116194c3f05b8dc3ffb7a6ae6"
     },
     {
       "file": "automation/redesign.css",

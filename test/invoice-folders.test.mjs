@@ -13,7 +13,7 @@ function fixture(api){
   renderSelection(){},renderFilters(){},updateButtons(){},invoiceHeader:()=>'<header>',invoiceHTML:r=>r.uuid,empty:()=>'',toast(){},changeView:async view=>{context.view=view;},
  });
  vm.runInContext(functions('async function loadInvoices(','const invoiceColumns='),context);
- vm.runInContext(functions('async function loadFolders(','function pushEnvironment()'),context);
+ vm.runInContext(functions('async function loadFolders(','async function renderNotifications()'),context);
  return {context,nodes,run:code=>vm.runInContext(code,context)};
 }
 const group={id:'monthly',name:'Pusula Ekim 2026 Gelen E-Faturalar',month:'2026-10',pdfs:205,fresh:0,waiting:205,receivedDates:['2026-11-01','2026-11-06']};

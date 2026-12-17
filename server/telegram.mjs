@@ -32,7 +32,7 @@ export async function telegramSetup(storage,key,action,body,revision,fetcher=fet
     const matches=(Array.isArray(updates)?updates:[]).filter(u=>u.message?.chat?.type==='private'&&u.message?.text==='/start '+code&&Number.isSafeInteger(u.message?.chat?.id));
     if(!matches.length)fail('Telegram’da bağlantıyı açıp Başlat’a basın, ardından tekrar deneyin.');
     const chat=matches.at(-1).message.chat.id;
-    await storage.transaction(async tx=>{const current=await tx.get('telegram:pending');if(!current||current.data!==pending.data||current.revision!==revision)fail('Bağlantı değişti. Yeniden deneyin.',409);await tx.put('telegram:config',{...encode(key,{token,chat}),username:pending.username,revision});await tx.delete('telegram:pending');});
+    await storage.transaction(async tx=>{const current=await tx.get('telegram:pending');if(!current||current.data!==pending.data||current.revision!==revision)fail('Bağlantı değişti. Yeniden deneyin.',409);await tx.put('telegram:config',{...encode(key,{token,chat}),username:pending.username,revision});await tx.put('push:telegram-only',true);await tx.delete('telegram:pending');});
     return {connected:true,username:pending.username};
   }
   if(action==='disconnect'){

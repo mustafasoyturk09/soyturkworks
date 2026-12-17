@@ -67,7 +67,9 @@ export async function enqueueNotification(storage,event,inTransaction=false){
   if(!await notificationsEnabled(storage,event)){await storage.put('push:suppressed:'+event.id,{created:event.created||Date.now()});const suppressed=await storage.list({prefix:'push:suppressed:'}),old=[...suppressed].sort((a,b)=>b[1].created-a[1].created).slice(100);if(old.length)await storage.delete(old.map(([key])=>key));return;}
   event={...event,created:event.created||Date.now()};
   await enqueueTelegram(storage,event);
-  const devices=await storage.list({prefix:'push:device:'});
+  const telegramOnly=!!await storage.get('telegram:config')||!!await storage.get('push:telegram-only');
+  if(telegramOnly)await storage.put('push:telegram-only',true);
+  const devices=telegramOnly?new Map():await storage.list({prefix:'push:device:'});
   const deliveries=Object.fromEntries([...devices.values()].map(device=>[device.id,{status:'queued',at:event.created}]));await storage.put('push:event:'+event.id,{...event,deliveries});
   for(const device of devices.values())await storage.put('push:outbox:'+event.id+':'+device.id,{event,device:device.id,attempts:0});
   const events=await storage.list({prefix:'push:event:'});const old=[...events].sort((a,b)=>b[1].created-a[1].created).slice(100);if(old.length)await storage.delete(old.map(([k])=>k));
@@ -96,6 +98,8 @@ export async function includeCycleNotifications(storage,event){
   return batch.length?{...event,batch}:event;
 }
 export async function flushNotifications(storage,origin,revision,fetcher=fetch){
+  const telegramOnly=!!await storage.get('telegram:config')||!!await storage.get('push:telegram-only');
+  if(telegramOnly){await storage.put('push:telegram-only',true);const queued=await storage.list({prefix:'push:outbox:'});if(queued.size)await storage.delete([...queued.keys()]);return;}
   const keys=await vapidKeys(storage),items=[...(await storage.list({prefix:'push:outbox:'}))].filter(([,item])=>!(item.nextAttempt>Date.now())).slice(0,20);
   // One slow/offline provider must not hold every other phone and company.
   for(let i=0;i<items.length;i+=5)await Promise.all(items.slice(i,i+5).map(async([key,item])=>{
