@@ -88,3 +88,7 @@
 .overview-month>.sw-folder-art{width:46px;height:46px}
 .folder-icon .sw-folder-art{width:48px;height:48px}
 @media(prefers-reduced-motion:no-preference){button:hover .sw-folder-art,.folder-card:hover .sw-folder-art,.iz-archive-card:hover .sw-folder-art{animation:sw-folder-wiggle .55s ease-in-out infinite}@keyframes sw-folder-wiggle{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}}
+
+/* Telegram hesabı tek; cihaz bildirim izinleri ayrı yönetilir. */
+.telegram-device-list{display:grid;gap:12px}.telegram-device{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid var(--iz-line);border-radius:12px;background:var(--iz-raised);min-width:0}.telegram-device .iz-device-photo{width:108px;height:94px;flex:0 0 108px}.telegram-device-content{display:flex;flex:1;min-width:0;flex-direction:column;gap:6px}.telegram-device-content small{color:var(--iz-muted);line-height:1.45}.telegram-device-account{font-size:11px;color:var(--iz-muted)}.telegram-device-account.connected{color:var(--iz-green)}.telegram-device-link{flex:none;text-align:center}.telegram-devices>.fineprint{margin-bottom:0}
+@media(max-width:600px){.telegram-device{flex-wrap:wrap}.telegram-device .iz-device-photo{width:72px;height:72px;flex-basis:72px}.telegram-device-content{flex:1 1 150px}.telegram-device-link{margin-left:86px}.telegram-device-content small{font-size:12px}}

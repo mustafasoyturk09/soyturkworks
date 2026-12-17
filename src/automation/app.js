@@ -289,6 +289,8 @@ async function renderNotifications(){
 }
 async function refreshTelegram(){
   const data=await api('/api/telegram/status');$('telegramStatus').textContent=data.connected?'Bağlı · @'+data.username+' · Tüm firmalar':data.pending?'Telegram’da botu açıp Başlat’a basın; ardından bağlantıyı tamamlayın.':'Telegram henüz bağlı değil.';
+  document.querySelectorAll('.telegram-device-account').forEach(el=>{el.textContent=data.connected?'Telegram hesabı bağlı':'Telegram hesabı bağlı değil';el.classList.toggle('connected',!!data.connected);});
+  document.querySelectorAll('.telegram-device-link').forEach(el=>{el.href=data.connected?'https://t.me/'+data.username:'https://telegram.org/apps';el.textContent=data.connected?'Botu aç':'Telegram’ı edin';});
   $('telegramSetup').hidden=data.connected;$('telegramConnected').hidden=!data.connected;$('telegramStep').hidden=!data.pending||data.connected;if(data.pending)$('telegramStart').href=data.link;
 }
 $('telegramBegin').onclick=()=>busy($('telegramBegin'),async()=>{

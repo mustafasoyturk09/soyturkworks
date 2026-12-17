@@ -247,7 +247,7 @@
     },
     {
       "file": "automation/app.js",
-      "sha256": "69d94d7bc776ab65e3995d7d984ade6fd485015e64711f6d6d11d27d707c24fd"
+      "sha256": "4e62958df55eeb24d2754e4510a23c786f9fc7cd8a328761c6c02a2f986a8b75"
     },
     {
       "file": "automation/assets/folder.png",
@@ -262,12 +262,16 @@
       "sha256": "b528b4f537f7cc60cf2a47081b8a0bab71fae5440f3f3a23b38362f27ab4d0c6"
     },
     {
+      "file": "automation/assets/windows-pc.png",
+      "sha256": "7b6d335bf44d5cee80d6975ea8dd8f3a196ba2b1500f579e425b6f457c438eac"
+    },
+    {
       "file": "automation/index.html",
-      "sha256": "f375846f583f677aa5377cd1801f1efc5087729116194c3f05b8dc3ffb7a6ae6"
+      "sha256": "a1c1ff37b1f72b4b8f1d93fe29a03a09dd8d8fc7f222af1f542358b5660f0c66"
     },
     {
       "file": "automation/redesign.css",
-      "sha256": "bbd3c4ab73a60e32c4b0735b7c6c1aa7e2218d6b598ff8481b4e2aa18b697707"
+      "sha256": "349a1eaa145839af7e4a1da2bfd35b114400e4acdee2aa55f4240654cacc741b"
     },
     {
       "file": "automation/style.css",
