@@ -8,7 +8,7 @@ function functions(from,to){return source.slice(source.indexOf(from),source.inde
 function fixture(api){
  const checkbox={setAttribute(){},checked:false,indeterminate:false,disabled:false},nodes=new Map();
  const context=vm.createContext({URLSearchParams,Map,Set,console,api,company:'PUSULA',companyContext:{id:'PUSULA'},status:'waiting',month:'2026-11',query:'test',rows:[],offset:0,more:true,selected:new Map(),invoiceRequest:0,selectingAll:false,marking:false,notices:[],
-  $:id=>{if(!nodes.has(id))nodes.set(id,{querySelector:()=>checkbox,querySelectorAll:()=>[]});return nodes.get(id);},
+  $:id=>{if(!nodes.has(id))nodes.set(id,{setAttribute(){},querySelector:()=>checkbox,querySelectorAll:()=>[]});return nodes.get(id);},
   apiURL:(id,action)=>'/api/automation/'+id+'/'+action,hasAdvancedInvoiceFilters:()=>false,renderUndo(){},renderInvoicePagination(){},invoiceHeader:()=>'<header>',invoiceHTML:r=>r.uuid,empty:()=>'',notice(text){context.notices.push(text);}});
  vm.runInContext(functions('function renderSelection(){','async function mark('),context);
  return {context,checkbox,nodes,run:code=>vm.runInContext(code,context)};

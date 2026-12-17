@@ -40,6 +40,23 @@ async function drain(engine,db){
  for(let i=0;i<30;i++){if(!await db.get('job'))return;await engine.advance();}
  assert.fail('Job did not finish');
 }
+test('Removing selected processed invoices preserves their archive and does not remove unprocessed invoices or restore them on rescan',async()=>{
+ const f=fixture(),original=globalThis.fetch;globalThis.fetch=f.fetcher;
+ try{
+  await f.engine.start(true);await drain(f.engine,f.db);
+  const done=await f.db.get('invoice:'+remoteInvoice(2,'2026-11-01').uuid),waiting=await f.db.get('invoice:'+remoteInvoice(1,'2026-10-27').uuid);
+  await f.engine.handle('mark','POST',{items:[{uuid:done.uuid,revision:done.revision}],done:true});
+  const marked=await f.db.get('invoice:'+done.uuid);
+  await assert.rejects(()=>f.engine.handle('dismiss-processed','POST',{items:[{uuid:marked.uuid,revision:marked.revision},{uuid:waiting.uuid,revision:waiting.revision}]}));
+  assert.equal((await f.engine.invoicePage(new URLSearchParams())).total,2);
+  await f.engine.handle('dismiss-processed','POST',{items:[{uuid:marked.uuid,revision:marked.revision}]});
+  const summary=await f.engine.summary();assert.equal(summary.visibleMonthly['2026-11'].total,0);assert.equal(summary.monthly['2026-11'].done,1);
+  assert.equal((await f.engine.invoicePage(new URLSearchParams())).total,1);
+  const archived=await f.engine.invoicePage(new URLSearchParams({folder:marked.folder}));assert.equal(archived.total,1);assert(archived.rows[0].pdfReady);
+  f.advanceTime();await f.engine.start(true);await drain(f.engine,f.db);
+  assert.equal((await f.engine.invoicePage(new URLSearchParams())).total,1);assert((await f.db.get('invoice:'+done.uuid)).dismissedAt);
+ }finally{globalThis.fetch=original;}
+});
 test('Istanbul weekday schedule includes month/year changes and never runs on weekends',()=>{
  assert.equal(new Date(nextCheck(Date.parse('2026-10-30T14:00:00Z'))).toISOString(),'2026-11-02T06:00:00.000Z');
  assert.equal(new Date(nextCheck(Date.parse('2026-12-31T14:00:00Z'))).toISOString(),'2027-01-01T06:00:00.000Z');

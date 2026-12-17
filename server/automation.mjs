@@ -311,7 +311,7 @@ export class InvoiceArchive{
             if(!current||['fatno','tarih','unvan','tip','profile','tutar','birim','yanit','isRet'].some(k=>k!=='unvan'&&current[k]!==data[k])){
               const versionKey='month-revision:'+incoming.tarih.slice(0,7);await tx.put(versionKey,(await tx.get(versionKey)||0)+1);
             }
-            await tx.put(key,{...data,unvan:current?.file?current.unvan:data.unvan,uuid,firstSeen:current?.firstSeen||seen?.firstSeen||this.now(),done:current?.done??(seen?.manualOverride?!!seen.done:!!baseline),manualOverride:current?.manualOverride||seen?.manualOverride||false,arrivalState:current?.arrivalState||'waiting',published:current?.published??seen?.published??!!baseline,arrivalBatch:current?.arrivalBatch||null,revision:current?.revision||0,file:current?.file||null,folder:current?.folder||null,receivedAt:current?.receivedAt||null,receivedDate:current?.receivedDate||null,deletedAt:current?.deletedAt||null,notified:current?.notified||false,pdfError:current?.pdfError||null,pdfAttempts:current?.pdfAttempts||0,...current?.doneAt?{doneAt:current.doneAt}:{}});
+            await tx.put(key,{...data,unvan:current?.file?current.unvan:data.unvan,uuid,firstSeen:current?.firstSeen||seen?.firstSeen||this.now(),done:current?.done??(seen?.manualOverride?!!seen.done:!!baseline),manualOverride:current?.manualOverride||seen?.manualOverride||false,arrivalState:current?.arrivalState||'waiting',published:current?.published??seen?.published??!!baseline,arrivalBatch:current?.arrivalBatch||null,revision:current?.revision||0,file:current?.file||null,folder:current?.folder||null,receivedAt:current?.receivedAt||null,receivedDate:current?.receivedDate||null,deletedAt:current?.deletedAt||null,dismissedAt:current?.dismissedAt||null,notified:current?.notified||false,pdfError:current?.pdfError||null,pdfAttempts:current?.pdfAttempts||0,...current?.doneAt?{doneAt:current.doneAt}:{}});
             if(!seen)await tx.put('seen:'+uuid,{firstSeen:this.now(),published:!!baseline});
           });
           job.received++;
@@ -390,7 +390,8 @@ export class InvoiceArchive{
     await this.queueTypeRefresh(rows);const [job,settings,status,bytes]=await Promise.all([this.storage.get('job'),this.settings(),this.status(),this.storage.get('totalBytes')]);
     const count=items=>({total:items.length,fresh:items.filter(r=>invoiceState(r,localDate(this.now()))==='new').length,waiting:items.filter(r=>invoiceState(r,localDate(this.now()))==='waiting').length,done:items.filter(r=>r.done&&!r.isRet).length,rejected:items.filter(r=>r.isRet).length,pdfs:items.filter(r=>r.file).length,errors:items.filter(r=>r.pdfError&&!r.file&&!r.isRet).length});
     const months=[...new Set([...rows.map(r=>r.tarih.slice(0,7)),...folders.map(f=>f.month)])],monthly=Object.fromEntries(months.map(month=>[month,{...count(rows.filter(r=>r.tarih.startsWith(month))),folders:folders.filter(f=>f.month===month).length}]));
-    return {company:this.company,period,monthly,settings,status,checkHistory:checkHistory||[],running:!!job,updatingTypes:!!job?.metadataOnly,nextCheck:nextCheck(this.now()),counts:{...count(rows),folders:folders.length},bytes:bytes||0,capacity:MAX_BYTES};
+    const visibleMonthly=Object.fromEntries(months.map(month=>[month,{...count(rows.filter(r=>!r.dismissedAt&&r.tarih.startsWith(month))),folders:folders.filter(f=>f.month===month).length}]));
+    return {company:this.company,period,monthly,visibleMonthly,settings,status,checkHistory:checkHistory||[],running:!!job,updatingTypes:!!job?.metadataOnly,nextCheck:nextCheck(this.now()),counts:{...count(rows),folders:folders.length},bytes:bytes||0,capacity:MAX_BYTES};
   }
   async notificationSummary(){
     const [storedRows,settings,status]=await Promise.all([this.all(),this.settings(),this.status()]),rows=storedRows.filter(r=>!r.deletedAt);
@@ -417,6 +418,22 @@ export class InvoiceArchive{
     }
     if(action==='settings'&&method==='POST'){if(typeof body.enabled!=='boolean')fail('Geçersiz otomasyon ayarı.');await this.storage.put('settings',{...await this.settings(),enabled:body.enabled});if(!body.enabled)await this.storage.delete('job');return json({ok:true});}
     if(action==='invoices'&&method==='GET')return json(await this.invoicePage(params));
+    if(action==='dismiss-processed'&&method==='POST'){
+      if(!Array.isArray(body.items)||!body.items.length||body.items.length>100||new Set(body.items.map(x=>x?.uuid)).size!==body.items.length)fail('En fazla 100 fatura seçin.');
+      await this.storage.transaction(async tx=>{
+        const changes=[];
+        for(const item of body.items){
+          if(typeof item.uuid!=='string'||!/^[a-f0-9-]{36}$/.test(item.uuid))fail('Fatura kimliği geçersiz.');
+          const key='invoice:'+item.uuid,row=await tx.get(key);
+          if(!row||row.deletedAt||row.dismissedAt)fail('Fatura bulunamadı.',404);
+          if(!row.done||row.isRet)fail('Yalnızca işlenmiş faturalar listeden kaldırılabilir.');
+          if(item.revision!==row.revision)fail('Bu fatura başka bir ekranda değişti. Listeyi yenileyin.',409);
+          changes.push({key,row});
+        }
+        for(const {key,row} of changes)await tx.put(key,{...row,dismissedAt:this.now(),revision:row.revision+1});
+      });
+      return json({ok:true});
+    }
     if(action==='mark'&&method==='POST'){
       if(!Array.isArray(body.items)||!body.items.length||body.items.length>100||new Set(body.items.map(x=>x?.uuid)).size!==body.items.length||typeof body.done!=='boolean')fail('En fazla 100 fatura seçin.');
       const result=await this.storage.transaction(async tx=>{
@@ -483,7 +500,7 @@ export class InvoiceArchive{
     return json({error:'İşlem bulunamadı.'},404);
   }
   async invoicePage(params,existingRows=null){
-    const allRows=(existingRows||await this.all()).filter(r=>!r.deletedAt);let rows=allRows;
+    const allRows=(existingRows||await this.all()).filter(r=>!r.deletedAt&&(!r.dismissedAt||params.has('folder')));let rows=allRows;
     if(params.get('month'))rows=rows.filter(r=>r.tarih.startsWith(params.get('month')));
     if(params.get('folder')){const group=await this.resolveFolder(params.get('folder'));if(!group)fail('Klasör bulunamadı.',404);rows=rows.filter(r=>r.folder===group.id&&r.file);}
     if(params.get('status')==='new')rows=rows.filter(r=>invoiceState(r,localDate(this.now()))==='new');if(params.get('status')==='waiting')rows=rows.filter(r=>invoiceState(r,localDate(this.now()))==='waiting');if(params.get('status')==='done')rows=rows.filter(r=>r.done&&!r.isRet);if(params.get('status')==='rejected')rows=rows.filter(r=>r.isRet);

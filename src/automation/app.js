@@ -56,7 +56,7 @@ function initNav(){
   $('openNotifications').innerHTML=icon('notifications');$('dialogFolderIcon').innerHTML=folderImage;
 }
 function updateAddress(){if(window.SW_EMBEDDED)return;const p=new URLSearchParams({view});if(periodPinned)p.set('month',month);history.replaceState(null,'',base+'?'+p);}
-function monthCounts(){return info(company)?.monthly?.[month]||{total:0,fresh:0,waiting:0,done:0,rejected:0,pdfs:0,folders:0};}
+function monthCounts(){return (info(company)?.visibleMonthly||info(company)?.monthly)?.[month]||{total:0,fresh:0,waiting:0,done:0,rejected:0,pdfs:0,folders:0};}
 function pendingInvoiceCount(counts){return (counts?.fresh||0)+(counts?.waiting||0);}
 function updateButtons(){const c=info(company);$('scanButton').disabled=marking||scanning||resetting||!c?.connected||!!c?.running;$('clearAllButton').disabled=marking||resetting||!c||!(c.counts?.total||c.counts?.folders||c.bytes||c.running);}
 function renderFilters(){
@@ -68,7 +68,7 @@ function renderCalendar(){
   const year=Number(month.slice(0,4)),current=Number(localMonth().slice(0,4)),stored=Object.keys(info(company)?.monthly||{}).map(m=>Number(m.slice(0,4)));
   const first=Math.min(current-5,year,...stored),last=Math.max(current+5,year),options=[];for(let y=last;y>=first;y--)options.push('<option value="'+y+'" '+(y===year?'selected':'')+'>'+y+'</option>');$('yearSelect').innerHTML=options.join('');
   $('periodHint').textContent=view==='folders'?'Arşivini görmek için ay seç.':view==='dashboard'?'Takip özetini görmek için ay seç.':'Faturalarını görmek için ay seç.';
-  $('monthGrid').innerHTML=monthNames.map((name,i)=>{const value=year+'-'+String(i+1).padStart(2,'0'),c=info(company)?.monthly?.[value]||{},n=view==='folders'?c.pdfs||0:view==='invoices'?pendingInvoiceCount(c):c.total||0,pending=pendingInvoiceCount(c);return '<button type="button" class="month-tile '+(value===month?'active':'')+'" data-month="'+value+'" aria-pressed="'+(value===month)+'"><span>'+name+'</span><small>'+n+(view==='folders'?' PDF':view==='invoices'?' işlenmemiş':' fatura')+'</small>'+(pending&&view==='dashboard'?'<em title="Yeni gelen + bekleyen; işlenene kadar toplamda kalır">'+pending+' Yeni</em>':'')+'</button>';}).join('');
+  $('monthGrid').innerHTML=monthNames.map((name,i)=>{const value=year+'-'+String(i+1).padStart(2,'0'),c=(view==='invoices'?(info(company)?.visibleMonthly||info(company)?.monthly):info(company)?.monthly)?.[value]||{},n=view==='folders'?c.pdfs||0:view==='invoices'?pendingInvoiceCount(c):c.total||0,pending=pendingInvoiceCount(c);return '<button type="button" class="month-tile '+(value===month?'active':'')+'" data-month="'+value+'" aria-pressed="'+(value===month)+'"><span>'+name+'</span><small>'+n+(view==='folders'?' PDF':view==='invoices'?' işlenmemiş':' fatura')+'</small>'+(pending&&view==='dashboard'?'<em title="Yeni gelen + bekleyen; işlenene kadar toplamda kalır">'+pending+' Yeni</em>':'')+'</button>';}).join('');
   $('monthGrid').classList.toggle('spotlight',monthSpotlight);
   $('invoiceHeading').textContent=monthName(month)+' Faturaları';$('folderHeading').textContent=monthName(month)+' Arşivi';renderFilters();
 }
@@ -93,7 +93,7 @@ async function changeView(next,preloadedInvoices=null,targetOffset=0){
   renderTrackingStatus();renderCalendar();updateButtons();
   try{if(next==='overview')await renderOverview();if(next==='dashboard')renderDashboard();if(next==='invoices'){renderInvoiceSummary();await loadInvoices(targetOffset,preloadedInvoices);}if(next==='folders'){if(archiveIndex)renderArchiveMonths();else await loadFolders();}if(next==='notifications')await renderNotifications();}catch(e){notice(e.message);}
 }
-function renderInvoiceSummary(){const c=info(company),current=localMonth(),months=[previousMonth(current),current],counts=monthCounts(),stats=[['invoices','Toplam',counts.total,'blue'],['file','Yeni Gelen',counts.fresh,'cyan'],['check','İşlenen',counts.done,'green'],['clock','Bekleyen',counts.waiting,'amber'],['alert','İade / RET',counts.rejected,'red']];$('invoiceSummary').innerHTML='<div class="iz-periods">'+months.map(m=>'<button type="button" class="iz-period '+(m===current?'current':'')+' '+(m===month?'selected':'')+'" data-period="'+m+'">'+icon('folders')+'<span><strong>'+escape(monthName(m))+'</strong><b><em>'+pendingInvoiceCount(c?.monthly?.[m])+'</em><i>İşlenmemiş</i></b><small>'+(m===current?'Aktif dönem':'Önceki dönem')+(m===month?' · Seçili':'')+'</small></span></button>').join('')+'</div><div class="iz-invoice-stats">'+stats.map(([i,l,n,t])=>'<div class="iz-stat '+t+'">'+icon(i)+'<span>'+l+'</span><strong>'+n+'</strong></div>').join('')+'</div><button type="button" class="iz-period-chooser" data-period-chooser>Diğer dönemler</button>';}
+function renderInvoiceSummary(){const c=info(company),current=localMonth(),months=[previousMonth(current),current],counts=monthCounts(),stats=[['invoices','Toplam',counts.total,'blue'],['file','Yeni Gelen',counts.fresh,'cyan'],['check','İşlenen',counts.done,'green'],['clock','Bekleyen',counts.waiting,'amber'],['alert','İade / RET',counts.rejected,'red']];$('invoiceSummary').innerHTML='<div class="iz-periods">'+months.map(m=>'<button type="button" class="iz-period '+(m===current?'current':'')+' '+(m===month?'selected':'')+'" data-period="'+m+'">'+icon('folders')+'<span><strong>'+escape(monthName(m))+'</strong><b><em>'+pendingInvoiceCount((c?.visibleMonthly||c?.monthly)?.[m])+'</em><i>İşlenmemiş</i></b><small>'+(m===current?'Aktif dönem':'Önceki dönem')+(m===month?' · Seçili':'')+'</small></span></button>').join('')+'</div><div class="iz-invoice-stats">'+stats.map(([i,l,n,t])=>'<div class="iz-stat '+t+'">'+icon(i)+'<span>'+l+'</span><strong>'+n+'</strong></div>').join('')+'</div><button type="button" class="iz-period-chooser" data-period-chooser>Diğer dönemler</button>';}
 function renderArchiveMonths(){const c=info(company),current=localMonth(),entries=Object.keys(c?.monthly||{}).sort(),needle=archiveSearch.trim().toLocaleLowerCase('tr'),baseMonths=needle?[...new Set([...entries,previousMonth(current),current])].sort():[previousMonth(current),current],shown=baseMonths.filter(m=>(archiveFilter==='all'||(archiveFilter==='current'?m===current:m===previousMonth(current)))&&(!needle||monthName(m).toLocaleLowerCase('tr').includes(needle)||m.includes(needle)));$('folderHeading').textContent='Dönem Arşivi';$('folderList').innerHTML=shown.map(m=>{const v=c?.monthly?.[m]||{},n=v.total||0,pct=n?Math.round((v.done||0)*100/n):0;return '<article class="iz-archive-card '+(m===current?'current':'previous')+'"><div class="iz-archive-title">'+icon('folders')+'<div><h3>'+escape(monthName(m))+'</h3><strong>'+n+' Fatura</strong><small>'+escape(companyContext.name)+'</small></div><span>'+(m===current?'Aktif dönem':'Önceki dönem')+'</span></div><div class="iz-archive-stats"><span>PDF <b>'+(v.pdfs||0)+'</b></span><span>Yeni <b>'+(v.fresh||0)+'</b></span><span>İşlenen <b>'+(v.done||0)+'</b></span><span>Bekleyen <b>'+(v.waiting||0)+'</b></span><span>İade / RET <b>'+(v.rejected||0)+'</b></span></div><div class="iz-progress"><i style="width:'+pct+'%"></i></div><div class="iz-archive-actions"><button type="button" data-archive-month="'+m+'">Dosyaları aç</button>'+(n?'<a href="'+apiURL(company,'month-excel')+'?month='+m+'" download>Excel indir</a>':'')+'<button type="button" data-archive-month="'+m+'">PDF ve ZIP işlemleri</button></div></article>';}).join('')||'<p class="subtle">Bu aramaya uygun d?nem bulunamad?.</p>';const timeline=[...new Set([...entries,previousMonth(current),current])].sort();$('archiveTimeline').innerHTML='<section class="iz-panel iz-timeline"><h2>Dönem Geçmişi</h2><div>'+timeline.map(m=>'<button type="button" class="'+(m===current?'current':'')+'" data-archive-month="'+m+'">'+icon('folders')+'<strong>'+escape(monthName(m))+'</strong><small>'+(c?.monthly?.[m]?.total||0)+' Fatura</small></button>').join('')+'</div></section>';}
 function renderIdentity(){
   $('systemTitle').textContent='Gelen E-Fatura İzibiz';$('breadcrumb').textContent=companyContext.name+' / Gelen E-Fatura İzibiz';
@@ -200,6 +200,7 @@ function renderUndo(){
 }
 function renderSelection(){
   $('selectionBar').hidden=!selected.size;$('selectedCount').textContent=selected.size+' fatura seçili';
+  const clear=$('clearInvoiceFilters'),clearLabel=selected.size?'Seçili işlenmiş faturaları listeden kaldır':'Filtreleri temizle';clear.setAttribute('aria-label',clearLabel);clear.title=clearLabel;
   const all=$('invoiceList').querySelector('[data-select-all]'),eligible=rows.filter(r=>!r.isRet),count=eligible.filter(r=>selected.has(r.company.id+':'+r.uuid)).length;
   if(all){all.checked=eligible.length>0&&count===eligible.length&&!more&&offset===0;all.indeterminate=count>0&&!all.checked;all.disabled=selectingAll||marking||(!eligible.length&&!more);all.setAttribute('aria-label',selectingAll?'Faturalar seçilmek üzere yükleniyor':'Bu listedeki tüm faturaları seç');}
   $('loadMore').disabled=selectingAll||!more;$('previousInvoices').disabled=selectingAll||offset===0;renderUndo();
@@ -222,6 +223,19 @@ async function selectAllInvoices(checked){
     rows=loaded;offset=0;more=false;selected.clear();for(const row of rows)if(!row.isRet)selected.set(row.company.id+':'+row.uuid,row);
     $('invoiceList').innerHTML=rows.length?invoiceHeader()+rows.map(invoiceHTML).join(''):empty('Fatura bulunamadı','Seçtiğin filtreye uygun fatura bulunamadı.');renderInvoicePagination(total,true);
   }catch(e){notice(e.message);}finally{selectingAll=false;renderSelection();}
+}
+async function dismissSelected(){
+  if(marking||resetting||selectingAll)return;
+  const items=[...selected.values()].filter(row=>row.done&&!row.isRet);if(!items.length){notice('Seçili işlenmiş fatura yok.');return;}
+  marking=true;renderSelection();let removed=0;
+  try{
+    for(let i=0;i<items.length;i+=100){
+      const batch=items.slice(i,i+100);await api(apiURL(company,'dismiss-processed'),{items:batch.map(({uuid,revision})=>({uuid,revision}))});removed+=batch.length;
+    }
+  }finally{
+    if(removed){undoEntries=[];toast(removed+' işlenmiş fatura listeden kaldırıldı.');}
+    marking=false;selected.clear();invoiceFilterCache=null;renderSelection();await refresh(true);
+  }
 }
 async function mark(items,done){
   if(marking||resetting||selectingAll)return;
@@ -403,7 +417,7 @@ $('statusFilters').onclick=e=>{const b=e.target.closest('[data-status]');if(!b)r
 $('searchInput').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{query=$('searchInput').value.trim();loadInvoices().catch(e=>notice(e.message));},250);};
 for(const id of ['invoiceFrom','invoiceTo','invoiceType','invoiceCurrency','invoiceSort'])$(id).onchange=()=>loadInvoices().catch(e=>notice(e.message));
 for(const id of ['invoiceType','invoiceCurrency'])$(id).onfocus=()=>populateInvoiceFilters().catch(e=>notice(e.message));
-$('clearInvoiceFilters').onclick=()=>{for(const id of ['invoiceFrom','invoiceTo','invoiceType','invoiceCurrency'])$(id).value='';$('invoiceSort').value='old';$('searchInput').value='';query='';status='all';renderFilters();loadInvoices().catch(e=>notice(e.message));};
+$('clearInvoiceFilters').onclick=()=>{if(selected.size){busy($('clearInvoiceFilters'),()=>dismissSelected()).catch(e=>notice(e.message));return;}for(const id of ['invoiceFrom','invoiceTo','invoiceType','invoiceCurrency'])$(id).value='';$('invoiceSort').value='old';$('searchInput').value='';query='';status='all';renderFilters();loadInvoices().catch(e=>notice(e.message));};
 $('loadMore').onclick=()=>busy($('loadMore'),()=>navigateInvoices(offset+100));
 $('previousInvoices').onclick=()=>busy($('previousInvoices'),()=>navigateInvoices(Math.max(0,offset-100)));
 $('previousPage').onclick=()=>previousPage().catch(e=>notice(e.message));
