@@ -200,7 +200,7 @@ function renderUndo(){
 }
 function renderSelection(){
   $('selectionBar').hidden=!selected.size;$('selectedCount').textContent=selected.size+' fatura seçili';
-  const clear=$('clearInvoiceFilters'),clearLabel=selected.size?'Seçili işlenmiş faturaları listeden kaldır':'Filtreleri temizle';clear.setAttribute('aria-label',clearLabel);clear.title=clearLabel;
+  const clear=$('clearInvoiceFilters'),clearLabel=selected.size?'Seçili işlenmiş faturaları listeden kaldır':'Filtreleri temizle';clear.setAttribute('aria-label',clearLabel);clear.setAttribute('data-clear-label',clearLabel);clear.title=clearLabel;
   const all=$('invoiceList').querySelector('[data-select-all]'),eligible=rows.filter(r=>!r.isRet),count=eligible.filter(r=>selected.has(r.company.id+':'+r.uuid)).length;
   if(all){all.checked=eligible.length>0&&count===eligible.length&&!more&&offset===0;all.indeterminate=count>0&&!all.checked;all.disabled=selectingAll||marking||(!eligible.length&&!more);all.setAttribute('aria-label',selectingAll?'Faturalar seçilmek üzere yükleniyor':'Bu listedeki tüm faturaları seç');}
   $('loadMore').disabled=selectingAll||!more;$('previousInvoices').disabled=selectingAll||offset===0;renderUndo();
@@ -438,6 +438,7 @@ $('invoiceSummary').onclick=e=>{const p=e.target.closest('[data-period]');if(p){
 $('archiveTimeline').onclick=e=>{const p=e.target.closest('[data-archive-month]');if(p)selectPeriod(p.dataset.archiveMonth).catch(err=>notice(err.message));};
 $('archiveFilters').onclick=e=>{const b=e.target.closest('[data-archive-filter]');if(!b)return;archiveFilter=b.dataset.archiveFilter;archiveIndex=true;document.querySelectorAll('[data-archive-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderArchiveMonths();};$('archiveSearch').oninput=e=>{archiveSearch=e.target.value;archiveIndex=true;renderArchiveMonths();};
 $('selectionBar').onclick=e=>{const b=e.target.closest('[data-bulk]');if(b)busy(b,()=>mark([...selected.values()],b.dataset.bulk==='true'));};
+$('removeProcessed').onclick=()=>busy($('removeProcessed'),dismissSelected);
 $('undoLastMark').onclick=()=>busy($('undoLastMark'),undoLastMark);
 $('clearSelection').onclick=()=>{++invoiceRequest;selected.clear();$('invoiceList').querySelectorAll('input[type=checkbox]').forEach(n=>n.checked=false);renderSelection();};
 $('scanButton').onclick=runScan;$('clearAllButton').onclick=resetAll;

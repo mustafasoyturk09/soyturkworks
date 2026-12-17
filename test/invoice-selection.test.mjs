@@ -24,6 +24,15 @@ test('Select all reads every filtered page, excludes rejected rows and supports 
  await f.run('selectAllInvoices(false)');assert.equal(f.context.selected.size,0);assert.equal(f.checkbox.checked,false);assert.equal(f.checkbox.indeterminate,false);
 });
 
+test('Removing 103 selected processed rows sends every batch and leaves unprocessed rows untouched',async()=>{
+ const calls=[],context=vm.createContext({marking:false,resetting:false,selectingAll:false,company:'PUSULA',selected:new Map(),undoEntries:[],invoiceFilterCache:null,renderSelection(){},toast(){},notice(){},refresh:async()=>{},apiURL:(id,action)=>action,api:async(action,body)=>calls.push({action,body})});
+ for(let i=0;i<103;i++)context.selected.set(String(i),{uuid:String(i),revision:i,done:true});
+ context.selected.set('new',{uuid:'new',revision:0,done:false});
+ vm.runInContext(functions('async function dismissSelected(){','async function mark('),context);
+ await context.dismissSelected();
+ assert.deepEqual(calls.map(c=>c.body.items.length),[100,3]);assert(calls.every(c=>c.action==='dismiss-processed'));assert(!calls.some(c=>c.body.items.some(r=>r.uuid==='new')));assert.equal(context.selected.size,0);
+});
+
 test('Selection loading errors preserve the existing list and cannot silently select a partial batch',async()=>{
  let n=0;const f=fixture(async()=>{if(n++)throw Error('Network unavailable');return {rows:Array.from({length:100},(_,i)=>({uuid:String(i)})),total:101};});
  f.context.rows=[{uuid:'previous',company:{id:'PUSULA'}}];await f.run('selectAllInvoices(true)');
