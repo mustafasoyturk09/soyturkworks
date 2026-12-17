@@ -48,3 +48,16 @@ test('Telegram connection stops old browser push and discards pending browser de
  let calls=0;await flushNotifications(db,'https://example.com',1,async()=>{calls++;});assert.equal(calls,0);assert.equal((await db.list({prefix:'push:outbox:'})).size,0);
  await db.delete('telegram:config');await enqueueNotification(db,{id:'after',company:'PUSULA',kind:'company-result',created:Date.now()});assert.equal(await db.get('push:outbox:after:old'),undefined);
 });
+
+
+test('Queued Telegram messages refresh against current records, drop processed results and retry unavailable summaries',async()=>{
+ const db=storage(),key=randomBytes(32).toString('base64url'),token='123456789:'+ 'd'.repeat(35);let start,sent=[];
+ const fetcher=async(url,options)=>{const method=url.split('/').at(-1);if(method==='sendMessage')sent.push(JSON.parse(options.body).text);return Response.json({ok:true,result:method==='getMe'?{is_bot:true,username:'fixture_test_bot'}:method==='getUpdates'?[{message:{chat:{id:5,type:'private'},text:'/start '+start}}]:{}});};
+ const pending=await telegramSetup(db,key,'begin',{token},1,fetcher);start=new URL(pending.link).searchParams.get('start');await telegramSetup(db,key,'finish',{},1,fetcher);
+ await enqueueNotification(db,{id:'marked',company:'PUSULA',kind:'company-result',title:'Old count 5',body:'5 Adet',created:Date.now()});
+ await flushTelegram(db,key,1,fetcher,async event=>{assert.equal(event.company,'PUSULA');return null;});assert.equal(sent.length,0);assert.equal((await db.list({prefix:'telegram:outbox:'})).size,0);
+ await enqueueNotification(db,{id:'changed',company:'PUSULA',kind:'company-result',title:'Old count 5',body:'5 Adet',created:Date.now()});
+ await flushTelegram(db,key,1,fetcher,async()=> 'Pusula · 1 Adet');assert.deepEqual(sent,['Pusula · 1 Adet']);
+ await enqueueNotification(db,{id:'retry',company:'PUSULA',kind:'company-result',title:'Old',body:'5 Adet',created:Date.now()});
+ await flushTelegram(db,key,1,fetcher,async()=>{throw Error('summary unavailable');});assert.equal((await db.get('telegram:outbox:retry')).attempts,1);assert.equal(sent.length,1);
+});

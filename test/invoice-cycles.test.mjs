@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {InvoiceCycles} from '../server/invoice-cycles.mjs';
-import {allNotificationMonthCounts,statusNotifications,notificationMonthCounts,notificationSections,returnMonthCounts,separateReturnMonthCounts} from '../server/notification-format.mjs';
+import {allNotificationMonthCounts,statusNotifications,notificationMonthCounts,notificationSections,returnMonthCounts,separateReturnMonthCounts,returnNotifications} from '../server/notification-format.mjs';
 
 function fixture(){
   const data=new Map();let queue=Promise.resolve(),now=Date.parse('2026-11-03T06:00:00Z');
@@ -60,8 +60,7 @@ test('Snapshot includes all archive months across years and splits readable noti
   rows.push({tarih:'2025-04-05',done:true},{tarih:'2025-04-06',deletedAt:1},{tarih:'2025-04-07',isRet:true});
   const months=allNotificationMonthCounts(rows);assert.equal(months.length,20);assert.equal(months[0].count,1);
   const events=statusNotifications({id:'PUSULA',name:'Pusula'},{allMonthly:months,lastFinished:Date.parse('2026-11-03T06:00Z')},'id',Date.parse('2026-11-03T06:00Z'));
-  assert.equal(events.length,4);assert(events.every(e=>e.body.length<500&&Buffer.byteLength(JSON.stringify(e))<3500));assert(events[0].body.includes('Nisan 2025 1 Adet'));assert(events[0].body.includes('Kasım 2026'));
-  assert.equal(new Set(events.map(e=>e.tag)).size,4);
+  assert.equal(events.length,1);assert(events[0].body.includes('Ekim 1 Adet'));assert(events[0].body.includes('Kasım 1 Adet'));assert(!events[0].body.includes('Nisan')); 
 });
 
 test('All five companies repeat outstanding totals without a new arrival, with distinct alert tags per control',async()=>{
@@ -75,7 +74,7 @@ test('All five companies repeat outstanding totals without a new arrival, with d
   const events=await f.events();assert.equal(events.length,10);assert.equal(new Set(events.map(e=>e.tag)).size,10);
   for(const company of ids){
     const pair=events.filter(e=>e.company===company);assert.equal(pair.length,2);
-    for(const event of pair){assert.match(event.title,/9 Yeni Gelen/);assert.match(event.body,/Ekim 3 Adet · Kasım 4 Adet/);assert.match(event.body,/Önceki aylardan bekleyen: Eylül 2 Adet/);}
+    for(const event of pair){assert.match(event.title,/7 Yeni Gelen/);assert.match(event.body,/Ekim 3 Adet · Kasım 4 Adet/);assert.doesNotMatch(event.body,/Eylül|Önceki aylardan/);}
   }
 });
 
@@ -83,9 +82,9 @@ test('Processed, rejected and deleted invoices leave totals; older outstanding m
   const rows=[{tarih:'2026-10-01',arrivalState:'waiting',notified:true},{tarih:'2026-11-01',arrivalState:'new',notified:true},{tarih:'2026-11-02',done:true},{tarih:'2026-11-03',isRet:true},{tarih:'2026-11-04',deletedAt:1}];
   assert.deepEqual(notificationMonthCounts(rows,'2026-11-15'),[{month:'2026-10',count:1},{month:'2026-11',count:1}]);
   let sections=notificationSections({allMonthly:allNotificationMonthCounts(rows)},Date.parse('2026-11-15T21:00:00Z'));
-  assert.deepEqual(sections,{monthly:[{month:'2026-11',count:1}],olderMonthly:[{month:'2026-10',count:1}],pending:2});
+  assert.deepEqual(sections,{monthly:[{month:'2026-10',count:1},{month:'2026-11',count:1}],olderMonthly:[],pending:2});
   rows[0].done=true;sections=notificationSections({allMonthly:allNotificationMonthCounts(rows)},Date.parse('2026-11-16T06:00Z'));assert.equal(sections.pending,1);assert.equal(sections.olderMonthly.length,0);
-  rows[0].done=false;sections=notificationSections({allMonthly:allNotificationMonthCounts(rows)},Date.parse('2026-12-01T06:00Z'));assert.equal(sections.pending,2);assert.deepEqual(sections.monthly,[{month:'2026-11',count:1},{month:'2026-12',count:0}]);assert.equal(sections.olderMonthly[0].month,'2026-10');
+  rows[0].done=false;sections=notificationSections({allMonthly:allNotificationMonthCounts(rows)},Date.parse('2026-12-01T06:00Z'));assert.equal(sections.pending,1);assert.deepEqual(sections.monthly,[{month:'2026-11',count:1},{month:'2026-12',count:0}]);assert.deepEqual(sections.olderMonthly,[]);
   const event=statusNotifications({id:'COMED',name:'Comed'},{allMonthly:[{month:'2026-12',count:1},{month:'2027-01',count:2}]},'rollover',Date.parse('2027-01-01T06:00Z'))[0];assert.match(event.body,/Aralık 2026 1 Adet · Ocak 2027 2 Adet/);
 });
 
@@ -117,4 +116,21 @@ test('Telegram separates return and rejected counts without double-counting reje
  await f.cycles.record({cycleId:id,company:'KIB',returnMonthly:returnMonthCounts(rows),returnSeparated:separated});
  const alert=(await f.events()).find(e=>e.kind==='return');
  assert.match(alert.telegramText,/KIB/);assert.match(alert.telegramText,/\u{1F7E3} \u0130ADE: Ekim 2026 1 Adet/u);assert.match(alert.telegramText,/\u{1F534} RET: Ekim 2026 1 Adet \u00b7 Kas\u0131m 2026 1 Adet/u);
+});
+
+
+test('17th is inclusive, 18th closes previous month, with Istanbul and year boundaries',()=>{
+ const months=[{month:'2026-10',count:9},{month:'2026-11',count:2},{month:'2026-12',count:3}];
+ let s=notificationSections({allMonthly:months},Date.parse('2026-12-17T20:59:59Z'));assert.deepEqual(s.monthly,[{month:'2026-11',count:2},{month:'2026-12',count:3}]);assert.equal(s.pending,5);assert.deepEqual(s.olderMonthly,[]);
+ s=notificationSections({allMonthly:months},Date.parse('2026-12-17T21:00:00Z'));assert.deepEqual(s.monthly,[{month:'2026-12',count:3}]);assert.equal(s.pending,3);
+ s=notificationSections({allMonthly:months},Date.parse('2027-01-17T12:00:00Z'));assert.deepEqual(s.monthly,[{month:'2026-12',count:3},{month:'2027-01',count:0}]);
+ s=notificationSections({allMonthly:months},Date.parse('2027-01-18T12:00:00Z'));assert.deepEqual(s.monthly,[{month:'2027-01',count:0}]);assert.equal(s.pending,0);
+});
+
+
+test('Return alerts exclude processed items and months outside the 17th window',()=>{
+ const rows=[{tarih:'2026-10-01',tip:'IADE'},{tarih:'2026-11-01',tip:'IADE',done:true},{tarih:'2026-11-02',tip:'IADE'},{tarih:'2026-12-01',tip:'SATIS',isRet:true}],company={id:'KIB',name:'KIB'};
+ const months=returnMonthCounts(rows),separated=separateReturnMonthCounts(rows);
+ let alerts=returnNotifications(company,months,'test',Date.parse('2026-12-17T12:00:00Z'),separated);assert.equal(alerts.length,1);assert.doesNotMatch(alerts[0].telegramText,/Ekim/);assert.match(alerts[0].telegramText,/Kasım 2026 1 Adet/);assert.match(alerts[0].telegramText,/Aralık 2026 1 Adet/);
+ alerts=returnNotifications(company,months,'test',Date.parse('2026-12-18T12:00:00Z'),separated);assert.equal(alerts.length,1);assert.doesNotMatch(alerts[0].telegramText,/Kasım/);assert.match(alerts[0].telegramText,/Aralık 2026 1 Adet/);
 });

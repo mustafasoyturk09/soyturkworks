@@ -63,12 +63,12 @@ test('Istanbul weekday schedule includes month/year changes and never runs on we
  assert.equal(previousMonth('2027-01-02'),'2026-12-01');
  assert(workHours(Date.parse('2026-11-17T06:00:00Z')));assert(!workHours(Date.parse('2026-11-17T15:00:00Z')));assert(!workHours(Date.parse('2026-10-31T06:00:00Z')));
 });
-test('Professional notification month template keeps the previous month only through the fifteenth',()=>{
+test('Professional notification month template keeps the previous month only through the seventeenth',()=>{
  const rows=[{tarih:'2026-10-02'},{tarih:'2026-10-31'},{tarih:'2026-11-01'},{tarih:'2026-11-02',isRet:true},{tarih:'2026-09-30'},{tarih:'2026-10-05',deletedAt:1}];
  const firstHalf=notificationMonthCounts(rows,'2026-11-15');
  assert.deepEqual(firstHalf,[{month:'2026-10',count:2},{month:'2026-11',count:1}]);
  assert.equal(formatNotificationMonths(firstHalf),'Ekim · 2 Yeni Gelen\nKasım · 1 Yeni Gelen');
- assert.deepEqual(notificationMonthCounts(rows,'2026-11-16'),[{month:'2026-11',count:1}]);
+ assert.deepEqual(notificationMonthCounts(rows,'2026-11-18'),[{month:'2026-11',count:1}]);
  assert.deepEqual(notificationMonthCounts([{tarih:'2026-12-31'},{tarih:'2027-01-01'}],'2027-01-15'),[{month:'2026-12',count:1},{month:'2027-01',count:1}]);
  assert.deepEqual(notificationMonthCounts([{tarih:'2027-01-01'}],'2027-01-15'),[{month:'2026-12',count:0},{month:'2027-01',count:1}]);
 });
@@ -671,12 +671,12 @@ test('An old outstanding invoice remains in instant status after closing, disapp
  const f=fixture({date:'2026-11-15T06:00:00Z'});t.mock.method(globalThis,'fetch',f.fetcher);
  f.setRemote([remoteInvoice(1,'2026-10-01'),remoteInvoice(2,'2026-11-01')]);await f.engine.start();await drain(f.engine,f.db);
  assert.equal((await f.engine.notificationSummary()).pending,2);
- f.advanceTime(24);let summary=await f.engine.notificationSummary();assert.equal(summary.monthly.length,1);assert.equal(summary.olderMonthly[0].count,1);assert.equal(summary.pending,2);
+ f.advanceTime(24);let summary=await f.engine.notificationSummary();assert.equal(summary.monthly.length,2);assert.deepEqual(summary.olderMonthly,[]);assert.equal(summary.pending,2);
  let row=(await f.engine.all()).find(r=>r.tarih==='2026-10-01');
  await f.engine.handle('mark','POST',{items:[{uuid:row.uuid,revision:row.revision}],done:true});summary=await f.engine.notificationSummary();assert.equal(summary.pending,1);assert.deepEqual(summary.olderMonthly,[]);
  row=await f.db.get('invoice:'+row.uuid);await f.engine.handle('mark','POST',{items:[{uuid:row.uuid,revision:row.revision}],done:false});assert.equal((await f.engine.notificationSummary()).pending,2);
- f.advanceTime(15*24);summary=await f.engine.notificationSummary();assert.deepEqual(summary.monthly,[{month:'2026-11',count:1},{month:'2026-12',count:0}]);assert.deepEqual(summary.olderMonthly,[{month:'2026-10',count:1}]);assert.equal(summary.pending,2);
- assert.equal(trackingPeriod('2026-11-15','2026-10').from,'2026-10-01');assert.equal(trackingPeriod('2026-11-16','2026-10').from,'2026-11-01');
+ f.advanceTime(15*24);summary=await f.engine.notificationSummary();assert.deepEqual(summary.monthly,[{month:'2026-11',count:1},{month:'2026-12',count:0}]);assert.deepEqual(summary.olderMonthly,[]);assert.equal(summary.pending,1);
+ assert.equal(trackingPeriod('2026-11-15','2026-10').from,'2026-10-01');assert.equal(trackingPeriod('2026-11-18','2026-10').from,'2026-11-01');
 });
 
 test('One global subscription gets all five firms, and provider acceptance or retry is retained per firm',async()=>{

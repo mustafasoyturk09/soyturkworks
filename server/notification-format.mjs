@@ -23,7 +23,7 @@ export function notificationMonthCounts(rows,date){
 export function activeNotificationMonths(date){
   const current=String(date||'').slice(0,7);
   if(!validMonth(current))return [];
-  return Number(String(date).slice(8,10))<=15?[previousMonthKey(current),current]:[current];
+  return Number(String(date).slice(8,10))<=17?[previousMonthKey(current),current]:[current];
 }
 
 export function normalizeNotificationMonths(value){
@@ -62,7 +62,7 @@ export function returnMonthCounts(rows){
   const counts=new Map();
   for(const row of rows||[]){
     const month=String(row?.tarih||'').slice(0,7),type=String(row?.tip||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
-    if(!row?.deletedAt&&validMonth(month)&&(row?.isRet||/IADE$/.test(type)))counts.set(month,(counts.get(month)||0)+1);
+    if(!row?.deletedAt&&!row?.done&&validMonth(month)&&(row?.isRet||/IADE$/.test(type)))counts.set(month,(counts.get(month)||0)+1);
   }
   return [...counts].sort(([a],[b])=>a.localeCompare(b)).map(([month,count])=>({month,count}));
 }
@@ -71,7 +71,7 @@ export function separateReturnMonthCounts(rows){
   const groups={returns:new Map(),rejected:new Map()};
   for(const row of rows||[]){
     const month=String(row?.tarih||'').slice(0,7),type=String(row?.tip||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
-    if(row?.deletedAt||!validMonth(month))continue;
+    if(row?.deletedAt||row?.done||!validMonth(month))continue;
     const group=row?.isRet?groups.rejected:/IADE$/.test(type)?groups.returns:null;
     if(group)group.set(month,(group.get(month)||0)+1);
   }
@@ -86,7 +86,8 @@ export function telegramReturnText(company,groups,months){
   return lines.length?company.name+' \u00b7 Fatura bildirimi\n'+lines.join('\n'):null;
 }
 export function returnNotifications(company,months,id,created=Date.now(),separated=null){
-  const valid=(Array.isArray(months)?months:[]).filter(item=>validMonth(item?.month)&&Number.isSafeInteger(item.count)&&item.count>0),events=[],years=new Set(valid.map(item=>item.month.slice(0,4)));
+  const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(created)),allowed=new Set(activeNotificationMonths(date));
+  const valid=(Array.isArray(months)?months:[]).filter(item=>allowed.has(item?.month)&&Number.isSafeInteger(item.count)&&item.count>0),events=[],years=new Set(valid.map(item=>item.month.slice(0,4)));
   for(let i=0;i<valid.length;i+=6){const part=valid.slice(i,i+6),index=i/6;events.push({id:id+':'+company.id+':returns:'+index,company:company.id,title:company.name+' \u00b7 \u0130ade / RET',body:'Mevcut iade / RET: '+part.map(item=>monthLabel(item.month)+(years.size>1?' '+item.month.slice(0,4):'')+' '+item.count+' Adet').join(' \u00b7 '),url:'/workspace/'+company.id+'/takip/?view=invoices',kind:'return',category:'returns',telegramText:telegramReturnText(company,separated,part.map(item=>item.month)),tag:'invoice-returns-'+id+'-'+company.id+'-'+index,created});}
   return events;
 }
@@ -95,8 +96,7 @@ export function notificationSections(summary,created=Date.now()){
   const keys=activeNotificationMonths(date),counts=new Map();
   for(const item of summary.allMonthly||summary.monthly||[])if(validMonth(item?.month))counts.set(item.month,Math.max(0,Math.floor(Number(item.count)||0)));
   const monthly=keys.map(month=>({month,count:counts.get(month)||0}));
-  const olderMonthly=[...counts].filter(([month,count])=>month<keys[0]&&count>0).sort(([a],[b])=>a.localeCompare(b)).map(([month,count])=>({month,count}));
-  return {monthly,olderMonthly,pending:[...monthly,...olderMonthly].reduce((n,m)=>n+m.count,0)};
+  return {monthly,olderMonthly:[],pending:monthly.reduce((n,m)=>n+m.count,0)};
 }
 export function statusNotifications(company,summary,id,created=Date.now(),note=''){
   const sections=notificationSections(summary,created);
