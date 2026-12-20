@@ -4694,6 +4694,8 @@ function fcUpdateCompanyUI(){
         if(upper.length===1)vendor=upper[0];
       }
     }
+    // A known supplier name at the start of the filename can identify an otherwise unknown seller.
+    if(!vendor && /^(?:Anthropic|DigitalOcean|Cloudflare|OpenAI|MongoDB)$/i.test(parts.vendor)) vendor=parts.vendor;
     // Confirmed supplier display names apply only when the seller was identified.
     if (/\bAnthropic\b/i.test(vendor)) vendor='Anthropic, PBC';
     else if (/\bDigitalOcean\b/i.test(vendor)) vendor='DigitalOcean LLC';

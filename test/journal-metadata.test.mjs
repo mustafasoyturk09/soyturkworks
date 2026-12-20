@@ -49,3 +49,8 @@ test('confirmed suppliers use the displayed invoice number in the description', 
   }
 });
 
+test('known supplier in filename fills a missing seller without changing the number', () => {
+  const result = context.y163Metadata(['Invoice number 5COVPCLS-0056', 'Invoice date 06.09.2026'], 'Anthropic_Invoice-5COVPCLS-0056.pdf');
+  assert.equal(result.aciklama, 'Anthropic, PBC - 5COVPCLS-0056');
+});
+
