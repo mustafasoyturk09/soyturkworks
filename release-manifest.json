@@ -38,6 +38,10 @@
       "sha256": "30d3dc7289e10bbbbcdbb33b12684ab910a915badee0b6def47c63bdda69ea6e"
     },
     {
+      "file": "app/inline-script-4af8217e7dcdb00c.js",
+      "sha256": "4af8217e7dcdb00c0a54a2f65ca4336c2d62ccf6857fc2625f60ba2251871ba8"
+    },
+    {
       "file": "app/inline-script-53b982f70b8c9f18.js",
       "sha256": "53b982f70b8c9f183c882aea110bfdea6d26adcd6895726f2ff43d7b54399223"
     },
@@ -48,10 +52,6 @@
     {
       "file": "app/inline-script-b27fe8453274c010.js",
       "sha256": "b27fe8453274c0101374179909ef2c310dfb638dbd01e23c2ea3c1e059c51d2a"
-    },
-    {
-      "file": "app/inline-script-cf2d50a7b8b50abc.js",
-      "sha256": "cf2d50a7b8b50abc95779713a10a2afcceb1769dd6b4f7813df1f3dcfbfd6aa6"
     },
     {
       "file": "app/inline-style-5b1ac1266f60f414.css",
@@ -68,6 +68,10 @@
     {
       "file": "app/izibiz.js",
       "sha256": "d5892267d3c6b9455f3b338a08af0a801efc9877008cc99a724e479a6d59db4b"
+    },
+    {
+      "file": "app/journal-ocr-worker.js",
+      "sha256": "0477ad03e268277eb95478b3342a1c81141018df8afb5b889e9c0d83b6aa8739"
     },
     {
       "file": "app/journal.css",
@@ -319,7 +323,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "9a3db2f017289e8a1fcb59dc765929d70ac04d429e4643c43e1ea6f822813715"
+      "sha256": "73890f2abaae3df99956024719fa5af2d2d557c4855fbd2b1f0bf68b31183f3e"
     },
     {
       "file": "manifest.webmanifest",
@@ -327,7 +331,7 @@
     },
     {
       "file": "portal/index.html",
-      "sha256": "5d6840bd1d437be231362d15925c2a37bf446799368de5bf3e0009a3ad21f44b"
+      "sha256": "4d1659f78e2f980a387ec887b79b174511c5032b84e577b29022230dcabd9a81"
     },
     {
       "file": "portal/passkeys.js",

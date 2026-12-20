@@ -2058,11 +2058,11 @@ function fcUpdateCompanyUI(){
     if(m)d=m[3].padStart(2,'0')+'.'+m[2].padStart(2,'0')+'.'+m[1];
     if(!d){m=text.match(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{4})\b/);if(m)d=m[1].padStart(2,'0')+'.'+m[2].padStart(2,'0')+'.'+m[3];}
     if(!d){
-      var months={january:1,jan:1,ocak:1,february:2,feb:2,şubat:2,march:3,mar:3,mart:3,april:4,apr:4,nisan:4,may:5,mayıs:5,june:6,jun:6,haziran:6,july:7,jul:7,temmuz:7,august:8,aug:8,ağustos:8,september:9,sep:9,sept:9,eylül:9,october:10,oct:10,ekim:10,november:11,nov:11,kasım:11,december:12,dec:12,aralık:12};
+      var months={january:1,jan:1,ocak:1,february:2,feb:2,şubat:2,march:3,mar:3,mart:3,april:4,apr:4,nisan:4,may:5,mayıs:5,june:6,jun:6,haziran:6,july:7,jul:7,temmuz:7,august:8,aug:8,ağustos:8,september:9,sep:9,sept:9,eyl:9,eylül:9,october:10,oct:10,ekim:10,november:11,nov:11,kasım:11,december:12,dec:12,aralık:12};
       var names=Object.keys(months).join('|');
       m=text.toLowerCase().match(new RegExp('\\b('+names+')\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?[,]?\\s+(\\d{4})\\b','i'));
       if(m)d=m[2].padStart(2,'0')+'.'+String(months[m[1]]).padStart(2,'0')+'.'+m[3];
-      if(!d){m=text.toLowerCase().match(new RegExp('\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+('+names+')\\.?[,]?\\s+(\\d{4})\\b','i'));if(m)d=m[1].padStart(2,'0')+'.'+String(months[m[2]]).padStart(2,'0')+'.'+m[3];}
+      if(!d){m=text.toLowerCase().match(new RegExp('\\b(\\d{1,2})(?:st|nd|rd|th)?[\\s-]+('+names+')\\.?[,]?[\\s-]+(\\d{4})\\b','i'));if(m)d=m[1].padStart(2,'0')+'.'+String(months[m[2]]).padStart(2,'0')+'.'+m[3];}
     }
     return fcIsValidTRDate(d)?d:'';
   }
@@ -2077,7 +2077,7 @@ function fcUpdateCompanyUI(){
   }
   function y163Metadata(lines,name){
     var flat=lines.join('\n'),parts=y163NameParts(name),numbers=[],dates=[];
-    var label=/(?:\bInvoice\s*(?:number|no\.?|#)|\bReceipt\s*(?:number|no\.?|#)|\bFatura\s*(?:numarası|no\.?|#)|\bBelge\s*(?:numarası|no\.?|#))/i;
+    var label=/(?:\bInvoice\s*(?:number|no\.?|#)|\bReceipt\s*(?:number|no\.?|#)|\bFatura\s*(?:numarası|no\.?|#)|\bBelge\s*(?:numarası|no\.?|#)|^\s*№)/i;
     lines.forEach(function(line,i){
       var hit=label.exec(line);
       if(hit){
@@ -2086,8 +2086,8 @@ function fcUpdateCompanyUI(){
         var match=tail.match(/^([A-Z0-9][A-Z0-9./-]{2,})/i);
         if(match&&/\d/.test(match[1])&&!y163Date(match[1]))numbers.push(match[1].replace(/[.,]+$/,''));
       }
-      var dateLabel=/(?:\bDate\s+of\s+issue|\bIssue\s+date|\bInvoice\s+date|\bDate\s+issued|Fatura\s+tarihi|Belge\s+tarihi|Düzenleme\s+tarihi|^Date\s*:)/i.exec(line);
-      if(dateLabel){var tailDate=line.slice(dateLabel.index+dateLabel[0].length);var date=y163Date(tailDate)||y163Date(lines[i+1]);if(date)dates.push(date);}
+      var dateLabel=/(?:\bDate\s+of\s+issue|\bIssue\s+date|\bInvoice\s+date|\bDate\s+issued|\bIssued\s+on|\bIssued\b|Fatura\s*\/\s*Ödeme\s+Tarihi|Fatura\s+tarihi|Belge\s+tarihi|Düzenleme\s+tarihi|^Date\s*:|^\s*TARİH\s*:)/i.exec(line);
+      if(dateLabel&&!/\bnext\s*$/i.test(line.slice(0,dateLabel.index))){var tailDate=line.slice(dateLabel.index+dateLabel[0].length);var date=y163Date(tailDate)||y163Date(lines[i+1]);if(date)dates.push(date);}
     });
     numbers=Array.from(new Set(numbers));dates=Array.from(new Set(dates));
     var number=numbers.length===1?numbers[0]:numbers.find(function(n){return n===parts.number;})||'';
@@ -2112,6 +2112,11 @@ function fcUpdateCompanyUI(){
     if(!vendor && /^(?:Anthropic|DigitalOcean|Cloudflare|OpenAI|MongoDB|Chatbase|Cursor|Figma)$/i.test(parts.vendor)) vendor=parts.vendor;
     if(!vendor && /^Cloudflare\s*,?\s*Inc\.?\s*\d*$/i.test(parts.vendor)) vendor='Cloudflare, Inc.';
     if(!vendor){
+      var knownNames={'getty images':'Getty Images International Unlimited Company','github':'GitHub, Inc.','godaddy-fatura':'GoDaddy.com, LLC','linkedin':'LinkedIn Ireland Unlimited Company','sentry':'Sentry'};
+      vendor=knownNames[parts.vendor.toLowerCase()]||'';
+    }
+    if(!vendor && /^Sentry(?:[-_ ]|$)/i.test(parts.vendor) && lines.slice(0,5).some(function(line){return /^\s*Sentry\s*$/i.test(line);}))vendor='Sentry';
+    if(!vendor){
       var sellerLines=lines.slice(0,lines.findIndex(function(line){return /\b(?:Bill\s+to|Ship\s+to|Sold\s+to)\b/i.test(line);})<0?Math.min(lines.length,16):lines.findIndex(function(line){return /\b(?:Bill\s+to|Ship\s+to|Sold\s+to)\b/i.test(line);}));
       vendor=sellerLines.find(function(line){return /^\s*(?:Chatbase|Cursor)\s*$/i.test(line);})||'';
     }
@@ -2126,12 +2131,101 @@ function fcUpdateCompanyUI(){
     else if (/\bCursor\b/i.test(vendor)) vendor='Cursor';
     else if (/\bFigma\b/i.test(vendor)) vendor='Figma, Inc.';
     else if (/\bOpenAI\b/i.test(vendor)) vendor='OpenAI OpCo, LLC';
-    else if (/\bMicrosoft\s+Ireland\s+Operations\b/i.test(vendor)) vendor='Microsoft Ireland Operations Limited Summary';
+    else if (/\bMicrosoft\s+Ireland\s+Operations\b/i.test(vendor)) vendor=/Power\s*BI/i.test(name)?'Microsoft Ireland Operations Limited':'Microsoft Ireland Operations Limited Summary';
     else if (/\bMongoDB\b/i.test(vendor)) {
       vendor='MongoDB Limited';
       if(number.length>7) number=number.slice(-7);
     }
+    if(!vendor&&/Microsoft[ _-]*Power\s*BI/i.test(name)&&/MICROSOFT\s+IRELAND\s+OPERATIONS\s+LIMITED/i.test(flat))vendor='Microsoft Ireland Operations Limited';
+    if(/\bNotion Labs\b/i.test(vendor)){
+      var notionIds=[];
+      lines.forEach(function(line,i){
+        if(!/^\s*INVOICE\s+NUMBER\s*$/i.test(line))return;
+        for(var j=i+1;j<Math.min(i+4,lines.length)&&!/SEQUENTIAL\s+INVOICE\s+NUMBER/i.test(lines[j]);j++){
+          var m=lines[j].match(/\bin\s*_\s*([A-Za-z0-9]{10,})\b/);if(m)notionIds.push('in_'+m[1]);
+        }
+      });
+      notionIds=Array.from(new Set(notionIds));
+      number=notionIds.length===1?notionIds[0]:'';
+    }
+    if(vendor==='Getty Images International Unlimited Company'&&!date){
+      var gettyDates=Array.from(new Set(lines.filter(function(line){return /\bInvoice\s+Date\b/i.test(line);}).map(function(line){var m=line.match(/\b(\d{1,2})-([A-Za-z]{3})-(\d{2})\b/i);return m?y163Date(m[1]+' '+m[2]+' 20'+m[3]):'';}).filter(Boolean)));
+      if(gettyDates.length===1)date=gettyDates[0];
+    }
+    if(!date && /^Google Cloud EMEA Limited$/i.test(vendor)){
+      var headerDates=Array.from(new Set(lines.slice(0,10).map(y163Date).filter(Boolean)));
+      if(headerDates.length===1)date=headerDates[0];
+    }
+    if(!date && vendor==='MongoDB Limited'){
+      var paidDates=Array.from(new Set(lines.filter(function(line){return /^\s*PAID\b/i.test(line);}).map(y163Date).filter(Boolean)));
+      if(paidDates.length===1)date=paidDates[0];
+    }
+    if(!number && /\bPostman\b/i.test(vendor)){
+      var postmanNos=Array.from(new Set(lines.slice(0,8).map(function(line){var m=line.trim().match(/^#([A-Z0-9]+-\d+)$/i);return m?m[1]:'';}).filter(Boolean)));
+      if(postmanNos.length===1)number=postmanNos[0];
+    }
+    if(!number && /\bRunway AI\b/i.test(vendor)){
+      var runwayNos=Array.from(new Set(lines.slice(0,8).map(function(line){var m=line.trim().match(/^([A-Z0-9]+-\d+)$/i);return m?m[1]:'';}).filter(Boolean)));
+      if(runwayNos.length===1)number=runwayNos[0];
+    }
+    if(!number && vendor==='Twilio Ireland Limited'){
+      var twilioNos=[];lines.forEach(function(line,i){if(/\bInvoice\s+Number\s+Issue\s+Date\b/i.test(line)){var m=(lines[i+1]||'').match(/^\s*([A-Z0-9]+(?:-[A-Z0-9]+)+)\b/i);if(m)twilioNos.push(m[1]);}});
+      twilioNos=Array.from(new Set(twilioNos));if(twilioNos.length===1)number=twilioNos[0];
+    }
+    if(vendor==='Sentry'){
+      var sentryNos=Array.from(new Set(lines.map(function(line){var m=line.match(/\bInvoice\s*:\s*([a-z0-9]{8,})\b/i);return m?m[1]:'';}).filter(Boolean)));
+      var sentryDates=Array.from(new Set(lines.filter(function(line){return /\bDate\s*:/i.test(line);}).map(function(line){var at=line.search(/\bDate\s*:/i);return y163Date(line.slice(at));}).filter(Boolean)));
+      if(!number && sentryNos.length===1)number=sentryNos[0];
+      if(!date && sentryDates.length===1)date=sentryDates[0];
+    }
     return {belgeNo:number,tarih:date,firma:vendor,aciklama:vendor&&number?vendor+' - '+number:''};
+  }
+  function y163HerokuOcr(text){
+    if(!/\bheroku\b/i.test(text))return null;
+    var lines=text.split(/\r?\n/),numbers=[],periods=[];
+    lines.forEach(function(line,i){
+      var hit=/\bInvoice\s*#/i.exec(line);
+      if(hit){
+        var near=[line.slice(hit.index+hit[0].length)].concat(lines.slice(i+1,i+4)).join(' ');
+        (near.match(/\b114\d{5,12}\b/g)||[]).forEach(function(n){numbers.push(n);});
+      }
+      var period=line.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2})\s*[-–]\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s*(20\d{2})\b/i);
+      if(period){
+        var months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+        var start=months.indexOf(period[1].toLowerCase()),end=months.indexOf(period[3].toLowerCase());
+        var year=Number(period[4])-(start>end?1:0),date=y163Date(period[2]+' '+period[1]+' '+year);
+        if(date)periods.push(date);
+      }
+    });
+    numbers=Array.from(new Set(numbers));periods=Array.from(new Set(periods));
+    return numbers.length===1&&periods.length===1?{belgeNo:numbers[0],tarih:periods[0],firma:'Heroku'}:null;
+  }
+  var y163OcrQueue=Promise.resolve();
+  function y163ReadHerokuImage(pdf){
+    var job=y163OcrQueue.then(async function(){
+      if(typeof Worker==='undefined'||location.protocol==='file:')return null;
+      var page=await pdf.getPage(1),viewport=page.getViewport({scale:2});
+      if(viewport.width*viewport.height>12000000)return null;
+      var canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+      await page.render({canvasContext:canvas.getContext('2d'),viewport:viewport}).promise;
+      var blob=await new Promise(function(resolve){canvas.toBlob(resolve,'image/png');});
+      canvas.width=canvas.height=0;if(!blob)return null;
+      var bytes=await blob.arrayBuffer();
+      return new Promise(function(resolve){
+        var worker;try{worker=new Worker('/app/journal-ocr-worker.js');}catch(e){resolve(null);return;}
+        var timer=setTimeout(function(){worker.terminate();resolve(null);},120000);
+        worker.onmessage=function(event){
+          clearTimeout(timer);worker.terminate();
+          var results=event.data.results||[];
+          if(results.length!==2||results.some(function(r){return r.confidence<80;})){resolve(null);return;}
+          var first=y163HerokuOcr(results[0].text),second=y163HerokuOcr(results[1].text);
+          resolve(first&&second&&first.belgeNo===second.belgeNo&&first.tarih===second.tarih?first:null);
+        };
+        worker.onerror=function(){clearTimeout(timer);worker.terminate();resolve(null);};
+        worker.postMessage(bytes,[bytes]);
+      });
+    }).catch(function(){return null;});
+    y163OcrQueue=job.then(function(){},function(){});return job;
   }
   var y163ReadQueue=[],y163ReadActive=0;
   function y163QueueRead(work){return new Promise(function(resolve){y163ReadQueue.push({work:work,resolve:resolve});y163PumpReads();});}
@@ -2153,6 +2247,11 @@ function fcUpdateCompanyUI(){
         }
         if(!yevmiyeFiles.includes(entry))return;
         var found=y163Metadata(lines,entry.name);lx.y163PdfLines=lines;
+        if(!lines.join('').trim()&&/^Heroku(?:[\s_.-]|$)/i.test(entry.name)){
+          var scanned=await y163ReadHerokuImage(pdf);
+          if(!yevmiyeFiles.includes(entry))return;
+          if(scanned)found=scanned;
+        }
         lx.y163Manual=lx.y163Manual||{};
         ['belgeNo','tarih','firma'].forEach(function(key){if(!lx.y163Manual[key]&&!lx[key]&&found[key])lx[key]=found[key];});
         if(!lx.y163Manual.aciklama&&!lx.aciklama&&lx.firma&&lx.belgeNo)lx.aciklama=lx.firma+' - '+lx.belgeNo;

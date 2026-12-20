@@ -92,3 +92,48 @@ test('a manually cleared or edited description is not replaced by the automatic 
   assert.equal(context.lxSuggestAciklama(lx), 'Cloudflare, Inc. - IN-80113101');
 });
 
+test('Notion uses Invoice Number and never the sequential number', () => {
+  for (const lines of [
+    ['Notion Labs, Inc.', 'INVOICE NUMBER', 'BILLED TO', 'in _ 1ExampleABC123456', 'SEQUENTIAL INVOICE NUMBER', 'OTHER-0001'],
+    ['Notion Labs, Inc.', 'INVOICE NUMBER', 'BILLED TO in_1ExampleABC123456', 'SEQUENTIAL INVOICE NUMBER', 'OTHER-0001'],
+  ]) {
+    const result = context.y163Metadata(lines, 'Notion Invoice.pdf');
+    assert.equal(result.belgeNo, 'in_1ExampleABC123456');
+    assert.equal(result.aciklama, 'Notion Labs, Inc. - in_1ExampleABC123456');
+  }
+  assert.equal(context.y163Metadata(['Notion Labs, Inc.', 'INVOICE NUMBER', 'SEQUENTIAL INVOICE NUMBER', 'OTHER-0001'], 'Notion Invoice.pdf').belgeNo, '');
+});
+
+test('invoice dates and identifiers follow each confirmed document layout', () => {
+  const cases = [
+    ['Getty Images_1234567.pdf',['Invoice No. 1234567 Bill To','Invoice Date 02-SEP-26'],'Getty Images International Unlimited Company','1234567','02.09.2026'],
+    ['Github_INV123456.pdf',['GitHub, Inc. Invoice # INV123456','Invoice Date Sep 26, 2026'],'GitHub, Inc.','INV123456','26.09.2026'],
+    ['Godaddy-fatura.pdf',['Makbuz/Fatura','№ 1234567890','TARİH: 14.09.2026'],'GoDaddy.com, LLC','1234567890','14.09.2026'],
+    ['Google_123456.pdf',['Invoice number: 123456','30 Eyl 2026','Google Cloud EMEA Limited'],'Google Cloud EMEA Limited','123456','30.09.2026'],
+    ['LinkedIn_123456.pdf',['LinkedIn Ireland Unlimited Company','Invoice Number: 123456','Invoice Date: 20-SEP-2026','Next Invoice Date 20-DEC-2026'],'LinkedIn Ireland Unlimited Company','123456','20.09.2026'],
+    ['Sentry-dijital.pdf',['Sentry','Organization: Example Invoice: abcd1234567890','Account: Example Date: 17 Sep 2026'],'Sentry','abcd1234567890','17.09.2026'],
+    ['Twilio.pdf',['Twilio Ireland Limited','Invoice Number Issue Date','TEST-2026-09 Sep 30 2026'],'Twilio Ireland Limited','TEST-2026-09','30.09.2026'],
+  ];
+  for (const [filename,lines,seller,number,date] of cases){
+    const result=context.y163Metadata(lines,filename);
+    assert.equal(result.firma,seller,filename);assert.equal(result.belgeNo,number,filename);assert.equal(result.tarih,date,filename);
+    assert.equal(result.aciklama,seller+' - '+number,filename);
+  }
+});
+
+
+test('Heroku image text uses its invoice number and beginning of the billing period', () => {
+  const text='Heroku\nBilled To Invoice #\nExample customer\n114123456\nSep 01 - Oct 01, 2026';
+  const result=context.y163HerokuOcr(text);
+  assert.equal(result.belgeNo,'114123456');
+  assert.equal(result.tarih,'01.09.2026');
+  assert.equal(result.firma,'Heroku');
+  assert.equal(context.y163HerokuOcr(text.replace('114123456','114123456 114999999')),null);
+  const rollover=context.y163HerokuOcr('Heroku Invoice # 114123456\nDec 01 - Jan 01, 2027');
+  assert.equal(rollover.tarih,'01.12.2026');
+});
+
+test('Microsoft Power BI retains the confirmed company name without changing summary invoices', () => {
+  const result=context.y163Metadata(['Fatura Numarası: E03010M5VY', 'Fatura tarihi: 18.09.2026', 'MICROSOFT IRELAND OPERATIONS LIMITED footer'], 'Microsoft PowerBI_53535815000.pdf');
+  assert.equal(result.aciklama,'Microsoft Ireland Operations Limited - E03010M5VY');
+});
