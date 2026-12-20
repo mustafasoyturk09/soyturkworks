@@ -1482,9 +1482,11 @@ function yjAddSummaryRows(entry, index) {
     const input = document.createElement('input');
     input.type = 'text'; input.setAttribute('aria-label', label);
     upload.cells[cell].append(input);
+    if (key === 'tarih') fcWireDateMask(input);
     input.addEventListener('input', () => {
       const source = document.getElementById('lx-'+entry.id+'-'+key);
       if (source) {source.value = input.value; source.dispatchEvent(new Event('input',{bubbles:true}));}
+      else if (window._yjSetField) window._yjSetField(entry,key,input.value);
     });
   }
   const select = document.createElement('select');
@@ -1515,9 +1517,6 @@ function yjRefreshSummary(entry, issues) {
   [lx.belgeNo, lx.tarih, lx.aciklama, lx.kart].forEach((value,i) => {
     const field = upload.cells[i+1].firstElementChild;
     if (field) {
-      const keys = ['belgeNo','tarih','aciklama','kart'];
-      field.disabled = i !== 3 && !document.getElementById('lx-'+entry.id+'-'+keys[i]);
-      field.title = field.disabled ? 'Önce TL tutarını girin.' : '';
       if (field !== document.activeElement && field.value !== (value || '')) field.value = value || '';
     }
   });
@@ -2020,6 +2019,12 @@ function fcUpdateCompanyUI(){
     return issues;
   }
   function y108Wire(entry){var card=document.getElementById('lxcard-'+entry.id);if(card&&!card.dataset.y108Bound){card.dataset.y108Bound='1';for(var event of ['input','change','focusout'])card.addEventListener(event,function(){queueMicrotask(function(){y108Paint(entry);});});}y108Paint(entry);}
+  window._yjSetField=function(entry,key,value){
+    if(!['belgeNo','tarih','aciklama'].includes(key))return;
+    var lx=lxEnsure(entry);lx[key]=value;(lx.y163Manual||(lx.y163Manual={}))[key]=true;
+    if(key==='belgeNo'&&!lx.y163Manual.aciklama&&lx.firma)lx.aciklama=lx.firma+' - '+lx.belgeNo;
+    y108Paint(entry);y163ScheduleMatch();
+  };
   var y108Style=document.createElement('style');y108Style.textContent='#page-yevmiye .y108-invalid{background:#fff0ed!important;border-color:#c94036!important;box-shadow:0 0 0 1px #c9403622}#page-yevmiye .y108-field-error{display:block;color:#a62c25;font-size:11px;line-height:1.4;margin-top:4px}#page-yevmiye .y108-field-error[hidden]{display:none}';document.head.append(y108Style);
 
   function lxEnsure(entry){
