@@ -137,3 +137,14 @@ test('Microsoft Power BI retains the confirmed company name without changing sum
   const result=context.y163Metadata(['Fatura Numarası: E03010M5VY', 'Fatura tarihi: 18.09.2026', 'MICROSOFT IRELAND OPERATIONS LIMITED footer'], 'Microsoft PowerBI_53535815000.pdf');
   assert.equal(result.aciklama,'Microsoft Ireland Operations Limited - E03010M5VY');
 });
+
+test('1Password uses the last seven characters of its Invoice ID', () => {
+  const seller='AgileBits Inc. doing business as 1Password';
+  for (const line of ['Invoice ID: in_ABC1234567xyZ89', 'Invoice ID: in _ ABC1234567xyZ89']) {
+    const result=context.y163Metadata([seller, line, 'Bill to'], 'Password-invoice-2026-09-09.pdf');
+    assert.equal(result.belgeNo,'67xyZ89');
+    assert.equal(result.aciklama,'AgileBits Inc. - 67xyZ89');
+  }
+  const ambiguous=context.y163Metadata([seller,'Invoice ID: in_ABC1234567xyZ89','Invoice ID: in_DEF1234567xyZ90','Bill to'], 'Password.pdf');
+  assert.equal(ambiguous.belgeNo,'');
+});

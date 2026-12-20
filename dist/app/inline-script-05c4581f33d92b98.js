@@ -2131,12 +2131,25 @@ function fcUpdateCompanyUI(){
     else if (/\bCursor\b/i.test(vendor)) vendor='Cursor';
     else if (/\bFigma\b/i.test(vendor)) vendor='Figma, Inc.';
     else if (/\bOpenAI\b/i.test(vendor)) vendor='OpenAI OpCo, LLC';
+    else if (/\bAgileBits\s+Inc\.?/i.test(vendor)) vendor='AgileBits Inc.';
     else if (/\bMicrosoft\s+Ireland\s+Operations\b/i.test(vendor)) vendor=/Power\s*BI/i.test(name)?'Microsoft Ireland Operations Limited':'Microsoft Ireland Operations Limited Summary';
     else if (/\bMongoDB\b/i.test(vendor)) {
       vendor='MongoDB Limited';
       if(number.length>7) number=number.slice(-7);
     }
     if(!vendor&&/Microsoft[ _-]*Power\s*BI/i.test(name)&&/MICROSOFT\s+IRELAND\s+OPERATIONS\s+LIMITED/i.test(flat))vendor='Microsoft Ireland Operations Limited';
+    if(vendor==='AgileBits Inc.'){
+      var passwordIds=[];
+      lines.forEach(function(line,i){
+        var hit=/\bInvoice\s+ID\s*:?\s*/i.exec(line);
+        if(!hit)return;
+        var value=line.slice(hit.index+hit[0].length).trim()||String(lines[i+1]||'').trim();
+        var m=value.match(/^in\s*_\s*([A-Za-z0-9]{7,})\b/);
+        if(m)passwordIds.push(m[1]);
+      });
+      passwordIds=Array.from(new Set(passwordIds));
+      number=passwordIds.length===1?passwordIds[0].slice(-7):'';
+    }
     if(/\bNotion Labs\b/i.test(vendor)){
       var notionIds=[];
       lines.forEach(function(line,i){
