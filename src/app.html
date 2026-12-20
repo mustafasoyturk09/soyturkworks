@@ -4695,11 +4695,21 @@ function fcUpdateCompanyUI(){
       }
     }
     // A known supplier name at the start of the filename can identify an otherwise unknown seller.
-    if(!vendor && /^(?:Anthropic|DigitalOcean|Cloudflare|OpenAI|MongoDB)$/i.test(parts.vendor)) vendor=parts.vendor;
+    if(!vendor && /^(?:Anthropic|DigitalOcean|Cloudflare|OpenAI|MongoDB|Chatbase|Cursor|Figma)$/i.test(parts.vendor)) vendor=parts.vendor;
+    if(!vendor){
+      var sellerLines=lines.slice(0,lines.findIndex(function(line){return /\b(?:Bill\s+to|Ship\s+to|Sold\s+to)\b/i.test(line);})<0?Math.min(lines.length,16):lines.findIndex(function(line){return /\b(?:Bill\s+to|Ship\s+to|Sold\s+to)\b/i.test(line);}));
+      vendor=sellerLines.find(function(line){return /^\s*(?:Chatbase|Cursor)\s*$/i.test(line);})||'';
+    }
+    // Keep the seller's legal name through its company suffix when extra text follows it.
+    var legalName=vendor.match(/^(.+?\b(?:LLC|L\.L\.C\.|Inc\.?|Ltd\.?|Limited|PBC\.?|GmbH|Corporation|Corp\.?|B\.V\.|S\.A\.))(?=\s|$|,)/i);
+    if(legalName) vendor=legalName[1];
     // Confirmed supplier display names apply only when the seller was identified.
     if (/\bAnthropic\b/i.test(vendor)) vendor='Anthropic, PBC';
     else if (/\bDigitalOcean\b/i.test(vendor)) vendor='DigitalOcean LLC';
     else if (/\bCloudflare\b/i.test(vendor)) vendor='Cloudflare, Inc.';
+    else if (/\bChatbase\b/i.test(vendor)) vendor='Chatbase';
+    else if (/\bCursor\b/i.test(vendor)) vendor='Cursor';
+    else if (/\bFigma\b/i.test(vendor)) vendor='Figma, Inc.';
     else if (/\bOpenAI\b/i.test(vendor)) vendor='OpenAI OpCo, LLC';
     else if (/\bMicrosoft\s+Ireland\s+Operations\b/i.test(vendor)) vendor='Microsoft Ireland Operations Limited Summary';
     else if (/\bMongoDB\b/i.test(vendor)) {

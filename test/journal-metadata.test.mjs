@@ -36,6 +36,7 @@ test('a conflicting full PDF invoice number is not replaced by the filename', ()
 test('confirmed suppliers use the displayed invoice number in the description', () => {
   const cases = [
     ['Cloudflare, Inc.', 'IN-85206531', 'Cloudflare, Inc.'],
+    ['Figma, Inc.', 'BDBB3C49-0044', 'Figma, Inc.'],
     ['DigitalOcean LLC', '556932869', 'DigitalOcean LLC'],
     ['Microsoft Ireland Operations Limited', 'G189653620', 'Microsoft Ireland Operations Limited Summary'],
     ['MongoDB Limited', '12345678b332e14', 'MongoDB Limited', 'b332e14'],
@@ -47,6 +48,20 @@ test('confirmed suppliers use the displayed invoice number in the description', 
     assert.equal(result.tarih, '01.10.2026');
     assert.equal(result.aciklama, display+' - '+expected);
   }
+});
+
+test('Chatbase and Cursor names from seller or filename use the same description format', () => {
+  for (const [seller, number] of [['Chatbase','QK4SCUDO-0024'], ['Cursor','1BALXNFZ-0007']]) {
+    for (const [lines, filename] of [[[seller, 'Invoice number '+number, 'Bill to'], 'Invoice.pdf'], [['Invoice number '+number], seller+'_Invoice-'+number+'.pdf']]) {
+      const result = context.y163Metadata(lines, filename);
+      assert.equal(result.aciklama, seller+' - '+number);
+    }
+  }
+});
+
+test('unlisted seller name ends at its legal suffix', () => {
+  const result = context.y163Metadata(['Example Company Inc. Address here', 'Invoice number ABC-1234', 'Bill to'], 'Invoice.pdf');
+  assert.equal(result.aciklama, 'Example Company Inc. - ABC-1234');
 });
 
 test('known supplier in filename fills a missing seller without changing the number', () => {
