@@ -9,6 +9,10 @@ const end = html.indexOf('  var y163ReadQueue=', start);
 assert.ok(start >= 0 && end > start);
 const context = vm.createContext({fcIsValidTRDate: value => /^\d{2}\.\d{2}\.\d{4}$/.test(value)});
 vm.runInContext(html.slice(start,end), context);
+const suggestStart = html.indexOf('  function lxSuggestAciklama(lx){', end);
+const suggestEnd = html.indexOf('  // ---- SATIN ALMA XML', suggestStart);
+assert.ok(suggestStart >= 0 && suggestEnd > suggestStart);
+vm.runInContext(html.slice(suggestStart, suggestEnd), context);
 
 test('PDF glyph separators preserve invoice numbers and the seller beside Bill to', () => {
   const items = [
@@ -77,5 +81,14 @@ test('Cloudflare filenames with Inc and copy numbers keep each PDF invoice and d
     assert.equal(result.aciklama, 'Cloudflare, Inc. - '+number);
   }
   assert.equal(context.y163Metadata(['Invoice number ABC-1234'], 'Cloudflare Partner Inc.pdf').firma, '');
+});
+
+test('a manually cleared or edited description is not replaced by the automatic suggestion', () => {
+  const lx = {firma:'Cloudflare, Inc.', belgeNo:'IN-80113101', aciklama:'', y163Manual:{aciklama:true}};
+  assert.equal(context.lxSuggestAciklama(lx), '');
+  lx.aciklama = 'Elle yazılan açıklama';
+  assert.equal(context.lxSuggestAciklama(lx), 'Elle yazılan açıklama');
+  lx.y163Manual.aciklama = false;
+  assert.equal(context.lxSuggestAciklama(lx), 'Cloudflare, Inc. - IN-80113101');
 });
 

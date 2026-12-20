@@ -2164,6 +2164,7 @@ function fcUpdateCompanyUI(){
   }
 
   function lxSuggestAciklama(lx){
+    if(lx.y163Manual && lx.y163Manual.aciklama) return lx.aciklama || '';
     if(lx.firma && lx.belgeNo) return lx.firma + ' - ' + lx.belgeNo;
     return lx.aciklama || '';
   }
