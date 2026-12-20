@@ -148,3 +148,15 @@ test('1Password uses the last seven characters of its Invoice ID', () => {
   const ambiguous=context.y163Metadata([seller,'Invoice ID: in_ABC1234567xyZ89','Invoice ID: in_DEF1234567xyZ90','Bill to'], 'Password.pdf');
   assert.equal(ambiguous.belgeNo,'');
 });
+
+test('1Password reads the unlabeled invoice date directly below Invoice ID', () => {
+  const seller='AgileBits Inc. doing business as 1Password';
+  for (const idLines of [['Invoice ID: in_ABC1234567xyZ89'], ['Invoice ID:', 'in_ABC1234567xyZ89']]) {
+    const result=context.y163Metadata([seller,...idLines,'September 18, 2026','Description Price','Next invoice date October 18, 2026'], 'Password-invoice-2026-10-01.pdf');
+    assert.equal(result.tarih,'18.09.2026');
+    assert.equal(result.belgeNo,'67xyZ89');
+    assert.equal(result.aciklama,'AgileBits Inc. - 67xyZ89');
+  }
+  const missing=context.y163Metadata([seller,'Invoice ID: in_ABC1234567xyZ89','Description Price','September 18, 2026'], 'Password.pdf');
+  assert.equal(missing.tarih,'');
+});
