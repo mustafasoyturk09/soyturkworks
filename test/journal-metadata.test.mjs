@@ -69,3 +69,13 @@ test('known supplier in filename fills a missing seller without changing the num
   assert.equal(result.aciklama, 'Anthropic, PBC - 5COVPCLS-0056');
 });
 
+test('Cloudflare filenames with Inc and copy numbers keep each PDF invoice and date', () => {
+  for (const [filename, number] of [['Cloudflare Inc - 1.254,28 TL.pdf', 'IN-80113101'], ['Cloudflare Inc1 - 1.254,28 TL.pdf', 'IN-80112305'], ['Cloudflare Inc2 - 1.254,28 TL.pdf', 'IN-80114492']]) {
+    const result = context.y163Metadata(['Invoice number '+number, 'Invoice date 20.09.2026'], filename);
+    assert.equal(result.belgeNo, number);
+    assert.equal(result.tarih, '20.09.2026');
+    assert.equal(result.aciklama, 'Cloudflare, Inc. - '+number);
+  }
+  assert.equal(context.y163Metadata(['Invoice number ABC-1234'], 'Cloudflare Partner Inc.pdf').firma, '');
+});
+

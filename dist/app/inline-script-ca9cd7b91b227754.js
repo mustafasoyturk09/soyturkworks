@@ -2110,6 +2110,7 @@ function fcUpdateCompanyUI(){
     }
     // A known supplier name at the start of the filename can identify an otherwise unknown seller.
     if(!vendor && /^(?:Anthropic|DigitalOcean|Cloudflare|OpenAI|MongoDB|Chatbase|Cursor|Figma)$/i.test(parts.vendor)) vendor=parts.vendor;
+    if(!vendor && /^Cloudflare\s*,?\s*Inc\.?\s*\d*$/i.test(parts.vendor)) vendor='Cloudflare, Inc.';
     if(!vendor){
       var sellerLines=lines.slice(0,lines.findIndex(function(line){return /\b(?:Bill\s+to|Ship\s+to|Sold\s+to)\b/i.test(line);})<0?Math.min(lines.length,16):lines.findIndex(function(line){return /\b(?:Bill\s+to|Ship\s+to|Sold\s+to)\b/i.test(line);}));
       vendor=sellerLines.find(function(line){return /^\s*(?:Chatbase|Cursor)\s*$/i.test(line);})||'';
