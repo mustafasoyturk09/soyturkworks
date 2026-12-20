@@ -2108,6 +2108,16 @@ function fcUpdateCompanyUI(){
         if(upper.length===1)vendor=upper[0];
       }
     }
+    // Confirmed supplier display names apply only when the seller was identified.
+    if (/\bAnthropic\b/i.test(vendor)) vendor='Anthropic, PBC';
+    else if (/\bDigitalOcean\b/i.test(vendor)) vendor='DigitalOcean LLC';
+    else if (/\bCloudflare\b/i.test(vendor)) vendor='Cloudflare, Inc.';
+    else if (/\bOpenAI\b/i.test(vendor)) vendor='OpenAI OpCo, LLC';
+    else if (/\bMicrosoft\s+Ireland\s+Operations\b/i.test(vendor)) vendor='Microsoft Ireland Operations Limited Summary';
+    else if (/\bMongoDB\b/i.test(vendor)) {
+      vendor='MongoDB Limited';
+      if(number.length>7) number=number.slice(-7);
+    }
     return {belgeNo:number,tarih:date,firma:vendor,aciklama:vendor&&number?vendor+' - '+number:''};
   }
   var y163ReadQueue=[],y163ReadActive=0;

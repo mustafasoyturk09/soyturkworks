@@ -33,3 +33,19 @@ test('a conflicting full PDF invoice number is not replaced by the filename', ()
   assert.equal(result.aciklama, 'Example GmbH - ABC-1234');
 });
 
+test('confirmed suppliers use the displayed invoice number in the description', () => {
+  const cases = [
+    ['Cloudflare, Inc.', 'IN-85206531', 'Cloudflare, Inc.'],
+    ['DigitalOcean LLC', '556932869', 'DigitalOcean LLC'],
+    ['Microsoft Ireland Operations Limited', 'G189653620', 'Microsoft Ireland Operations Limited Summary'],
+    ['MongoDB Limited', '12345678b332e14', 'MongoDB Limited', 'b332e14'],
+    ['OpenAI OpCo, LLC', 'RQUEVUGU-0072', 'OpenAI OpCo, LLC'],
+  ];
+  for (const [seller, number, display, expected = number] of cases) {
+    const result = context.y163Metadata([seller, 'Invoice number '+number, 'Invoice date 01.10.2026', 'Bill to'], 'Invoice.pdf');
+    assert.equal(result.belgeNo, expected);
+    assert.equal(result.tarih, '01.10.2026');
+    assert.equal(result.aciklama, display+' - '+expected);
+  }
+});
+
