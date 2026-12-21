@@ -7,8 +7,8 @@
 <title>Gelen E-Fatura İzibiz · Soyturk Works</title>
 <link rel="icon" href="/favicon.ico?v=3"><link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/assets/vendor/fonts.css"><link rel="stylesheet" href="/automation/style.css?v=telegram-228"><link rel="stylesheet" href="/automation/redesign.css?v=folder-223">
-<script defer src="/automation/app.js?v=telegram-228"></script>
+<link rel="stylesheet" href="/assets/vendor/fonts.css"><link rel="stylesheet" href="/automation/style.css?v=telegram-228"><link rel="stylesheet" href="/automation/redesign.css?v=connection-229">
+<script defer src="/automation/app.js?v=connection-229"></script>
 <link rel="stylesheet" href="/app/clear-controls.css?v=3"><script src="/app/clear-controls.js?v=1"></script></head>
 <body>
 <aside class="rail">
@@ -51,6 +51,16 @@
 </div>
 <nav class="bottom-nav" aria-label="Mobil fatura takip menüsü"></nav>
 <dialog id="folderDialog" class="folder-dialog"><div class="dialog-heading"><span class="folder-icon" id="dialogFolderIcon"></span><button type="button" id="backToFolders" class="text-button">← Önceki Sayfa</button><button id="closeFolder" class="icon-button" aria-label="Klasörü kapat">×</button></div><div id="folderContent"></div></dialog>
+<dialog id="connectionDialog" class="iz-connection-dialog" aria-labelledby="connectionTitle">
+<form id="connectionForm">
+<div class="dialog-heading"><h2 id="connectionTitle">İzibiz bağlantısı</h2><button type="button" id="closeConnection" class="icon-button" aria-label="Bağlantı ayarlarını kapat">×</button></div>
+<p>Bu firmanın güncel İzibiz giriş bilgilerini girin. Bağlantı doğrulandıktan sonra firma kontrolü yeniden başlar.</p>
+<label for="connectionUsername">Kullanıcı adı</label><input id="connectionUsername" name="username" autocomplete="username" maxlength="200" required>
+<label for="connectionPassword">Güncel parola</label><input id="connectionPassword" name="password" type="password" autocomplete="current-password" maxlength="500" required>
+<label for="connectionIdentifier">Firmanın VKN / TCKN bilgisi</label><input id="connectionIdentifier" name="identifier" inputmode="numeric" pattern="[0-9]{10,11}" maxlength="11" required>
+<p id="connectionError" class="health error" role="status" hidden></p>
+<button id="saveConnection" class="primary-button" type="submit">Bağlantıyı doğrula ve kaydet</button>
+</form></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

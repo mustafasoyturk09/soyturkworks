@@ -13,6 +13,7 @@ const company=companyContext.id,base='/workspace/'+company+'/takip/';
 if(!window.SW_EMBEDDED&&window.top===window){const target=new URLSearchParams({module:'takip'});for(const name of ['view','month'])if(params.has(name))target.set(name,params.get(name));location.replace('/workspace/'+company+'/?'+target);return;}
 let state={companies:[],events:[]},view=params.get('view')||'overview',status='all',month=/^\d{4}-(0[1-9]|1[0-2])$/.test(params.get('month')||'')?params.get('month'):localMonth(),query='',rows=[],offset=0,more=false,selected=new Map(),currentFolder=null,devices=[],pushId=null,loading=false,noticeTimer,toastTimer,searchTimer;
 let undoEntries=[],undoMessage='',marking=false,selectingAll=false;
+let connecting=false;
 let invoiceFilterCache=null;
 let previewAuto=true,previewId=null,previewRequest=0,previewDocument=null,previewTask=null,previewPage=1,previewFetch=null,pdfLoaderPromise=null,previewZoom=1,previewRenderSeq=0,previewPan=false,previewDrag=null;
 let monthSpotlight=false,folderPageRequest=0,archiveIndex=true,periodChooserOpen=false,eventPeriod='all',archiveFilter='all',archiveSearch='',preferenceRequest=0;
@@ -141,7 +142,7 @@ function renderDashboard(){
   const bars=days.map((counts,i)=>'<div class="iz-activity-day" title="'+String(i+1).padStart(2,'0')+' · '+escape(monthName(previous))+': '+counts[0]+' kontrol; '+escape(monthName(current))+': '+counts[1]+' kontrol"><span style="height:'+Math.round(counts[0]/max*100)+'%"></span><span style="height:'+Math.round(counts[1]/max*100)+'%"></span></div>').join('');
   const chart='<div class="iz-activity-legend"><span>'+escape(monthName(previous))+'</span><span>'+escape(monthName(current))+'</span></div><div class="iz-activity-bars" role="img" aria-label="Son iki ayın günlere göre kontrol sayıları">'+bars+'</div><div class="iz-activity-axis"><span>01</span><span>08</span><span>15</span><span>23</span><span>31</span></div><p>'+(periodHistory.length?'Günlere göre kontrol sayısı.':'Bu dönemde henüz kontrol kaydı yok.')+'</p>';
   const historyRows=periodHistory.slice(0,20).map(h=>'<div class="iz-history-row"><span>'+escape(datetime(h.at))+'</span><span>İzibiz kontrolü</span><span class="iz-control-status '+(h.success?'success':'error')+'">'+(h.success?'Başarılı':'Başarısız')+'</span><span>'+(Number.isFinite(h.fresh)?h.fresh:'—')+'</span><span>'+(Number.isFinite(h.duration)?(h.duration/1000).toLocaleString('tr-TR',{maximumFractionDigits:1})+' sn':'—')+'</span></div>').join('');
-  $('dashboardContent').innerHTML='<div class="iz-control-grid"><section class="iz-panel"><h3>'+icon('notifications')+' Otomatik Takip</h3><strong class="iz-big '+(enabled?'success':'')+'">'+(enabled?'Aktif':'Pasif')+'</strong><p>'+(!c.connected?'İzibiz bağlantısı gerekli.':enabled?'Hafta içi otomatik kontrol açık.':'Otomatik kontrol kapalı.')+'</p><button class="secondary-button" data-toggle="'+company+'" data-enabled="'+!c.settings?.enabled+'" '+(!c.connected?'disabled':'')+'>'+(c.settings?.enabled?'Takibi durdur':'Takibi aç')+'</button></section><section class="iz-panel"><h3>'+icon('clock')+' Kontrol Saatleri</h3><p>Hafta içi · Türkiye saati</p><div class="iz-hours">'+checks.map(h=>'<span>'+h+'</span>').join('')+'</div></section><section class="iz-panel"><h3>'+icon('clock')+' Son Kontrol</h3><strong class="iz-big">'+(last?escape(time(last)):'—')+'</strong><p>'+(last?escape(date(last)):'Kayıt yok')+'</p><small>'+escape(result)+'</small></section><section class="iz-panel"><h3>'+icon('clock')+' Sonraki Kontrol</h3><strong class="iz-big">'+(enabled&&next?escape(time(next)):'—')+'</strong><p>'+(enabled&&next?escape(date(next)):'Kapalı')+'</p></section></div><div class="iz-control-middle"><section class="iz-panel"><h3>Çekim İstatistikleri <small>(Son 2 Ay)</small></h3>'+stats+'</section><section class="iz-panel"><h3>Dönemsel Çekim Aktivitesi</h3>'+chart+'</section></div><section class="iz-panel iz-control-history"><h3>Son Kontrol Geçmişi</h3><div class="iz-history-head"><span>Tarih ve saat</span><span>İşlem</span><span>Durum</span><span>Yeni fatura</span><span>Süre</span></div>'+(historyRows||'<p>Henüz kontrol kaydı yok.</p>')+(c.status?.error?'<p class="health error">'+escape(c.status.error)+'</p>':'')+'</section>';
+  $('dashboardContent').innerHTML='<div class="iz-control-grid"><section class="iz-panel"><h3>'+icon('notifications')+' Otomatik Takip</h3><strong class="iz-big '+(enabled?'success':'')+'">'+(enabled?'Aktif':'Pasif')+'</strong><p>'+(!c.connected?'İzibiz bağlantısı gerekli.':enabled?'Hafta içi otomatik kontrol açık.':'Otomatik kontrol kapalı.')+'</p><button class="secondary-button" data-toggle="'+company+'" data-enabled="'+!c.settings?.enabled+'" '+(!c.connected?'disabled':'')+'>'+(c.settings?.enabled?'Takibi durdur':'Takibi aç')+'</button><button class="secondary-button" data-connection>'+ (c.connected?'İzibiz bağlantısını güncelle':'İzibiz bağlantısını kur')+'</button></section><section class="iz-panel"><h3>'+icon('clock')+' Kontrol Saatleri</h3><p>Hafta içi · Türkiye saati</p><div class="iz-hours">'+checks.map(h=>'<span>'+h+'</span>').join('')+'</div></section><section class="iz-panel"><h3>'+icon('clock')+' Son Kontrol</h3><strong class="iz-big">'+(last?escape(time(last)):'—')+'</strong><p>'+(last?escape(date(last)):'Kayıt yok')+'</p><small>'+escape(result)+'</small></section><section class="iz-panel"><h3>'+icon('clock')+' Sonraki Kontrol</h3><strong class="iz-big">'+(enabled&&next?escape(time(next)):'—')+'</strong><p>'+(enabled&&next?escape(date(next)):'Kapalı')+'</p></section></div><div class="iz-control-middle"><section class="iz-panel"><h3>Çekim İstatistikleri <small>(Son 2 Ay)</small></h3>'+stats+'</section><section class="iz-panel"><h3>Dönemsel Çekim Aktivitesi</h3>'+chart+'</section></div><section class="iz-panel iz-control-history"><h3>Son Kontrol Geçmişi</h3><div class="iz-history-head"><span>Tarih ve saat</span><span>İşlem</span><span>Durum</span><span>Yeni fatura</span><span>Süre</span></div>'+(historyRows||'<p>Henüz kontrol kaydı yok.</p>')+(c.status?.error?'<p class="health error">'+escape(c.status.error)+'</p>':'')+'</section>';
 }
 async function refresh(force=false){
   if(resetting&&!force||loading&&!force||selectingAll&&!force)return;const request=++refreshRequest;loading=true;
@@ -335,8 +336,31 @@ async function resetAll(){
   resetting=true;++invoiceRequest;++folderRequest;++refreshRequest;loading=false;clearTimeout(typeRefreshTimer);selected.clear();updateButtons();
   try{await api(apiURL(company,'clear-all'),{confirm:true});undoEntries=[];renderUndo();month=localMonth();periodPinned=false;status='all';query='';$('searchInput').value='';view='invoices';if($('folderDialog').open)$('folderDialog').close();toast(companyContext.name+' temizlendi. Tüm Firmaları Güncelle’ye bir kez basman yeterli.');await refresh(true);window.SWClearDone?.('clearAllButton');}catch(e){notice(e.message);}finally{resetting=false;updateButtons();}
 }
+async function openConnection(){
+  const saved=await api('/api/izibiz/'+company+'/status');
+  $('connectionForm').reset();$('connectionIdentifier').value=saved.identifier||'';
+  $('connectionTitle').textContent=companyContext.name+' · İzibiz bağlantısı';$('connectionError').hidden=true;
+  $('connectionDialog').showModal();$('connectionUsername').focus();
+}
+async function saveConnection(e){
+  e.preventDefault();if(connecting)return;connecting=true;$('saveConnection').disabled=true;$('closeConnection').disabled=true;$('connectionError').hidden=true;
+  try{
+    await api('/api/izibiz/'+company+'/connect',{username:$('connectionUsername').value.trim(),password:$('connectionPassword').value,identifier:$('connectionIdentifier').value.trim()});
+    $('connectionForm').reset();$('connectionDialog').close();toast(companyContext.name+' İzibiz bağlantısı güncellendi.');
+    try{await api(apiURL(company,'scan'),{});toast(companyContext.name+' bağlantısı doğrulandı; fatura kontrolü başladı.');}catch(error){notice('Bağlantı kaydedildi. '+error.message);}
+    await refresh(true);
+  }catch(error){
+    $('connectionPassword').value='';
+    if($('connectionDialog').open){$('connectionError').textContent=error.message;$('connectionError').hidden=false;}else notice(error.message);
+  }finally{connecting=false;$('saveConnection').disabled=false;$('closeConnection').disabled=false;}
+}
+$('connectionForm').onsubmit=saveConnection;
+$('closeConnection').onclick=()=>{if(!connecting)$('connectionDialog').close();};
+$('connectionDialog').addEventListener('cancel',e=>{if(connecting)e.preventDefault();});
+$('connectionDialog').addEventListener('close',()=>{$('connectionForm').reset();});
 async function handleNavigation(e){
   const go=e.target.closest('[data-go-view]'),filter=e.target.closest('[data-invoice-filter]'),toggle=e.target.closest('[data-toggle]');
+  const connection=e.target.closest('[data-connection]');if(connection)await busy(connection,openConnection);
   if(go)await changeView(go.dataset.goView);
   if(filter){status=filter.dataset.invoiceFilter;query='';$('searchInput').value='';await changeView('invoices');}
   if(toggle)await busy(toggle,async()=>{await api(apiURL(company,'settings'),{enabled:toggle.dataset.enabled==='true'});await refresh(true);});
