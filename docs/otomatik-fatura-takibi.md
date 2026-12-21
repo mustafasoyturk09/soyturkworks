@@ -248,9 +248,11 @@ Kimlik doğrulama testi arşiv/API/manifest/service worker erişimlerini de sın
 
 Bildirim geçmişinde seçili kayıtlar veya tüm firmaların geçmişi silinebilir.
 Silme, olay kimliğini koruyan bir gizleme işlemidir; bekleyen gönderimi,
-telefon aboneliğini ve fatura kayıtlarını değiştirmez. Yeni fatura bulunmayan
-başarılı kontrolde sonuç yine gönderilir. 4 Kasım güncellemesiyle başlık
-“N İşlenmemiş Fatura” olur; toplam sıfırsa “İşlenmemiş Fatura Yok” yazılır.
+telefon aboneliğini ve fatura kayıtlarını değiştirmez. Başarılı bildirimde firma adı, “Yeni Gelen” satırındaki aylık adetler ve son
+kontrol zamanı gösterilir. Telegram başlığında adet tekrarlanmaz. Hatalı,
+bağlantısız veya devam eden kontroller için bildirim gönderilmez; bu durumlar
+uygulama durumunda ve kontrol kayıtlarında korunur. Önceden kuyruğa alınmış
+kontrol uyarıları da gönderilmeden düşürülür.
 
 Excel şablonu sürüm 2: referans sütun genişlikleri, orta kalınlıkta çerçeve,
 ortalı birleşik başlık ve firma adı uzunluğuna göre en fazla 47 punto kullanır.

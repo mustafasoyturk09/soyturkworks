@@ -6,7 +6,7 @@ import {InvoiceArchive,nextCheck} from './automation.mjs';
 import {InvoiceCycles} from './invoice-cycles.mjs';
 import {automationHealth} from './automation-health.mjs';
 import {ExpenseStore} from './expenses.mjs';
-import {statusNotifications,notificationSections,returnNotifications} from './notification-format.mjs';
+import {statusNotifications,notificationSections,returnNotifications,telegramStatusText} from './notification-format.mjs';
 import {pushAPI,enqueueNotification,flushNotifications,notificationHistory,clearNotificationHistory} from './push.mjs';
 import {telegramSetup,flushTelegram} from './telegram.mjs';
 import {generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse} from '@simplewebauthn/server';
@@ -410,8 +410,9 @@ export class AuthStore extends DurableObject {
         const company=(await this.companies()).find(c=>c.id===event.company&&c.active&&!c.deleted);if(!company)return null;
         const response=await this.companyArchive(company.id,'notification-summary','GET');if(!response.ok)throw Error('Firma özeti alınamadı');
         const summary=await response.json(),now=Date.now();
+        if(summary.error||summary.running)return null;
         if(event.kind==='return'){const alert=returnNotifications(company,summary.returnMonthly,'fresh',now,summary.returnSeparated)[0];return alert?(alert.telegramText||alert.title+'\n'+alert.body):null;}
-        if(event.kind==='company-result'||event.kind==='status'){const {pending}=notificationSections(summary,now);if(!pending&&!summary.error)return null;const alert=statusNotifications(company,summary,'fresh',now)[0];return company.name+' · '+(summary.error?'Kontrol Uyarısı':pending+' İşlenmemiş Fatura')+'\n'+alert.body;}
+        if(event.kind==='company-result'||event.kind==='status')return telegramStatusText(company,summary,now);
         return null;
       });
       const remaining=await this.storage.list({prefix:'push:outbox:'});

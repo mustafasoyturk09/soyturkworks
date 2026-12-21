@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {InvoiceCycles} from '../server/invoice-cycles.mjs';
-import {allNotificationMonthCounts,statusNotifications,notificationMonthCounts,notificationSections,returnMonthCounts,separateReturnMonthCounts,returnNotifications} from '../server/notification-format.mjs';
+import {allNotificationMonthCounts,statusNotifications,notificationMonthCounts,notificationSections,returnMonthCounts,separateReturnMonthCounts,returnNotifications,telegramStatusText} from '../server/notification-format.mjs';
 
 function fixture(){
   const data=new Map();let queue=Promise.resolve(),now=Date.parse('2026-11-03T06:00:00Z');
@@ -25,11 +25,11 @@ test('Every connected company starts from one manual request; disabled tracking 
 test('A fast company notifies immediately, zero arrivals notify too, and late results survive the old eight minute deadline',async()=>{
   const f=fixture(),{id}=await f.cycles.begin();
   await f.cycles.record({cycleId:id,company:'PUSULA',fresh:0,allMonthly:[{month:'2026-10',count:22},{month:'2026-11',count:2}]});
-  let events=await f.events();assert.equal(events.length,1);assert.match(events[0].body,/Ekim 22 Adet · Kasım 2 Adet/);assert.match(events[0].title,/24 Yeni Gelen/);
+  let events=await f.events();assert.equal(events.length,1);assert.match(events[0].body,/Ekim 22 Adet · Kasım 2 Adet/);assert.equal(events[0].title,'PUSULA');
   f.advance(9*60000);await f.cycles.maintain();assert(await f.storage.get('push:cycle:'+id));
-  assert.equal((await f.events()).filter(e=>/Kontrol Sürüyor/.test(e.title)).length,4);
+  assert.equal((await f.events()).filter(e=>/Kontrol Sürüyor/.test(e.title)).length,0);
   await f.cycles.record({cycleId:id,company:'COMED',fresh:3,monthly:[{month:'2026-11',count:3}]});
-  events=await f.events();assert(events.some(e=>e.company==='COMED'&&/3 Yeni Gelen/.test(e.title)));
+  events=await f.events();assert(events.some(e=>e.company==='COMED'&&/Kasım 3 Adet/.test(e.body)));
   const count=events.length;await f.cycles.record({cycleId:id,company:'COMED',fresh:3});assert.equal((await f.events()).length,count);
 });
 test('Duplicate scheduled trigger never erases earlier company results or sends them again',async()=>{
@@ -42,7 +42,7 @@ test('A disconnected, disabled or failed company cannot conceal another company 
   const f=fixture();await f.storage.put('automation:all-firms-v2',true);f.disconnected.add('COMED');f.disabled.add('KIB');f.failed.add('DIJITAL_GARAJ');
   const result=await f.cycles.begin();assert.equal(result.results.find(r=>r.id==='COMED').status,'not-connected');assert.equal(result.results.find(r=>r.id==='DIJITAL_GARAJ').status,'error');
   await f.cycles.record({cycleId:result.id,company:'PUSULA',fresh:5});
-  let events=await f.events();assert(events.some(e=>e.company==='COMED'&&e.body.includes('bağlantısı yok')));assert(events.some(e=>e.company==='KIB'&&e.body.includes('takip kapalı')));assert(events.some(e=>e.company==='PUSULA'));
+  let events=await f.events();assert(!events.some(e=>e.company==='COMED'||e.company==='KIB'));assert((await f.storage.get('push:cycle:'+result.id)).results.COMED.error);assert(events.some(e=>e.company==='PUSULA'));
   f.failed.clear();f.advance(60000);await f.cycles.maintain();assert(f.calls.filter(c=>c.id==='DIJITAL_GARAJ').length>=2);
   await f.cycles.record({cycleId:result.id,company:'DIJITAL_GARAJ',fresh:0});assert((await f.events()).some(e=>e.company==='DIJITAL_GARAJ'));
 });
@@ -74,7 +74,7 @@ test('All five companies repeat outstanding totals without a new arrival, with d
   const events=await f.events();assert.equal(events.length,10);assert.equal(new Set(events.map(e=>e.tag)).size,10);
   for(const company of ids){
     const pair=events.filter(e=>e.company===company);assert.equal(pair.length,2);
-    for(const event of pair){assert.match(event.title,/7 Yeni Gelen/);assert.match(event.body,/Ekim 3 Adet · Kasım 4 Adet/);assert.doesNotMatch(event.body,/Eylül|Önceki aylardan/);}
+    for(const event of pair){assert.equal(event.title,company);assert.match(event.body,/Ekim 3 Adet · Kasım 4 Adet/);assert.doesNotMatch(event.body,/Eylül|Önceki aylardan/);}
   }
 });
 
@@ -133,4 +133,23 @@ test('Return alerts exclude processed items and months outside the 17th window',
  const months=returnMonthCounts(rows),separated=separateReturnMonthCounts(rows);
  let alerts=returnNotifications(company,months,'test',Date.parse('2026-12-17T12:00:00Z'),separated);assert.equal(alerts.length,1);assert.doesNotMatch(alerts[0].telegramText,/Ekim/);assert.match(alerts[0].telegramText,/Kasım 2026 1 Adet/);assert.match(alerts[0].telegramText,/Aralık 2026 1 Adet/);
  alerts=returnNotifications(company,months,'test',Date.parse('2026-12-18T12:00:00Z'),separated);assert.equal(alerts.length,1);assert.doesNotMatch(alerts[0].telegramText,/Kasım/);assert.match(alerts[0].telegramText,/Aralık 2026 1 Adet/);
+});
+
+
+test('Telegram invoice summary has no duplicate count and excludes failed or running checks',()=>{
+ const company={id:'KIB',name:'Kendine İyi Bak'},now=Date.parse('2026-12-21T06:00:00Z');
+ const summary={allMonthly:[{month:'2026-12',count:3}],lastFinished:now};
+ const text=telegramStatusText(company,summary,now);
+ assert.equal(text,'Kendine İyi Bak\nYeni Gelen: Aralık 3 Adet\nSon kontrol: 21/12 09:00');
+ assert.doesNotMatch(text,/İşlenmemiş|Kontrol Uyarısı/);
+ assert.equal(telegramStatusText(company,{...summary,error:'connection failed'},now),null);
+ assert.equal(telegramStatusText(company,{...summary,running:true},now),null);
+ assert.deepEqual(statusNotifications(company,{...summary,error:'connection failed'},'bad',now),[]);
+});
+
+test('A failed cycle preserves its error for diagnostics without queuing alerts',async()=>{
+ const f=fixture(),{id}=await f.cycles.begin();
+ await f.cycles.record({cycleId:id,company:'PUSULA',error:'connection failed',monthly:[{month:'2026-11',count:3}]});
+ assert.equal((await f.events()).length,0);
+ assert.equal((await f.storage.get('push:cycle:'+id)).results.PUSULA.error,'connection failed');
 });

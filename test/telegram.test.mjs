@@ -61,3 +61,14 @@ test('Queued Telegram messages refresh against current records, drop processed r
  await enqueueNotification(db,{id:'retry',company:'PUSULA',kind:'company-result',title:'Old',body:'5 Adet',created:Date.now()});
  await flushTelegram(db,key,1,fetcher,async()=>{throw Error('summary unavailable');});assert.equal((await db.get('telegram:outbox:retry')).attempts,1);assert.equal(sent.length,1);
 });
+
+
+test('Control warnings are discarded at enqueue and legacy queued warnings are not sent',async()=>{
+ const db=storage();await db.put('telegram:config',{revision:1});
+ await enqueueNotification(db,{id:'error',kind:'company-result',category:'error',title:'Pusula · Kontrol Uyarısı'});
+ await enqueueTelegram(db,{id:'waiting',kind:'company-result',title:'Pusula · Kontrol Sürüyor'});
+ assert.equal((await db.list({prefix:'telegram:outbox:'})).size,0);
+ await db.put('telegram:outbox:legacy',{event:{id:'legacy',kind:'company-result',category:'error'},revision:1,attempts:0});
+ let sends=0;await flushTelegram(db,'unused',1,async()=>{sends++;throw Error('must not send');});
+ assert.equal(sends,0);assert.equal((await db.list({prefix:'telegram:outbox:'})).size,0);
+});

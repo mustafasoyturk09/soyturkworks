@@ -461,7 +461,7 @@ test('Notification preferences are company scoped, validated and stop both new a
  await enqueueNotification(db,{id:'error-still-enabled',company:'PUSULA',kind:'error',created:Date.now()});
  assert.equal(await db.get('push:event:disabled'),undefined);let sent=0;
  await flushNotifications(db,'https://soyturkworks.com','current',async()=>{sent++;return new Response('',{status:201});});
- assert.equal(sent,2);assert.equal((await db.get('push:event:before-disable')).deliveries.one.status,'disabled');
+ assert.equal(sent,1);assert.equal(await db.get('push:event:error-still-enabled'),undefined);assert.equal((await db.get('push:event:before-disable')).deliveries.one.status,'disabled');
  await call('POST','PUSULA',{newInvoice:true,returns:false,period:false,error:false});
  await enqueueNotification(db,{id:'disabled',company:'PUSULA',kind:'company-result',created:Date.now()});
  for(const [id,kind] of [['no-return','return'],['no-period','period'],['no-error','error']])await enqueueNotification(db,{id,company:'PUSULA',kind,created:Date.now()});
@@ -476,7 +476,7 @@ test('Notification history distinguishes provider acceptance and retries without
  assert.equal((await db.get('push:event:delivery-test')).deliveries.one.status,'queued');let payload;
  await flushNotifications(db,'https://soyturkworks.com','current',async(url,options)=>{payload=JSON.parse(ece.decrypt(options.body,{version:'aes128gcm',privateKey:sub.client,authSecret:sub.auth}).toString());return new Response('',{status:201});});
  assert.equal((await db.get('push:event:delivery-test')).deliveries.one.status,'accepted');assert.equal(payload.deliveries,undefined);
- await enqueueNotification(db,{id:'retry-test',company:'PUSULA',kind:'error',created:Date.now()});
+ await enqueueNotification(db,{id:'retry-test',company:'PUSULA',kind:'company-result',created:Date.now()});
  await flushNotifications(db,'https://soyturkworks.com','current',async()=>new Response('',{status:503}));
  assert.equal((await db.get('push:event:retry-test')).deliveries.one.status,'retrying');
 });

@@ -99,6 +99,7 @@ export function notificationSections(summary,created=Date.now()){
   return {monthly,olderMonthly:[],pending:monthly.reduce((n,m)=>n+m.count,0)};
 }
 export function statusNotifications(company,summary,id,created=Date.now(),note=''){
+  if(summary.error||summary.running||note)return [];
   const sections=notificationSections(summary,created);
   const months=[...sections.monthly,...sections.olderMonthly.map(m=>({...m,older:true}))],parts=[];
   const years=new Set(months.map(m=>m.month.slice(0,4)));
@@ -111,3 +112,12 @@ export function statusNotifications(company,summary,id,created=Date.now(),note='
     url:'/workspace/'+company.id+'/takip/?view=invoices',kind:'status',tag:'invoice-status-'+id+'-'+company.id+'-'+index,created}));
 }
 const createStatusId=(id,company,index)=>id+':'+company+':'+index;
+
+export function isControlNotification(event){
+  return event?.kind==='error'||event?.category==='error'||/ · Kontrol (?:Uyarısı|Sürüyor|Tamamlanamadı)$/.test(event?.title||'');
+}
+export function telegramStatusText(company,summary,created=Date.now()){
+  if(summary.error||summary.running||!notificationSections(summary,created).pending)return null;
+  const alert=statusNotifications(company,summary,'fresh',created)[0];
+  return alert?company.name+'\n'+alert.body:null;
+}

@@ -1,5 +1,6 @@
 import {randomBytes} from 'node:crypto';
 import {IzibizConnector} from './izibiz.mjs';
+import {isControlNotification} from './notification-format.mjs';
 
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const cipher=key=>new IzibizConnector({key});
@@ -45,12 +46,14 @@ export async function telegramSetup(storage,key,action,body,revision,fetcher=fet
   fail('Telegram işlemi bulunamadı.',404);
 }
 export async function enqueueTelegram(storage,event){
+  if(isControlNotification(event))return;
   const config=await storage.get('telegram:config');if(!config||!['company-result','return','status'].includes(event.kind))return;
   await storage.put('telegram:outbox:'+event.id,{event:{id:event.id,company:event.company,kind:event.kind,category:event.category,title:event.title,body:event.body,telegramText:event.telegramText,created:event.created},revision:config.revision,attempts:0});
 }
 export async function flushTelegram(storage,key,revision,fetcher=fetch,refreshEvent=null){
   const saved=await storage.get('telegram:config'),items=[...(await storage.list({prefix:'telegram:outbox:'}))].filter(([,v])=>!v.nextAttempt||v.nextAttempt<=Date.now()).slice(0,20);
   for(const [id,item] of items){
+    if(isControlNotification(item.event)){await storage.delete(id);continue;}
     if(!saved||saved.revision!==revision||item.revision!==revision){await storage.delete(id);continue;}
     try{const text=refreshEvent?await refreshEvent(item.event):(item.event.telegramText||item.event.title+'\n'+item.event.body);if(!text){await storage.delete(id);continue;}const {token,chat}=decode(key,saved);await api(token,'sendMessage',{chat_id:chat,text:text.slice(0,4000)},fetcher);await storage.delete(id);}
     catch{const attempts=item.attempts+1;await storage.put(id,{...item,attempts,nextAttempt:Date.now()+Math.min(3600000,15000*2**Math.min(8,attempts-1))});}

@@ -1,6 +1,6 @@
 import webpush from 'web-push';
 import {createHash} from 'node:crypto';
-import {formatNotificationMonths,formatCompanyNotificationLine,normalizeNotificationMonths} from './notification-format.mjs';
+import {formatNotificationMonths,formatCompanyNotificationLine,normalizeNotificationMonths,isControlNotification} from './notification-format.mjs';
 import {enqueueTelegram} from './telegram.mjs';
 
 const COMPANY_IDS=['PUSULA','COMED','KIB','DIJITAL_GARAJ','KIB_DIJITAL'];
@@ -62,6 +62,7 @@ export async function pushAPI(storage,origin,action,method,body,fetcher=fetch){
   return json({error:'İşlem bulunamadı.'},404);
 }
 export async function enqueueNotification(storage,event,inTransaction=false){
+  if(isControlNotification(event))return;
   if(!inTransaction)return storage.transaction(tx=>enqueueNotification(tx,event,true));
   if(await storage.get('push:event:'+event.id)||await storage.get('push:suppressed:'+event.id))return;
   if(!await notificationsEnabled(storage,event)){await storage.put('push:suppressed:'+event.id,{created:event.created||Date.now()});const suppressed=await storage.list({prefix:'push:suppressed:'}),old=[...suppressed].sort((a,b)=>b[1].created-a[1].created).slice(100);if(old.length)await storage.delete(old.map(([key])=>key));return;}
@@ -103,6 +104,7 @@ export async function flushNotifications(storage,origin,revision,fetcher=fetch){
   const keys=await vapidKeys(storage),items=[...(await storage.list({prefix:'push:outbox:'}))].filter(([,item])=>!(item.nextAttempt>Date.now())).slice(0,20);
   // One slow/offline provider must not hold every other phone and company.
   for(let i=0;i<items.length;i+=5)await Promise.all(items.slice(i,i+5).map(async([key,item])=>{
+    if(isControlNotification(item.event)){await storage.delete(key);return;}
     const device=await storage.get('push:device:'+item.device);
     if(!await notificationsEnabled(storage,item.event)){await setEventDelivery(storage,item.event,item.device,'disabled');await storage.delete(key);return;}
     if(!device||device.revision!==revision||Date.now()-item.event.created>86400000){await setEventDelivery(storage,item.event,item.device,'unavailable');await storage.delete(key);return;}
