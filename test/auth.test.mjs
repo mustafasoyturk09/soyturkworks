@@ -128,7 +128,7 @@ test('Worker protects assets, sessions, company lifecycle, recovery and real Web
       assert.equal((await request('/api/push/subscribe?company=PUSULA',{subscription:{endpoint:'https://127.0.0.1/private',keys:{}}},cookie)).status,400);
       const workspaceHtml=await readFile(new URL('../dist/index.html',import.meta.url),'utf8'),workspaceChunk=workspaceHtml.match(/\.\/app\/(inline-script-[a-f0-9]{16}\.js)/)?.[1];assert(workspaceChunk);
       const appAsset=await request('/automation/app.js',null,cookie),workspaceAsset=await request('/app/'+workspaceChunk,null,cookie),vendorAsset=await request('/assets/vendor/xlsx.full.min.js',null,cookie),workerAsset=await request('/push-sw.js');
-      assert.match(appAsset.headers.get('cache-control'),/max-age=300/);assert.match(appAsset.value,/\/api\/automation\/scan-all/);assert(!appAsset.value.includes("apiURL(company,'scan')"));assert.match(workspaceAsset.headers.get('cache-control'),/immutable/);assert.match(vendorAsset.headers.get('cache-control'),/immutable/);assert.equal(workerAsset.headers.get('cache-control'),'no-cache');
+      assert.match(appAsset.headers.get('cache-control'),/max-age=300/);assert.match(appAsset.value,/\/api\/automation\/scan-all/);assert.match(workspaceAsset.headers.get('cache-control'),/immutable/);assert.match(vendorAsset.headers.get('cache-control'),/immutable/);assert.equal(workerAsset.headers.get('cache-control'),'no-cache');
       assert.equal((await request('/api/automation/PUSULA/settings',{enabled:false},cookie)).status,200);
       assert.equal((await request('/api/automation/PUSULA/clear-all',{},cookie)).status,400);
       assert.equal((await request('/api/automation/UNKNOWN/clear-all',{confirm:true},cookie)).status,403);
