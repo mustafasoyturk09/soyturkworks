@@ -31,6 +31,18 @@ test('The default fetch adapter preserves the native fetch receiver in Workers',
     assert.equal((await connector.remote('/v1/example')).ok,true);
   }finally{globalThis.fetch=original;}
 });
+test('Login failures preserve only safe provider diagnostics instead of assuming a wrong password',async()=>{
+  for(const providerCode of ['10002','10004','private account details']){
+    const connector=new IzibizConnector({storage:{},key:randomBytes(32).toString('base64url'),fetcher:async()=>new Response(JSON.stringify({error:{code:providerCode,message:'PRIVATE-PASSWORD-AND-ACCOUNT'}}),{status:401,headers:{'Content-Type':'application/json'}})});
+    await assert.rejects(connector.login({username:'test-user',password:'TEST-ONLY-SECRET'}),cause=>{
+      assert.equal(cause.status,400);assert.equal(cause.httpStatus,401);
+      assert.match(cause.message,/HTTP 401/);assert.doesNotMatch(cause.message,/şifresi|PRIVATE|SECRET|private account/);
+      assert.equal(cause.providerCode,providerCode==='private account details'?null:providerCode);
+      if(cause.providerCode)assert(cause.message.includes('kod '+providerCode));
+      return true;
+    });
+  }
+});
 test('Izibiz verifies identity and read access before storing company-bound encrypted credentials',async()=>{
   const f=fixture();await f.connect();
   assert(!JSON.stringify([...f.saved]).includes('TEST-ONLY-SECRET'));

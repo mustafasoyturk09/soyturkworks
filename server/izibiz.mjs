@@ -4,7 +4,7 @@ import {reserveDraft,finishDraft,draftState,reconcileDraft} from './sales-draft-
 import {loadDraftOnly,lookupDraft} from './izibiz-draft-soap.mjs';
 
 const ORIGIN='https://api.izibiz.com.tr';
-const error=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
+const error=(message,status=400,details={})=>{throw Object.assign(new Error(message),{status,...details});};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
 const text=value=>typeof value==='string'?value.trim():'';
 const knownIdentifiers={PUSULA:'7330782805',KIB:'5441391853',KIB_DIJITAL:'7331039353'};
@@ -72,13 +72,13 @@ export class IzibizConnector {
     if(response.status>=300&&response.status<400)error('İzibiz beklenmeyen yönlendirme döndürdü. Giriş bilgileri başka adrese gönderilmedi.',502);
     if(!response.ok||response.headers.get('Content-Type')?.includes('json')){
       let result;try{result=await response.json();}catch{error('İzibiz beklenen yanıtı vermedi. Daha sonra yeniden deneyin.',502);}
-      if(result.error||!response.ok){const code=String(result.error?.code||'');const expired=['10004','10002'].includes(code)||response.status===401;error(expired?'İzibiz oturumu yenilenmeli.':response.status===403?'İzibiz bu işlem için izin vermedi. Hesabın fatura okuma yetkisini kontrol edin.':'İzibiz işlemi tamamlayamadı'+(/^\d{1,8}$/.test(code)?' (kod '+code+')':'')+'.',expired?428:502);}
+      if(result.error||!response.ok){const rawCode=String(result.error?.code||''),code=/^\d{1,8}$/.test(rawCode)?rawCode:null;const expired=['10004','10002'].includes(code)||response.status===401;error(expired?'İzibiz oturumu yenilenmeli.':response.status===403?'İzibiz bu işlem için izin vermedi. Hesabın fatura okuma yetkisini kontrol edin.':'İzibiz işlemi tamamlayamadı'+(code?' (kod '+code+')':'')+'.',expired?428:502,{providerCode:code,httpStatus:response.status});}
       return result.data;
     }
     return response;
   }
   async login(config){
-    let auth;try{auth=await this.remote('/v1/auth/token',{method:'POST',body:JSON.stringify({username:config.username,password:config.password})});}catch(e){if(e.status===428)error('İzibiz kullanıcı adı veya şifresi doğrulanamadı. Mevcut giriş bilgilerini kontrol edin.');throw e;}
+    let auth;try{auth=await this.remote('/v1/auth/token',{method:'POST',body:JSON.stringify({username:config.username,password:config.password})});}catch(e){if(e.status===428){e.message='İzibiz giriş isteğini reddetti (HTTP '+e.httpStatus+(e.providerCode?', kod '+e.providerCode:'')+'). Kayıtlı giriş bilgilerini ve hesap erişimini kontrol edin.';e.status=400;}throw e;}
     if(!text(auth?.accessToken))error('İzibiz oturum bilgisi alınamadı.',502);
     const identity=customerIdentity(await this.remote('/v1/customers/me',{},auth.accessToken));
     if(identity.identifier!==config.identifier)error('Bu İzibiz hesabının VKN/TCKN bilgisi seçtiğiniz firmayla eşleşmiyor.',409);
