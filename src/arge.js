@@ -152,7 +152,17 @@
   }
   function renderPreviews(records) {
     clearPreviews();
-    records.filter(item => item.month === Number(month.value)).sort((a, b) => b.created - a.created).forEach(item => {
+    const adamayFrame = grid.querySelector('.ag-drop[data-type="adamay"]');
+    adamayFrame.querySelector('.ag-frame-download')?.remove();
+    const currentRecords = records.filter(item => item.month === Number(month.value)).sort((a, b) => b.created - a.created);
+    const formatted = currentRecords.find(item => item.type === 'adamay' && item.hasOriginal);
+    if (formatted) {
+      const downloadButton = button('↓ İndir', () => download(formatted));
+      downloadButton.className = 'ag-frame-download';
+      downloadButton.setAttribute('aria-label', `${formatted.name} düzenlenmiş Excel dosyasını indir`);
+      adamayFrame.append(downloadButton);
+    }
+    currentRecords.forEach(item => {
       const container = grid.querySelector(`.ag-drop[data-type="${item.type}"] .ag-card-previews`);
       if (!container) return;
       const card = document.createElement('article'); card.className = 'ag-preview-card';
