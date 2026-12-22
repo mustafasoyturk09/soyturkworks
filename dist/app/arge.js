@@ -11,8 +11,8 @@
   ];
   const months = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
   root.innerHTML = `<div class="ag-shell">
-    <header class="ag-hero"><div><div class="ag-kicker">ÇALIŞMA ALANI / AR-GE</div><h1>Ar-Ge Dağılımları</h1><p>Belgelerini dönemlerine göre düzenle, ihtiyaç duyduğunda kolayca bul.</p></div><div class="ag-hero-icon" aria-hidden="true">▦</div></header>
-    <section class="ag-period" aria-labelledby="ag-period-title"><div><span class="ag-section-tag">01 / DÖNEM</span><h2 id="ag-period-title">Çalışma dönemini seç</h2><p>Yüklediğin belgeler seçili yıl ve aya kaydedilir.</p></div><div class="ag-selects"><label>Yıl <input id="ag-year" type="number" min="2000" max="2100" inputmode="numeric"></label><label>Ay <select id="ag-month"></select></label></div></section>
+    <header class="ag-hero"><div><div class="ag-kicker">ÇALIŞMA ALANI / AR-GE</div><h1>Ar-Ge Dağılımları</h1><p>Çalışacağın dönemi seç ve belgelerini yükle.</p></div></header>
+    <section class="ag-period" aria-labelledby="ag-period-title"><div><span class="ag-section-tag">01 / DÖNEM</span><h2 id="ag-period-title">Çalışma dönemini seç</h2><p>Hangi ayın dağılımını hazırlayacaksan o yılı ve ayı seç. Yüklediğin belgeler bu döneme kaydedilir.</p></div><div class="ag-selects"><label>Yıl <input id="ag-year" type="number" min="2000" max="2100" inputmode="numeric"></label><label>Çalışılacak ay <select id="ag-month"></select></label></div><div class="ag-months" id="ag-months" aria-label="Çalışılacak ay"></div></section>
     <section class="ag-upload" aria-labelledby="ag-upload-title"><div class="ag-heading"><div><span class="ag-section-tag">02 / BELGELER</span><h2 id="ag-upload-title">Dönem belgeleri</h2><p>Dosyaları ilgili alana sürükle veya seçerek yükle.</p></div><span class="ag-period-pill" id="ag-period-label"></span></div><div class="ag-grid" id="ag-grid"></div></section>
     <section class="ag-archive" aria-labelledby="ag-archive-title"><div class="ag-heading"><div><span class="ag-section-tag">03 / ARŞİV</span><h2 id="ag-archive-title">Yıllık belge arşivi</h2><p>Seçili yılın dosyalarını görüntüle ve indir.</p></div><span class="ag-count" id="ag-count"></span></div><div id="ag-list"></div></section>
     <div class="ag-note"><strong>Bu sürümde:</strong> Belgelerin arşivlenir; hesaplama ve Excel’e işleme henüz yapılmaz. Dosyalar yalnızca bu cihazdaki tarayıcıda tutulur; başka cihazlara aktarılmaz ve tarayıcı verileri silinirse kaybolabilir. Orijinal dosyalarını saklamaya devam et.</div><p class="ag-status" id="ag-status" role="status" aria-live="polite"></p>
@@ -21,6 +21,7 @@
   const year = $('#ag-year'), month = $('#ag-month'), status = $('#ag-status'), list = $('#ag-list');
   const now = new Date(); year.value = now.getFullYear();
   months.forEach((name, i) => month.add(new Option(name, String(i + 1)))); month.value = String(now.getMonth() + 1);
+  const monthButtons = months.map((name, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.addEventListener('click', () => { month.value = String(i + 1); refresh(); }); $('#ag-months').append(b); return b; });
   const grid = $('#ag-grid');
   types.forEach(type => {
     const card = document.createElement('div'); card.className = 'ag-drop';
@@ -83,6 +84,7 @@
   let generation = 0;
   async function refresh() {
     const selectedYear = validYear(), current = ++generation;
+    monthButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === Number(month.value))));
     $('#ag-period-label').textContent = selectedYear ? `${months[Number(month.value)-1]} ${selectedYear}` : 'Yıl seç';
     list.replaceChildren(); $('#ag-count').textContent = '';
     if (!selectedYear) { list.textContent = 'Geçerli bir yıl seç.'; return; }
