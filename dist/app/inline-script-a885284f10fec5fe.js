@@ -75,7 +75,7 @@ function saveMap(){ try{ window.SWWorkspace.storage.setItem('kd_entegrator_map',
    NOT: Yalnızca AKTİF MODÜL KİMLİĞİ (örn. "yevmiye") sessionStorage'da
    tutulur — bu sekmeye/pencereye özeldir, sekme kapanınca silinir ve kalıcı
    iş verisi (yüklenen PDF/XML, kartlar, tutarlar) İÇERMEZ. */
-const FC_KNOWN_PAGES = ['efatura','satis','satis-kesme','yevmiye','mutabakat','notlar'];
+const FC_KNOWN_PAGES = ['efatura','satis','satis-kesme','yevmiye','mutabakat','notlar','arge'];
 const FC_ACTIVE_PAGE_KEY = 'fc_active_page';
 
 function showPage(pageId){

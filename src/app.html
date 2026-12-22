@@ -1859,6 +1859,8 @@ body:has(#page-efatura:not([style*="display:none"]):not([style*="display: none"]
 <link rel="stylesheet" href="./app/workspace.css?v=account-actions-plain-1">
 <script src="./app/workspace.js?v=account-actions-222"></script>
 <script defer src="./app/workspace-modules.js?v=187"></script>
+<link rel="stylesheet" href="./app/arge.css?v=1">
+<script defer src="./app/arge.js?v=1"></script>
 <link rel="stylesheet" href="./app/izibiz.css">
 <script defer src="./app/izibiz.js"></script>
 <link rel="stylesheet" href="./app/sales-issue.css?v=sales-template-9">
@@ -1888,6 +1890,7 @@ body:has(#page-efatura:not([style*="display:none"]):not([style*="display: none"]
     <div class="nav-item" data-page="yevmiye"><svg class="nav-home-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c-4 4-4 10 0 14M10 3c2 2 3 5 3 7M15 14h7v8h-7zM17 17h3M17 19h3"/></svg> Yurt Dışı Yevmiye Kaydı</div>
     <div class="nav-item" data-page="mutabakat"><svg class="nav-home-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="7" cy="6" r="3"/><circle cx="17" cy="6" r="3"/><path d="M2 16v-2a4 4 0 0 1 8 0M14 14a4 4 0 0 1 8 0v2M7 18h10m-2-2 2 2-2 2M9 22l-2-2 2-2"/></svg> Cari Mutabakat</div>
     <div class="nav-item" data-page="notlar"><svg class="nav-home-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M5 3h14v14l-4 4H5zM15 21v-4h4M8 7h8M8 11h8M8 15h4"/></svg> Not Alma</div>
+    <div class="nav-item" data-page="arge"><svg class="nav-home-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9M15 10v9"/></svg> Ar-Ge Dağılımları</div>
     <div class="nav-item disabled"><span class="nav-dot"></span> + Yeni modül ekle</div>
   </nav>
 
@@ -1897,6 +1900,7 @@ body:has(#page-efatura:not([style*="display:none"]):not([style*="display: none"]
 
 
 <main>
+<div class="page" id="page-arge" style="display:none;"></div>
 <div class="page" id="page-efatura" style="display:none;">
   <header class="page-head">
     <div class="eyebrow">Modül 01</div>
@@ -2661,7 +2665,7 @@ function saveMap(){ try{ window.SWWorkspace.storage.setItem('kd_entegrator_map',
    NOT: Yalnızca AKTİF MODÜL KİMLİĞİ (örn. "yevmiye") sessionStorage'da
    tutulur — bu sekmeye/pencereye özeldir, sekme kapanınca silinir ve kalıcı
    iş verisi (yüklenen PDF/XML, kartlar, tutarlar) İÇERMEZ. */
-const FC_KNOWN_PAGES = ['efatura','satis','satis-kesme','yevmiye','mutabakat','notlar'];
+const FC_KNOWN_PAGES = ['efatura','satis','satis-kesme','yevmiye','mutabakat','notlar','arge'];
 const FC_ACTIVE_PAGE_KEY = 'fc_active_page';
 
 function showPage(pageId){
@@ -9495,6 +9499,7 @@ ALACAK TOPLAM\t${money(last.alacakToplam)}`;
   // dekoratif sabitleme görünümünü seçer; belirtilmezse (yeni modül eklendiğinde
   // olduğu gibi) varsayılan olarak ortadan raptiyeli görünür — güvenli varsayılan.
   var FC_MODULE_REGISTRY = {
+    arge: { title: ['AR-GE', 'DAĞILIMLARI'], desc: "Dönem belgelerini yükle,\nyıllara göre arşivle ve takip et.", theme: 'sky', icon: 'invoice', fixture: 'pin' },
     efatura: {
       title: ['GELEN', 'E-FATURA TAKİP'],
       desc: "İzibiz'den indirilen e-faturaları\nkontrol et ve yeni gelenleri takip et.",

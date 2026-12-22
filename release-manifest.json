@@ -10,6 +10,14 @@
       "sha256": "3d8f57e7221b845ff67de4946914f39536fd35ca428f32e28cf5ff617408d710"
     },
     {
+      "file": "app/arge.css",
+      "sha256": "a000b0a8017e0b2ca98d5d58ec7c8df72a495f2c2fcbf857786bab9fa1cacf03"
+    },
+    {
+      "file": "app/arge.js",
+      "sha256": "ecf4f42a4fb12f27fca558bf0413dc3c330b075c5bb1eee97b6deff57e33e8b1"
+    },
+    {
       "file": "app/branding.css",
       "sha256": "c494c7f88238ce0049b99b9def3ddd211682c145bda17504e1b571d2c66b9914"
     },
@@ -30,10 +38,6 @@
       "sha256": "f007c42a3a103b04bfc2880f0910aaf6961629738c78e648c46136960a1e923a"
     },
     {
-      "file": "app/inline-script-01d92a6c4340ce22.js",
-      "sha256": "01d92a6c4340ce2213614dde5b3a6c43cba29a459c9fac9729b51e1812926829"
-    },
-    {
       "file": "app/inline-script-1ac1990d75fefc9b.js",
       "sha256": "1ac1990d75fefc9b2c216d3b8013b84aa4c75689daadf3f70fc406430d5979ab"
     },
@@ -48,6 +52,10 @@
     {
       "file": "app/inline-script-54e63816b09f9121.js",
       "sha256": "54e63816b09f912124b455f3855bbd36d75246ce31e00847b5834033ec9b0809"
+    },
+    {
+      "file": "app/inline-script-a885284f10fec5fe.js",
+      "sha256": "a885284f10fec5fee7a95460afa42af9b75c348bdc01882e93f57ca589304a55"
     },
     {
       "file": "app/inline-script-b27fe8453274c010.js",
@@ -323,7 +331,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "e04b81a6fc58d4fe83b7d0c22043faec0fa2561cd669eb7b2274efcbbe4b6dfa"
+      "sha256": "40200f4a06361fe950d8085d4af5c4eb98e2ff3d246c0a06a12231271530e783"
     },
     {
       "file": "manifest.webmanifest",
@@ -331,7 +339,7 @@
     },
     {
       "file": "portal/index.html",
-      "sha256": "f9dcb7994275caf6f555e460fd11576ec41b648350604e3da1ef18e1270f4387"
+      "sha256": "9c27e13995afeaaa422e059d8c061b81ee3d93905ce396755e5a56e5ff1f71e4"
     },
     {
       "file": "portal/passkeys.js",
