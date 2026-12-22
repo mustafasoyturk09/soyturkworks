@@ -12,14 +12,16 @@
   const months = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
   root.innerHTML = `<div class="ag-shell">
     <header class="ag-hero"><div><div class="ag-kicker">ÇALIŞMA ALANI / AR-GE</div><h1>Ar-Ge Dağılımları</h1><p>Çalışacağın dönemi seç ve belgelerini yükle.</p></div></header>
-    <section class="ag-period" aria-labelledby="ag-period-title"><div><span class="ag-section-tag">01 / DÖNEM</span><h2 id="ag-period-title">Çalışma dönemini seç</h2><p>Hangi ayın dağılımını hazırlayacaksan o yılı ve ayı seç. Yüklediğin belgeler bu döneme kaydedilir.</p></div><div class="ag-selects"><label>Yıl <input id="ag-year" type="number" min="2000" max="2100" inputmode="numeric"></label><label>Çalışılacak ay <select id="ag-month"></select></label></div></section>
+    <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><span class="ag-section-tag">01 / DÖNEM</span><h2 id="ag-period-title">Çalışma dönemini seç</h2><p>Hangi ayın dağılımını hazırlayacaksan o yılı ve ayı seç. Yüklediğin belgeler bu döneme kaydedilir.</p></div><div class="ag-selects"><label>Yıl <input id="ag-year" type="number" min="2000" max="2100" inputmode="numeric"></label><label>Çalışılacak ay <select id="ag-month"></select></label></div></section>
     <section class="ag-upload" aria-labelledby="ag-upload-title"><div class="ag-heading"><div><span class="ag-section-tag">02 / BELGELER</span><h2 id="ag-upload-title">Dönem belgeleri</h2><p>Dosyaları ilgili alana sürükle veya seçerek yükle.</p></div><span class="ag-period-pill" id="ag-period-label"></span></div><div class="ag-grid" id="ag-grid"></div></section>
-    <section class="ag-archive" aria-labelledby="ag-archive-title"><div class="ag-heading"><div><span class="ag-section-tag">03 / ARŞİV</span><h2 id="ag-archive-title">Yıllık belge arşivi</h2><p>Seçili yılın dosyalarını görüntüle ve indir.</p></div><span class="ag-count" id="ag-count"></span></div><div id="ag-list"></div></section>
+    <section class="ag-previews" aria-labelledby="ag-preview-title"><div class="ag-heading"><div><span class="ag-section-tag">03 / ÖN İZLEME</span><h2 id="ag-preview-title">Yüklenen belgeler</h2><p>Seçili dönemin dosyalarını burada görüntüle.</p></div></div><div id="ag-previews" class="ag-preview-grid"></div></section></div>
+    <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div><span class="ag-section-tag">ARŞİV</span><h2 id="ag-archive-title">Yıllık belge arşivi</h2><p>Seçili yılın dosyalarını görüntüle ve indir.</p></div><div class="ag-archive-tools"><label>Yıl <input id="ag-archive-year" type="number" min="2000" max="2100" inputmode="numeric"></label><span class="ag-count" id="ag-count"></span></div></div><div id="ag-list"></div></section>
     <div class="ag-note"><strong>Bu sürümde:</strong> Belgelerin arşivlenir; hesaplama ve Excel’e işleme henüz yapılmaz. Dosyalar yalnızca bu cihazdaki tarayıcıda tutulur; başka cihazlara aktarılmaz ve tarayıcı verileri silinirse kaybolabilir. Orijinal dosyalarını saklamaya devam et.</div><p class="ag-status" id="ag-status" role="status" aria-live="polite"></p>
   </div>`;
   const $ = s => root.querySelector(s);
   const year = $('#ag-year'), month = $('#ag-month'), status = $('#ag-status'), list = $('#ag-list');
-  const now = new Date(); year.value = now.getFullYear();
+  const archiveYear = $('#ag-archive-year'), previews = $('#ag-previews');
+  const now = new Date(); year.value = now.getFullYear(); archiveYear.value = year.value;
   months.forEach((name, i) => month.add(new Option(name, String(i + 1)))); month.value = String(now.getMonth() + 1);
   const grid = $('#ag-grid');
   types.forEach(type => {
@@ -80,22 +82,73 @@
       say('Dosya arşivden silindi.'); await refresh();
     } catch { say('Dosya silinemedi.', true); }
   }
+  const nav = document.querySelector('aside .nav-item[data-page="arge"]');
+  const submenu = document.createElement('div'); submenu.className = 'sw-follow-submenu ag-submenu'; submenu.hidden = true;
+  submenu.innerHTML = '<button type="button" data-ag-view="work">Dağılım Çalışması</button><button type="button" data-ag-view="archive">Dönem Arşivi</button>';
+  nav.after(submenu); nav.setAttribute('aria-expanded', 'false');
+  function showView(view) {
+    $('#ag-work-view').hidden = view !== 'work'; $('.ag-archive').hidden = view !== 'archive';
+    root.querySelector('.ag-hero h1').textContent = view === 'archive' ? 'Dönem Arşivi' : 'Ar-Ge Dağılımları';
+    root.querySelector('.ag-hero p').textContent = view === 'archive' ? 'Yıllara göre kaydettiğin belgelere ulaş.' : 'Çalışacağın dönemi seç ve belgelerini yükle.';
+    submenu.querySelectorAll('button').forEach(b => { const active = b.dataset.agView === view; b.classList.toggle('active', active); b.setAttribute('aria-current', active ? 'page' : 'false'); });
+    refresh(); window.scrollTo(0, 0);
+  }
+  nav.addEventListener('click', () => { submenu.hidden = false; nav.setAttribute('aria-expanded', 'true'); showView('work'); });
+  submenu.addEventListener('click', event => { const b = event.target.closest('[data-ag-view]'); if (!b) return; if (root.style.display === 'none') nav.click(); showView(b.dataset.agView); });
+  document.querySelector('body > aside').addEventListener('click', event => { const other = event.target.closest('.nav-item'); if (other && other !== nav) { submenu.hidden = true; nav.setAttribute('aria-expanded', 'false'); } });
+  let previewUrls = [];
+  function clearPreviews() { previewUrls.forEach(URL.revokeObjectURL); previewUrls = []; previews.replaceChildren(); }
+  async function previewFile(item, area, trigger) {
+    trigger.disabled = true; area.textContent = 'Ön izleme hazırlanıyor…';
+    try {
+      const db = await database();
+      const data = await new Promise((resolve,reject) => { const req = db.transaction('files').objectStore('files').get(item.id); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+      if (!data?.blob || !area.isConnected) throw Error('Dosya bulunamadı');
+      area.replaceChildren();
+      if (/\.pdf$/i.test(item.name)) {
+        const url = URL.createObjectURL(data.blob); previewUrls.push(url);
+        const frame = document.createElement('iframe'); frame.title = item.name + ' ön izlemesi'; frame.src = url; area.append(frame);
+      } else {
+        if (!window.XLSX) throw Error('Excel görüntüleyici yüklenemedi');
+        const book = window.XLSX.read(await data.blob.arrayBuffer(), {type:'array', sheetRows: 21});
+        if (!area.isConnected) return;
+        const sheet = book.Sheets[book.SheetNames[0]]; const rows = window.XLSX.utils.sheet_to_json(sheet, {header:1, raw:false, defval:'', blankrows:true}).slice(0,20);
+        const table = document.createElement('table'); const body = document.createElement('tbody');
+        rows.forEach(row => { const tr = document.createElement('tr'); row.slice(0,10).forEach(value => { const td = document.createElement('td'); td.textContent = String(value); tr.append(td); }); body.append(tr); });
+        table.append(body); const caption = document.createElement('p'); caption.className = 'ag-preview-caption'; caption.textContent = (book.SheetNames[0] || 'İlk sayfa') + ' · İlk 20 satır ve 10 sütun'; area.append(caption, table);
+      }
+    } catch { if (area.isConnected) area.textContent = 'Ön izleme açılamadı. Dosyayı indirerek açabilirsin.'; }
+    finally { trigger.disabled = false; }
+  }
+  function renderPreviews(records) {
+    clearPreviews(); const selected = records.filter(item => item.month === Number(month.value));
+    if (!selected.length) { previews.textContent = 'Bu döneme henüz dosya yüklenmedi.'; return; }
+    selected.forEach(item => {
+      const card = document.createElement('article'); card.className = 'ag-preview-card';
+      const header = document.createElement('div'); header.className = 'ag-preview-head';
+      const title = document.createElement('strong'); title.textContent = item.name;
+      const area = document.createElement('div'); area.className = 'ag-preview-body'; area.textContent = 'Belgeyi görüntülemek için ön izlemeyi aç.';
+      const open = button('Ön izleme', () => previewFile(item, area, open));
+      const get = button('İndir', () => download(item)); header.append(title, open, get); card.append(header, area); previews.append(card);
+    });
+  }
   let generation = 0;
   async function refresh() {
-    const selectedYear = validYear(), current = ++generation;
+    const selectedYear = validYear(), archiveSelectedYear = Number(archiveYear.value), current = ++generation;
     $('#ag-period-label').textContent = selectedYear ? `${months[Number(month.value)-1]} ${selectedYear}` : 'Yıl seç';
     list.replaceChildren(); $('#ag-count').textContent = '';
     if (!selectedYear) { list.textContent = 'Geçerli bir yıl seç.'; return; }
     try {
       const db = await database();
-      const records = await new Promise((resolve,reject) => { const req = db.transaction('metadata').objectStore('metadata').index('year').getAll(selectedYear); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+      const readYear = value => new Promise((resolve,reject) => { const req = db.transaction('metadata').objectStore('metadata').index('year').getAll(value); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+      const records = await readYear(selectedYear); const archived = archiveSelectedYear === selectedYear ? records.slice() : (archiveSelectedYear >= 2000 && archiveSelectedYear <= 2100 ? await readYear(archiveSelectedYear) : []);
       if (current !== generation) return;
-      records.sort((a,b) => b.month-a.month || b.created-a.created);
-      $('#ag-count').textContent = `${records.length} dosya`;
-      if (!records.length) { const empty = document.createElement('div'); empty.className = 'ag-empty'; empty.textContent = 'Bu yıl için henüz belge yüklenmedi.'; list.append(empty); return; }
+      renderPreviews(records); archived.sort((a,b) => b.month-a.month || b.created-a.created);
+      $('#ag-count').textContent = `${archived.length} dosya`;
+      if (!archived.length) { const empty = document.createElement('div'); empty.className = 'ag-empty'; empty.textContent = 'Bu yıl için henüz belge yüklenmedi.'; list.append(empty); return; }
       let previousMonth;
-      records.forEach(item => {
-        if (previousMonth !== item.month) { const heading = document.createElement('h3'); heading.className = 'ag-month'; heading.textContent = `${months[item.month-1]} ${selectedYear}`; list.append(heading); previousMonth = item.month; }
+      archived.forEach(item => {
+        if (previousMonth !== item.month) { const heading = document.createElement('h3'); heading.className = 'ag-month'; heading.textContent = `${months[item.month-1]} ${archiveSelectedYear}`; list.append(heading); previousMonth = item.month; }
         const row = document.createElement('div'); row.className = 'ag-row';
         const icon = document.createElement('span'); icon.className = 'ag-row-icon'; icon.textContent = /\.pdf$/i.test(item.name) ? 'PDF' : 'XLS';
         const info = document.createElement('div'); info.className = 'ag-file-info'; const name = document.createElement('strong'); name.textContent = item.name; const detail = document.createElement('span'); detail.textContent = `${types.find(t => t.id === item.type)?.title || 'Belge'} · ${Math.max(1, Math.ceil(item.size/1024))} KB`; info.append(name,detail);
@@ -103,5 +156,5 @@
       });
     } catch { if (current === generation) { list.textContent = 'Arşiv açılamadı.'; say('Tarayıcı depolama alanına erişilemiyor.', true); } }
   }
-  year.addEventListener('input', refresh); month.addEventListener('change', refresh); refresh();
+  year.addEventListener('input', () => { archiveYear.value = year.value; refresh(); }); archiveYear.addEventListener('input', refresh); month.addEventListener('change', refresh); refresh();
 })();
