@@ -166,3 +166,8 @@ main:has(> #page-arge[style*="block"]) {background-color:#0b1321;background-imag
 #page-arge .ag-drop[data-type="tahakkuk"] .ag-icon-pdf {color:#efa927;filter:drop-shadow(0 0 7px #efa92799)}
 #page-arge .ag-drop h3 {font-size:17px;margin:12px 0 6px}
 #page-arge .ag-card-previews {text-align:left}
+
+/* Üstteki çalışma dosyası çerçevesi boşalan alanı da kaplar. */
+#page-arge .ag-upload .ag-grid {margin-top:0}
+#page-arge .ag-drop[data-type="dagilim"] {min-height:315px;padding-top:65px}
+@media(max-width:600px) {#page-arge .ag-drop[data-type="dagilim"] {min-height:280px;padding-top:45px}}

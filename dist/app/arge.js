@@ -13,7 +13,7 @@
   root.innerHTML = `<div class="ag-shell">
     <header class="ag-hero"><div><div class="ag-kicker">ÇALIŞMA ALANI / AR-GE</div><h1>Ar-Ge Dağılımları</h1><p>Çalışacağın dönemi seç ve belgelerini yükle.</p></div></header>
     <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><span class="ag-section-tag">01 / DÖNEM</span><h2 id="ag-period-title">Çalışma dönemini seç</h2><p>Hangi ayın dağılımını hazırlayacaksan o yılı ve ayı seç. Yüklediğin belgeler bu döneme kaydedilir.</p></div><div class="ag-selects"><label>Yıl <input id="ag-year" type="number" min="2000" max="2100" inputmode="numeric"></label><label>Çalışılacak ay <select id="ag-month"></select></label></div></section>
-    <section class="ag-upload" aria-labelledby="ag-upload-title"><div class="ag-heading"><div><span class="ag-section-tag">02 / BELGELER</span><h2 id="ag-upload-title">Dönem belgeleri</h2><p>Dosyaları ilgili alana sürükle veya seçerek yükle.</p></div><span class="ag-period-pill" id="ag-period-label"></span></div><div class="ag-grid" id="ag-grid"></div></section>
+    <section class="ag-upload" aria-label="Dönem belgeleri"><div class="ag-grid" id="ag-grid"></div></section>
     </div>
     <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div><span class="ag-section-tag">ARŞİV</span><h2 id="ag-archive-title">Yıllık belge arşivi</h2><p>Seçili yılın dosyalarını görüntüle ve indir.</p></div><div class="ag-archive-tools"><label>Yıl <input id="ag-archive-year" type="number" min="2000" max="2100" inputmode="numeric"></label><span class="ag-count" id="ag-count"></span></div></div><div id="ag-list"></div></section>
     <div class="ag-note"><strong>Bu sürümde:</strong> Belgelerin arşivlenir; hesaplama ve Excel’e işleme henüz yapılmaz. Dosyalar yalnızca bu cihazdaki tarayıcıda tutulur; başka cihazlara aktarılmaz ve tarayıcı verileri silinirse kaybolabilir. Orijinal dosyalarını saklamaya devam et.</div><p class="ag-status" id="ag-status" role="status" aria-live="polite"></p>
@@ -140,7 +140,6 @@
   let generation = 0;
   async function refresh() {
     const selectedYear = validYear(), archiveSelectedYear = Number(archiveYear.value), current = ++generation;
-    $('#ag-period-label').textContent = selectedYear ? `${months[Number(month.value)-1]} ${selectedYear}` : 'Yıl seç';
     list.replaceChildren(); $('#ag-count').textContent = '';
     if (!selectedYear) { list.textContent = 'Geçerli bir yıl seç.'; return; }
     try {
