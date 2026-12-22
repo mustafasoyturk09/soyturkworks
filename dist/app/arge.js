@@ -29,7 +29,7 @@
     const icon = type.badge === 'PDF'
       ? '<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M10 2h22l12 12v37a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="currentColor"/><path d="M32 2v12h12" fill="#ffffff77"/><rect x="2" y="24" width="38" height="19" rx="3" fill="currentColor" stroke="#ffffff99"/><text x="21" y="38" text-anchor="middle" fill="white" font-size="12" font-weight="800">PDF</text></svg>'
       : '<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M10 2h22l12 12v37a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="currentColor"/><path d="M32 2v12h12" fill="#ffffff77"/><path d="M15 21h19M15 27h19M15 33h19M15 39h19" stroke="#ffffff55" stroke-width="2"/><rect x="2" y="19" width="25" height="24" rx="3" fill="currentColor" stroke="#ffffff99"/><path d="m9 25 9 12m0-12L9 37" stroke="white" stroke-width="3"/></svg>';
-    card.innerHTML = `<div class="ag-drop-top"><span class="ag-document-icon ${type.badge === 'PDF' ? 'ag-icon-pdf' : 'ag-icon-excel'}">${icon}</span></div><h3>${type.title}</h3><p>${type.detail}</p><label class="ag-upload-button">Dosya seç<input type="file" accept="${type.accept}" multiple></label><span class="ag-drop-hint">veya buraya sürükle</span><div class="ag-card-previews"></div>`;
+    card.innerHTML = `<div class="ag-empty-upload"><div class="ag-drop-top"><span class="ag-document-icon ${type.badge === 'PDF' ? 'ag-icon-pdf' : 'ag-icon-excel'}">${icon}</span></div><h3>${type.title}</h3><p>${type.detail}</p><label class="ag-upload-button">Dosya seç<input type="file" accept="${type.accept}" multiple></label><span class="ag-drop-hint">veya buraya sürükle</span></div><div class="ag-card-previews"></div>`;
     const input = card.querySelector('input');
     input.addEventListener('change', () => { addFiles(type, input.files); input.value = ''; });
     card.addEventListener('dragover', event => { event.preventDefault(); card.classList.add('ag-over'); });
@@ -113,65 +113,127 @@
   document.querySelector('body > aside').addEventListener('click', event => { const other = event.target.closest('.nav-item'); if (other && other !== nav) { submenu.hidden = true; nav.setAttribute('aria-expanded', 'false'); } });
   let previewUrls = [];
   function clearPreviews() { previewUrls.forEach(URL.revokeObjectURL); previewUrls = []; grid.querySelectorAll('.ag-card-previews').forEach(container => container.replaceChildren()); }
-  async function previewFile(item, area, trigger) {
-    trigger.disabled = true; area.textContent = 'Ön izleme hazırlanıyor…';
+  function excelColor(color, fallback) {
+    if (!color) return fallback;
+    const themes = ['#ffffff','#000000','#e7e6e6','#44546a','#4472c4','#ed7d31','#a5a5a5','#ffc000','#5b9bd5','#70ad47'];
+    const base = color.argb && /^[0-9a-f]{8}$/i.test(color.argb) ? '#' + color.argb.slice(2) : Number.isInteger(color.theme) ? themes[color.theme] : null;
+    if (!base) return fallback;
+    if (!Number.isFinite(color.tint) || color.tint === 0) return base;
+    const rgb = [1, 3, 5].map(i => parseInt(base.slice(i, i + 2), 16) / 255);
+    const max = Math.max(...rgb), min = Math.min(...rgb), lightness = (max + min) / 2;
+    const adjusted = color.tint < 0 ? lightness * (1 + color.tint) : lightness * (1 - color.tint) + color.tint;
+    if (max === min) { const value = Math.round(adjusted * 255).toString(16).padStart(2, '0'); return `#${value}${value}${value}`; }
+    const saturation = (max - min) / (1 - Math.abs(2 * lightness - 1));
+    const chroma = (1 - Math.abs(2 * adjusted - 1)) * saturation, original = max - min;
+    const result = rgb.map(v => Math.round(((v - min) / original * chroma + adjusted - chroma / 2) * 255).toString(16).padStart(2, '0'));
+    return `#${result.join('')}`;
+  }
+  function renderSheet(sheet, formattedSheet, viewport) {
+    viewport.replaceChildren();
+    const maxRows = Math.min(sheet.rowCount, 500), maxCols = Math.min(sheet.columnCount, 150);
+    const table = document.createElement('table'); table.className = 'ag-excel-table';
+    const cols = document.createElement('colgroup');
+    for (let c = 1; c <= maxCols; c++) {
+      const column = sheet.getColumn(c), col = document.createElement('col');
+      col.style.width = column.hidden ? '0px' : `${Math.max(25, Math.min(500, (column.width || 10) * 7 + 5))}px`;
+      cols.append(col);
+    }
+    table.append(cols);
+    const merges = new Map(), covered = new Set();
+    for (const ref of sheet.model.merges || []) {
+      const range = window.XLSX.utils.decode_range(ref);
+      const r0 = range.s.r + 1, c0 = range.s.c + 1, r1 = Math.min(range.e.r + 1, maxRows), c1 = Math.min(range.e.c + 1, maxCols);
+      merges.set(`${r0}:${c0}`, [r1-r0+1, c1-c0+1]);
+      for (let r=r0; r<=r1; r++) for (let c=c0; c<=c1; c++) if (r!==r0 || c!==c0) covered.add(`${r}:${c}`);
+    }
+    const body = document.createElement('tbody');
+    for (let r=1; r<=maxRows; r++) {
+      const row = sheet.getRow(r); if (row.hidden) continue;
+      const tr = document.createElement('tr'); if (row.height) tr.style.height = `${row.height * 4 / 3}px`;
+      for (let c=1; c<=maxCols; c++) {
+        if (sheet.getColumn(c).hidden || covered.has(`${r}:${c}`)) continue;
+        const cell = row.getCell(c), td = document.createElement('td'), merged = merges.get(`${r}:${c}`);
+        if (merged) { td.rowSpan = merged[0]; td.colSpan = merged[1]; }
+        const display = formattedSheet?.[cell.address];
+        td.textContent = display?.w ?? (cell.value == null ? '' : cell.text || '');
+        const font = cell.font || {}, align = cell.alignment || {}, fill = cell.fill || {}, borders = cell.border || {};
+        td.style.backgroundColor = excelColor(fill.fgColor, '#ffffff'); td.style.color = excelColor(font.color, '#000000');
+        if (font.bold) td.style.fontWeight = 'bold'; if (font.italic) td.style.fontStyle = 'italic';
+        if (font.underline) td.style.textDecoration = 'underline';
+        if (font.size) td.style.fontSize = `${font.size * 4 / 3}px`;
+        if (font.name) td.style.fontFamily = `"${font.name.replace(/["\\]/g, '')}", sans-serif`;
+        if (align.horizontal && ['left','right','center','justify'].includes(align.horizontal)) td.style.textAlign = align.horizontal;
+        if (align.vertical) td.style.verticalAlign = align.vertical === 'middle' ? 'middle' : align.vertical;
+        if (align.wrapText) { td.style.whiteSpace = 'normal'; td.style.overflowWrap = 'anywhere'; }
+        for (const side of ['top','right','bottom','left']) if (borders[side]?.style) {
+          const weight = /thick|double/.test(borders[side].style) ? 3 : /medium/.test(borders[side].style) ? 2 : 1;
+          td.style[`border${side[0].toUpperCase()+side.slice(1)}`] = `${weight}px solid ${excelColor(borders[side].color, '#000000')}`;
+        }
+        if (align.textRotation && typeof align.textRotation === 'number') {
+          const inner = document.createElement('span'); inner.textContent = td.textContent; inner.className = 'ag-excel-rotated'; td.replaceChildren(inner);
+        }
+        tr.append(td);
+      }
+      body.append(tr);
+    }
+    table.append(body); viewport.append(table);
+    if (sheet.rowCount > maxRows || sheet.columnCount > maxCols) {
+      const notice = document.createElement('p'); notice.className = 'ag-excel-limit'; notice.textContent = `Ön izlemede ilk ${maxRows} satır ve ${maxCols} sütun gösteriliyor; dosyanın tamamını indirebilirsin.`; viewport.append(notice);
+    }
+  }
+  async function previewFile(item, area) {
+    area.textContent = 'Ön izleme hazırlanıyor…';
     try {
       const db = await database();
       const data = await new Promise((resolve,reject) => { const req = db.transaction('files').objectStore('files').get(item.id); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
-      if (!data?.blob || !area.isConnected) throw Error('Dosya bulunamadı');
+      if (!data?.blob || !area.isConnected) return;
       area.replaceChildren();
       if (/\.pdf$/i.test(item.name)) {
         const url = URL.createObjectURL(data.blob); previewUrls.push(url);
-        const frame = document.createElement('iframe'); frame.title = item.name + ' ön izlemesi'; frame.src = url; area.append(frame);
-      } else {
-        if (!window.XLSX) throw Error('Excel görüntüleyici yüklenemedi');
-        const book = window.XLSX.read(await data.blob.arrayBuffer(), {type:'array', ...(item.type === 'adamay' && item.hasOriginal ? {} : {sheetRows:21})});
-        if (!area.isConnected) return;
-        const sheet = book.Sheets[book.SheetNames[0]]; const allRows = window.XLSX.utils.sheet_to_json(sheet, {header:1, raw:false, defval:'', blankrows:true}); const formatted = item.type === 'adamay' && item.hasOriginal; const rows = formatted ? allRows : allRows.slice(0,20);
-        const table = document.createElement('table'); const body = document.createElement('tbody');
-        if (formatted) {
-          table.className = 'ag-adamay-table';
-          const projectCount = Math.max(0, (rows[1] || []).length - 2);
-          rows.forEach((row, index) => {
-            const tr = document.createElement('tr');
-            if (index === 0) {
-              const label = document.createElement('th'); label.rowSpan = 2; label.colSpan = 2; label.textContent = String(row[0] || '');
-              const period = document.createElement('th'); period.colSpan = Math.max(1, projectCount); period.textContent = String(row[2] || ''); tr.append(label, period);
-            } else {
-              const values = index === 1 ? row.slice(2) : row;
-              values.forEach((value, i) => { const cell = document.createElement(index === 1 ? 'th' : 'td'); cell.textContent = String(value); if (index === 1) cell.style.setProperty('--project-color', ['#8064a2','#d6d0bd','#4bacc6','#95b3d7','#9bbb59','#f79646'][i % 6]); tr.append(cell); });
-              if (index === rows.length - 1) tr.className = 'ag-adamay-total';
-            }
-            body.append(tr);
-          });
-        } else rows.forEach(row => { const tr = document.createElement('tr'); row.slice(0,10).forEach(value => { const td = document.createElement('td'); td.textContent = String(value); tr.append(td); }); body.append(tr); });
-        table.append(body); const caption = document.createElement('p'); caption.className = 'ag-preview-caption'; caption.textContent = (book.SheetNames[0] || 'İlk sayfa') + (formatted ? ' · Düzenlenmiş dönem ve proje toplamları' : ' · İlk 20 satır ve 10 sütun'); area.append(caption, table);
+        const frame = document.createElement('iframe'); frame.title = item.name + ' ön izlemesi'; frame.src = url; area.append(frame); return;
       }
+      if (!window.XLSX || !window.ExcelJS) throw Error('Excel görüntüleyici yüklenemedi');
+      const bytes = await data.blob.arrayBuffer();
+      const formatted = window.XLSX.read(bytes, {type:'array', cellFormula:true});
+      if (!area.isConnected) return;
+      if (/\.xls$/i.test(item.name)) {
+        const sheet = formatted.Sheets[formatted.SheetNames[0]];
+        const table = document.createElement('table'); table.className = 'ag-excel-table';
+        const rows = window.XLSX.utils.sheet_to_json(sheet, {header:1, raw:false, defval:'', blankrows:true});
+        rows.slice(0,500).forEach(row => { const tr = document.createElement('tr'); row.slice(0,150).forEach(value => { const td = document.createElement('td'); td.textContent = String(value); tr.append(td); }); table.append(tr); });
+        const viewport = document.createElement('div'); viewport.className = 'ag-excel-viewport'; viewport.append(table);
+        const notice = document.createElement('p'); notice.textContent = 'Eski .xls biçiminde renkler gösterilemiyor. Biçimli ön izleme için dosyayı .xlsx olarak kaydet.';
+        area.append(viewport, notice); return;
+      }
+      const workbook = new window.ExcelJS.Workbook(); await workbook.xlsx.load(bytes);
+      if (!area.isConnected) return;
+      const sheets = workbook.worksheets.filter(sheet => sheet.state === 'visible');
+      if (!sheets.length) throw Error('Görünür sayfa bulunamadı');
+      const viewport = document.createElement('div'); viewport.className = 'ag-excel-viewport'; viewport.tabIndex = 0; viewport.setAttribute('aria-label', 'Excel ön izlemesi; yatay ve dikey kaydırılabilir');
+      const tabs = document.createElement('div'); tabs.className = 'ag-excel-tabs';
+      for (const sheet of sheets) {
+        const tab = button(sheet.name, () => { tabs.querySelectorAll('button').forEach(b => b.classList.remove('active')); tab.classList.add('active'); renderSheet(sheet, formatted.Sheets[sheet.name], viewport); });
+        tabs.append(tab);
+      }
+      area.append(viewport, tabs); tabs.firstElementChild.click();
     } catch { if (area.isConnected) area.textContent = 'Ön izleme açılamadı. Dosyayı indirerek açabilirsin.'; }
-    finally { trigger.disabled = false; }
   }
   function renderPreviews(records) {
     clearPreviews();
-    const adamayFrame = grid.querySelector('.ag-drop[data-type="adamay"]');
-    adamayFrame.querySelector('.ag-frame-download')?.remove();
     const currentRecords = records.filter(item => item.month === Number(month.value)).sort((a, b) => b.created - a.created);
-    const formatted = currentRecords.find(item => item.type === 'adamay' && item.hasOriginal);
-    if (formatted) {
-      const downloadButton = button('↓ İndir', () => download(formatted));
-      downloadButton.className = 'ag-frame-download';
-      downloadButton.setAttribute('aria-label', `${formatted.name} düzenlenmiş Excel dosyasını indir`);
-      adamayFrame.append(downloadButton);
-    }
-    currentRecords.forEach(item => {
-      const container = grid.querySelector(`.ag-drop[data-type="${item.type}"] .ag-card-previews`);
-      if (!container) return;
-      const card = document.createElement('article'); card.className = 'ag-preview-card';
-      const header = document.createElement('div'); header.className = 'ag-preview-head';
-      const title = document.createElement('strong'); title.textContent = item.name;
-      const area = document.createElement('div'); area.className = 'ag-preview-body';
-      const open = button('Yenile', () => previewFile(item, area, open));
-      const get = button('İndir', () => download(item)); header.append(title, open, get); if (item.hasOriginal) header.append(button('Ham dosya', () => download(item, true))); card.append(header, area); container.append(card);
-      previewFile(item, area, open);
+    grid.querySelectorAll('.ag-drop').forEach(frame => {
+      frame.classList.remove('ag-loaded'); frame.querySelector('.ag-frame-actions')?.remove();
+      const item = currentRecords.find(record => record.type === frame.dataset.type);
+      if (!item) return;
+      frame.classList.add('ag-loaded');
+      const actions = document.createElement('div'); actions.className = 'ag-frame-actions';
+      const choose = document.createElement('label'); choose.className = 'ag-change-file'; choose.textContent = 'Dosya değiştir';
+      choose.addEventListener('click', () => frame.querySelector('input[type=file]').click());
+      const get = button('↓ İndir', () => download(item)); get.setAttribute('aria-label', `${item.name} dosyasını indir`);
+      actions.append(choose, get); frame.append(actions);
+      const container = frame.querySelector('.ag-card-previews');
+      const area = document.createElement('div'); area.className = 'ag-preview-body'; container.append(area);
+      previewFile(item, area);
     });
   }
   let generation = 0;

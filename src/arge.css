@@ -183,3 +183,23 @@ main:has(> #page-arge[style*="block"]) {background-color:#0b1321;background-imag
 #page-arge .ag-frame-download {position:absolute;top:12px;right:12px;z-index:1;padding:8px 12px;border:1px solid #68bcff;border-radius:8px;background:#174671;color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer;opacity:0;transition:opacity .15s}
 #page-arge .ag-drop[data-type="adamay"]:hover .ag-frame-download,#page-arge .ag-drop[data-type="adamay"]:focus-within .ag-frame-download {opacity:1}
 @media (hover:none) {#page-arge .ag-frame-download {opacity:1}}
+
+/* Yüklenen belge doğrudan çerçevenin içinde gösterilir. */
+#page-arge .ag-drop.ag-loaded {position:relative;padding:0;min-height:0;overflow:hidden}
+#page-arge .ag-drop.ag-loaded .ag-empty-upload {display:none}
+#page-arge .ag-drop.ag-loaded .ag-card-previews {width:100%}
+#page-arge .ag-drop.ag-loaded .ag-preview-body {padding:0;height:300px;overflow:hidden;display:flex;flex-direction:column;background:#fff;color:#222}
+#page-arge .ag-drop[data-type="dagilim"].ag-loaded .ag-preview-body {height:450px}
+#page-arge .ag-frame-actions {position:absolute;top:10px;right:10px;z-index:3;display:flex;gap:6px;opacity:0;transition:opacity .15s}
+#page-arge .ag-loaded:hover .ag-frame-actions,#page-arge .ag-loaded:focus-within .ag-frame-actions {opacity:1}
+#page-arge .ag-frame-actions button,#page-arge .ag-change-file {border:1px solid #68bcff;border-radius:7px;background:#174671;color:#fff;padding:7px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+#page-arge .ag-excel-viewport {flex:1;min-height:0;max-width:100%;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;background:#fff}
+#page-arge .ag-preview-body .ag-excel-table {table-layout:fixed;border-collapse:collapse;width:max-content;min-width:0;background:#fff;color:#000;font:11pt Calibri,Arial,sans-serif}
+#page-arge .ag-preview-body .ag-excel-table td {box-sizing:border-box;border:1px solid #ddd;padding:1px 3px;min-width:0;max-width:none;white-space:nowrap;overflow:hidden;text-overflow:clip;overflow-wrap:normal;text-align:left;vertical-align:bottom;line-height:1.15}
+#page-arge .ag-excel-rotated {display:inline-block;writing-mode:vertical-rl;transform:rotate(180deg);white-space:normal;max-height:220px}
+#page-arge .ag-excel-tabs {flex:none;display:flex;gap:2px;overflow-x:auto;background:#e8e8e8;border-top:1px solid #aaa;padding:2px}
+#page-arge .ag-excel-tabs button {flex:none;border:0;border-bottom:2px solid transparent;background:transparent;color:#333;padding:4px 10px;font-size:11px;cursor:pointer}
+#page-arge .ag-excel-tabs button.active {background:#fff;border-color:#16844c;color:#126b40;font-weight:bold}
+#page-arge .ag-excel-limit {color:#222;background:#fff;padding:8px}
+@media (hover:none) {#page-arge .ag-frame-actions {opacity:1}}
+@media(max-width:600px) {#page-arge .ag-drop[data-type="dagilim"].ag-loaded .ag-preview-body {height:300px} #page-arge .ag-drop.ag-loaded .ag-preview-body {height:240px}}
