@@ -74,7 +74,7 @@
       return [el.getAttribute('name'), target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '')];
     }));
     const norm = value => String(value == null ? '' : value).trim().toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ');
-    const cells = [], xmlByPath = new Map(); let example = null;
+    const cells = [], xmlByPath = new Map(), rowsByPath = new Map(); let example = null;
     for (const name of book.SheetNames) {
       const sheet = book.Sheets[name], path = paths.get(name), entry = path && zip.file(path);
       if (!sheet['!ref'] || !entry) continue;
@@ -90,25 +90,45 @@
       const xml = await entry.async('string'), tags = new Map();
       xml.replace(/<c\b[^>]*\br="([A-Z]+[0-9]+)"[^>]*>/g, (tag, address) => { tags.set(address, tag); return tag; });
       xmlByPath.set(path, xml);
+      const personnelRows = new Set();
+      rowsByPath.set(path, personnelRows);
       for (const header of headers) {
+        const blockRows = [], namedRows = [];
+        let foundTotal = false;
         for (let r = header.r + 1; r <= Math.min(range.e.r, header.r + 500); r++) {
           const get = c => sheet[window.XLSX.utils.encode_cell({r,c})];
           const first = norm(get(header.c)?.v), last = norm(get(header.c+1)?.v);
           const amount = get(header.c+2), address = window.XLSX.utils.encode_cell({r,c:header.c+2});
-          if (norm(amount?.v).includes('TOPLAM ADAM/AY')) break;
+          if (norm(amount?.v).includes('TOPLAM ADAM/AY')) { foundTotal = true; break; }
+          blockRows.push(r + 1);
+          if (first && last) namedRows.push(r + 1);
           if (!first || !last || !amount || (amount.t !== 'n' && !amount.f) || !tags.has(address)) continue;
           cells.push({path,address});
           if (first === 'SELİM' && last === 'SÜZER') example = (tags.get(address).match(/\bs="([0-9]+)"/) || [])[1] || '0';
         }
+        for (const row of (foundTotal ? blockRows : namedRows)) personnelRows.add(row);
       }
     }
-    if (example == null) throw new Error('Selim Süzer’in örnek maaş biçimi bulunamadı; dosya değiştirilmedi.');
+    if (example == null) say('Selim Süzer’in örnek maaş biçimi bulunamadı; mevcut maaş biçimleri korundu.', true);
     for (const [path, xml] of xmlByPath) {
       const addresses = new Set(cells.filter(cell => cell.path === path).map(cell => cell.address));
-      const updated = xml.replace(/<c\b[^>]*\br="([A-Z]+[0-9]+)"[^>]*>/g, (tag, address) => {
-        if (!addresses.has(address)) return tag;
+      let updated = xml.replace(/<c\b[^>]*\br="([A-Z]+[0-9]+)"[^>]*>/g, (tag, address) => {
+        if (example == null || !addresses.has(address)) return tag;
         return tag.replace(/\s+s="[^"]*"/, '').replace(/(\s*\/?>)$/, ` s="${example}"$1`);
       });
+      const missingRows = new Set(rowsByPath.get(path));
+      updated = updated.replace(/<row\b[^>]*\br="([0-9]+)"[^>]*>/g, (tag, number) => {
+        if (!missingRows.delete(Number(number))) return tag;
+        return tag.replace(/\s+(?:ht|customHeight)="[^"]*"/g, '').replace(/(\s*\/?>)$/, ' ht="16" customHeight="1"$1');
+      });
+      for (const number of missingRows) {
+        let inserted = false;
+        updated = updated.replace(/<row\b[^>]*\br="([0-9]+)"[^>]*>|<\/sheetData>/g, (tag, next) => {
+          if (inserted || (next && Number(next) < number)) return tag;
+          inserted = true;
+          return `<row r="${number}" ht="16" customHeight="1"/>${tag}`;
+        });
+      }
       if (updated !== xml) zip.file(path, updated);
     }
     return new Blob([await zip.generateAsync({type:'arraybuffer'})], {type:blob.type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
