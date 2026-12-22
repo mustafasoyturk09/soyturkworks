@@ -202,6 +202,11 @@ main:has(> #page-arge[style*="block"]) {background-color:#0b1321;background-imag
 #page-arge .ag-loaded:hover .ag-frame-actions,#page-arge .ag-loaded:focus-within .ag-frame-actions {opacity:1}
 #page-arge .ag-frame-actions button,#page-arge .ag-change-file {border:1px solid #68bcff;border-radius:7px;background:#174671;color:#fff;padding:7px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 #page-arge .ag-excel-viewport {flex:1;min-height:0;max-width:100%;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;background:#fff}
+#page-arge .ag-pdf-viewport {flex:1;min-height:0;max-width:100%;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;background:#e6e6e6}
+#page-arge .ag-pdf-pages {width:max-content;min-width:100%;zoom:var(--ag-zoom, .5)}
+#page-arge .ag-pdf-page {margin:0 auto 8px;background:#fff;box-shadow:0 1px 5px #0003}
+#page-arge .ag-pdf-page canvas {display:block}
+#page-arge .ag-preview-body:has(.ag-pdf-viewport) .ag-zoom {bottom:8px}
 #page-arge .ag-preview-body .ag-excel-table {table-layout:fixed;border-collapse:collapse;width:max-content;min-width:0;background:#fff;color:#000;font:11pt Calibri,Arial,sans-serif}
 #page-arge .ag-preview-body .ag-excel-table td {box-sizing:border-box;border:1px solid #ddd;padding:1px 3px;min-width:0;max-width:none;white-space:nowrap;overflow:hidden;text-overflow:clip;overflow-wrap:normal;text-align:left;vertical-align:bottom;line-height:1.15}
 #page-arge .ag-excel-rotated {display:inline-block;writing-mode:vertical-rl;transform:rotate(180deg);white-space:normal;max-height:220px}
