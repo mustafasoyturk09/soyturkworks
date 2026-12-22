@@ -91,8 +91,8 @@ main:has(> #page-arge[style*="block"]) {max-width:none!important;width:auto;flex
 @media(max-width:600px) {#page-arge .ag-hero {padding:23px 21px}#page-arge .ag-hero h1 {font-size:26px}#page-arge .ag-period {display:flex;align-items:stretch;flex-direction:column}#page-arge .ag-selects {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 
 /* Ar-Ge çalışma alanı: sistemin koyu lacivert yüzeyleri. */
-body:has(> main > #page-arge[style*="block"]) {background:#0b1424}
-main:has(> #page-arge[style*="block"]) {background:#0b1424;color:#e7edf7}
+body:has(> main > #page-arge[style*="block"]) {background:linear-gradient(180deg,var(--ink),var(--ink-2) 60%,var(--ink) 100%)}
+main:has(> #page-arge[style*="block"]) {background:linear-gradient(180deg,var(--ink),var(--ink-2) 60%,var(--ink) 100%);color:#e7edf7}
 #page-arge {color:#e7edf7;color-scheme:dark}
 #page-arge .ag-period,#page-arge .ag-upload,#page-arge .ag-archive,#page-arge .ag-previews {position:relative;overflow:hidden;background:linear-gradient(145deg,#14243a,#101d30);border:1px solid #35465d;border-radius:14px;margin-top:20px;padding:25px 28px;box-shadow:0 9px 28px #0004,inset 0 1px #ffffff0b}
 #page-arge .ag-period:before,#page-arge .ag-upload:before,#page-arge .ag-archive:before,#page-arge .ag-previews:before {content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(#d9b56d,#688cbd)}
