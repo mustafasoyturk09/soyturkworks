@@ -23,14 +23,20 @@ test('eksik ay veya sayısal olmayan dağılım sessizce işlenmez', () => {
   assert.throws(()=>SWArgeAdamAy.extract(book,11,XLSX),/ay/);
   assert.throws(()=>SWArgeAdamAy.extract(book,10,XLSX),/sayısal olmayan/);
 });
-test('seçilen ayda dağılımı olmayan personelin bütün satırı örnekteki pembe ile boyanır', async () => {
-  const book=workbook([['Sayı',null,'Ekim',null,'Kasım'],[null,null,'A','B','C'],[1,'ÇALIŞAN',1,null,null],[2,'DAĞILIMSIZ',null,null,1],[3,'SIFIR',0,0,null]]);
+test('seçilen ayda ham dosyada işaretlenen satırlar pembe, boş ama işaretsiz satırlar normal kalır', async () => {
+  const book=workbook([['Sayı',null,'Ekim',null,'Kasım'],[null,null,'A','B','C'],[1,'ÇALIŞAN',1,null,null],[2,'BOYALI',null,null,1],[3,'BOŞ AMA BOYASIZ',0,0,null],[4,'DİĞER AY',null,null,null]]);
+  book.Sheets.AdamAy.C4={t:'z',s:{patternType:'solid',fgColor:{theme:3,rgb:'44546A'}}};
+  book.Sheets.AdamAy.E6={t:'z',s:{patternType:'solid',fgColor:{rgb:'FFC000'}}};
   const data=SWArgeAdamAy.extract(book,10,XLSX);
   const bytes=await SWArgeAdamAy.make(data,2026,10,ExcelJS);
   const result=new ExcelJS.Workbook(); await result.xlsx.load(bytes);
   const sheet=result.getWorksheet('AdamAy');
-  for (const row of [4,5]) for (let col=1;col<=4;col++) assert.equal(sheet.getCell(row,col).fill?.fgColor?.argb,'FFFF2F92');
+  for (let col=1;col<=4;col++) { assert.equal(sheet.getCell(4,col).fill?.fgColor?.argb,'FFFF2F92'); assert.equal(sheet.getCell(4,col).font.color.theme,0); }
   assert.notEqual(sheet.getCell(3,2).fill?.fgColor?.argb,'FFFF2F92');
+  assert.notEqual(sheet.getCell(5,2).fill?.fgColor?.argb,'FFFF2F92');
+  assert.notEqual(sheet.getCell(6,2).fill?.fgColor?.argb,'FFFF2F92');
+  assert.equal(sheet.getCell('C2').fill.fgColor.theme,9);
+  assert.equal(sheet.getCell('D2').fill.fgColor.theme,2);
   assert.equal(sheet.getCell(4,3).value,null);
   assert.equal(sheet.getCell(5,3).value,0);
 });

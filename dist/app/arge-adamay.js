@@ -42,7 +42,14 @@
         if (typeof value !== 'number' || !Number.isFinite(value)) throw Error(`${r+1}. satırda sayısal olmayan proje dağılımı var.`);
         return value;
       });
-      people.push({number:row[0] ?? people.length + 1, name:person, values});
+      // Ham dosyada dönem dışındaki personel, ilgili ayın proje hücrelerinde boyalıdır.
+      const marked = columns.some(({col}) => {
+        const fill = sheet[XLSX.utils.encode_cell({r,c:col})]?.s;
+        if (fill?.patternType !== 'solid' || !fill.fgColor) return false;
+        const color = fill.fgColor;
+        return !(color.rgb && /^(?:FF)?FFFFFF$/i.test(color.rgb));
+      });
+      people.push({number:row[0] ?? people.length + 1, name:person, values, marked});
     }
     if (!people.length) throw Error('Personel satırları bulunamadı.');
     return {titles:columns.map(c => c.title), people};
@@ -56,19 +63,21 @@
     if (last > 3) sheet.mergeCells(1,3,1,last);
     const heading = sheet.getCell('C1'); heading.value = months[month-1].toLocaleUpperCase('tr-TR');
     for (const cell of [sheet.getCell('A1'), heading]) { cell.font = {name:'Calibri',size:25,bold:true}; cell.alignment = {horizontal:'center',vertical:'middle',wrapText:true}; }
-    heading.fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FFC4BD97'}};
-    const colors = ['FF8064A2','FFEEECE1','FF4BACC6','FF95B3D7','FF9BBB59','FFF79646'];
+    sheet.getCell('A1').alignment = {horizontal:'center',vertical:'middle',wrapText:true,textRotation:45};
+    heading.font = {name:'Calibri',size:25,bold:true,color:{theme:0}};
+    heading.fill = {type:'pattern',pattern:'solid',fgColor:{theme:3,tint:-0.249977111117893}};
+    const colors = [{theme:9},{theme:2},{theme:7},{theme:4,tint:0.3999755851924192},{theme:5},{theme:6}];
     const thick = {style:'thick'}, thin = {style:'thin'};
     data.titles.forEach((title,i) => {
-      const c = sheet.getCell(2,i+3); c.value = title; c.font = {name:'Calibri',size:12}; c.fill = {type:'pattern',pattern:'solid',fgColor:{argb:colors[i % colors.length]}};
+      const c = sheet.getCell(2,i+3); c.value = title; c.font = {name:'Calibri',size:12}; c.fill = {type:'pattern',pattern:'solid',fgColor:colors[i % colors.length]};
       c.alignment = {horizontal:'center',vertical:'middle',textRotation:90,wrapText:true}; c.border = {left:thick,right:thick,top:thick};
     });
     data.people.forEach((person,i) => {
       const row = sheet.getRow(i+3); row.height = 16; row.getCell(1).value = person.number; row.getCell(2).value = person.name;
       row.getCell(1).border = {left:thick}; row.getCell(2).font = {name:'Calibri',size:12}; row.getCell(2).border = {left:thin,top:thin,bottom:thin};
       person.values.forEach((value,j) => { const c=row.getCell(j+3); c.value=value; c.font={name:'Calibri',size:12}; c.alignment={horizontal:'center',vertical:'middle'}; c.numFmt='0.0'; c.border={left:thick,right:thick,top:thin,bottom:thin}; });
-      if (person.values.every(value => value === null || value === 0)) {
-        for (let col=1; col<=last; col++) row.getCell(col).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FFFF2F92'}};
+      if (person.marked) {
+        for (let col=1; col<=last; col++) { const cell = row.getCell(col); cell.fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FFFF2F92'}}; cell.font = {...cell.font,color:{theme:0}}; }
       }
     });
     const total = sheet.getRow(totalRow); total.height=26; total.getCell(2).value='Toplam Adam/Ay'; total.getCell(2).font={name:'Calibri',size:12,bold:true}; total.getCell(2).border={left:thin,top:thick,bottom:thick};

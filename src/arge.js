@@ -51,6 +51,22 @@
   }
   function validYear() { const n = Number(year.value); return Number.isInteger(n) && n >= 2000 && n <= 2100 ? n : null; }
   function say(message, isError = false) { status.textContent = message; status.classList.toggle('ag-error', isError); }
+  async function prepareAdamay(file, selectedYear, selectedMonth) {
+    if (!window.XLSX || !window.ExcelJS || !window.SWArgeAdamAy) throw new Error('Excel araçları yüklenemedi; sayfayı yenileyip tekrar dene.');
+    const book = window.XLSX.read(await file.arrayBuffer(), {type:'array', cellFormula:true, cellStyles:true});
+    const data = window.SWArgeAdamAy.extract(book, selectedMonth, window.XLSX);
+    const bytes = await window.SWArgeAdamAy.make(data, selectedYear, selectedMonth, window.ExcelJS);
+    return new Blob([bytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  }
+  const updatedAdamay = new Map();
+  async function currentBlob(item, data) {
+    if (item.type !== 'adamay' || !data.originalBlob || data.formatVersion === 2) return data.blob;
+    if (!updatedAdamay.has(item.id)) {
+      const promise = prepareAdamay(data.originalBlob, item.year, item.month).catch(error => { updatedAdamay.delete(item.id); throw error; });
+      updatedAdamay.set(item.id, promise);
+    }
+    return updatedAdamay.get(item.id);
+  }
   async function addFiles(type, files) {
     const selectedYear = validYear(), selectedMonth = Number(month.value), chosen = Array.from(files || []);
     if (!chosen.length) return;
@@ -60,12 +76,8 @@
       const prepared = [];
       for (const file of chosen) {
         if (type.id !== 'adamay') { prepared.push({blob:file, name:file.name}); continue; }
-        if (!window.XLSX || !window.ExcelJS || !window.SWArgeAdamAy) throw new Error('Excel araçları yüklenemedi; sayfayı yenileyip tekrar dene.');
         say(`${file.name} düzenleniyor…`);
-        const book = window.XLSX.read(await file.arrayBuffer(), {type:'array', cellFormula:true});
-        const data = window.SWArgeAdamAy.extract(book, selectedMonth, window.XLSX);
-        const bytes = await window.SWArgeAdamAy.make(data, selectedYear, selectedMonth, window.ExcelJS);
-        const blob = new Blob([bytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+        const blob = await prepareAdamay(file, selectedYear, selectedMonth);
         prepared.push({blob, originalBlob:file, originalName:file.name, name:`${file.name.replace(/\.[^.]+$/, '')} - ${months[selectedMonth-1]} ${selectedYear}.xlsx`});
       }
       const db = await database();
@@ -74,7 +86,7 @@
         for (const file of prepared) {
           const id = crypto.randomUUID();
           tx.objectStore('metadata').add({id, year:selectedYear, month:selectedMonth, type:type.id, name:file.name, size:file.blob.size, created:Date.now(), hasOriginal:!!file.originalBlob});
-          tx.objectStore('files').add({id, blob:file.blob, originalBlob:file.originalBlob, originalName:file.originalName});
+          tx.objectStore('files').add({id, blob:file.blob, originalBlob:file.originalBlob, originalName:file.originalName, formatVersion:file.originalBlob ? 2 : undefined});
         }
         tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error || new Error('Kayıt tamamlanamadı.'));
       });
@@ -87,7 +99,7 @@
       const db = await database();
       const data = await new Promise((resolve,reject) => { const req = db.transaction('files').objectStore('files').get(item.id); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
       if (!data) throw new Error('Dosya bulunamadı');
-      const blob = original ? data.originalBlob : data.blob; if (!blob) throw new Error('Dosya bulunamadı');
+      const blob = original ? data.originalBlob : await currentBlob(item, data); if (!blob) throw new Error('Dosya bulunamadı');
       const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = original ? data.originalName : item.name; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch { say('Dosya indirilemedi.', true); }
   }
@@ -117,7 +129,7 @@
   function clearPreviews() { previewUrls.forEach(URL.revokeObjectURL); previewUrls = []; grid.querySelectorAll('.ag-card-previews').forEach(container => container.replaceChildren()); }
   function excelColor(color, fallback) {
     if (!color) return fallback;
-    const themes = ['#ffffff','#000000','#e7e6e6','#44546a','#4472c4','#ed7d31','#a5a5a5','#ffc000','#5b9bd5','#70ad47'];
+    const themes = ['#ffffff','#000000','#44546a','#e7e6e6','#5b9bd5','#ed7d31','#a5a5a5','#ffc000','#4472c4','#70ad47'];
     const base = color.argb && /^[0-9a-f]{8}$/i.test(color.argb) ? '#' + color.argb.slice(2) : Number.isInteger(color.theme) ? themes[color.theme] : null;
     if (!base) return fallback;
     if (!Number.isFinite(color.tint) || color.tint === 0) return base;
@@ -198,13 +210,15 @@
       const db = await database();
       const data = await new Promise((resolve,reject) => { const req = db.transaction('files').objectStore('files').get(item.id); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
       if (!data?.blob || !area.isConnected) return;
+      const blob = await currentBlob(item, data);
+      if (!area.isConnected) return;
       area.replaceChildren();
       if (/\.pdf$/i.test(item.name)) {
-        const url = URL.createObjectURL(data.blob); previewUrls.push(url);
+        const url = URL.createObjectURL(blob); previewUrls.push(url);
         const frame = document.createElement('iframe'); frame.title = item.name + ' ön izlemesi'; frame.src = url; area.append(frame); return;
       }
       if (!window.XLSX || !window.ExcelJS) throw Error('Excel görüntüleyici yüklenemedi');
-      const bytes = await data.blob.arrayBuffer();
+      const bytes = await blob.arrayBuffer();
       const formatted = window.XLSX.read(bytes, {type:'array', cellFormula:true});
       if (!area.isConnected) return;
       if (/\.xls$/i.test(item.name)) {
