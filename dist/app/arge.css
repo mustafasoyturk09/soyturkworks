@@ -130,3 +130,21 @@ main:has(> #page-arge[style*="block"]) {background-color:#0b1321;background-imag
 #page-arge .ag-hero,#page-arge .ag-period,#page-arge .ag-upload,#page-arge .ag-archive,#page-arge .ag-previews,#page-arge .ag-drop,#page-arge .ag-note,#page-arge .ag-preview-card,#page-arge .ag-preview-head {background:transparent;box-shadow:none}
 #page-arge .ag-hero:after {content:none}
 #page-arge .ag-drop.ag-over {background:#203148}
+
+/* Belge çerçeveleri: ana çalışma dosyası üstte, kaynaklar altında. */
+#page-arge .ag-grid {grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}
+#page-arge .ag-drop[data-type="dagilim"] {grid-column:1 / -1}
+#page-arge .ag-drop {overflow:hidden}
+#page-arge .ag-drop-top {min-height:48px}
+#page-arge .ag-document-icon {position:relative;display:grid;place-items:end center;width:34px;height:44px;padding-bottom:5px;box-sizing:border-box;border-radius:4px 9px 4px 4px;color:#fff;font-weight:900;font-size:18px;background:linear-gradient(145deg,#52edac,#009861);box-shadow:0 0 18px #13dc9a80,inset 0 1px #ffffff99}
+#page-arge .ag-document-icon:before {content:'';position:absolute;right:0;top:0;border-top:10px solid #d8fff0;border-left:10px solid transparent}
+#page-arge .ag-icon-pdf {background:linear-gradient(145deg,#ff8f92,#c72942);box-shadow:0 0 18px #ff536c80,inset 0 1px #ffffff99;font-size:10px}
+#page-arge .ag-icon-pdf:before {border-top-color:#ffe1e4}
+#page-arge .ag-card-previews {min-width:0}
+#page-arge .ag-preview-card {margin-top:16px;min-width:0;overflow:hidden}
+#page-arge .ag-preview-head {flex-wrap:wrap;gap:6px}
+#page-arge .ag-preview-head strong {flex-basis:100%;min-width:0;overflow-wrap:anywhere}
+#page-arge .ag-preview-body {max-width:100%;overflow:auto}
+#page-arge .ag-drop[data-type="dagilim"] .ag-preview-body {height:360px}
+@media(max-width:900px) {#page-arge .ag-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px) {#page-arge .ag-grid {grid-template-columns:minmax(0,1fr)} #page-arge .ag-drop[data-type="dagilim"] .ag-preview-body {height:240px}}
