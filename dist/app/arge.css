@@ -228,10 +228,14 @@ main:has(> #page-arge[style*="block"]) {background-color:#0b1321;background-imag
 #page-arge .ag-clear:hover .ef-trash-tip,#page-arge .ag-clear:focus-visible .ef-trash-tip {opacity:1}
 #page-arge .ag-loaded .ag-preview-body {position:relative}
 #page-arge .ag-preview-body .ag-excel-table {zoom:var(--ag-zoom,1)}
-#page-arge .ag-zoom {position:absolute;right:8px;bottom:34px;z-index:2;display:flex;align-items:center;gap:2px;padding:3px;border:1px solid #597991;border-radius:8px;background:rgba(12,29,44,.94);box-shadow:0 0 12px rgba(51,164,235,.32);color:#e9f5ff}
+#page-arge .ag-zoom {position:absolute;right:8px;bottom:8px;z-index:2;display:flex;align-items:center;gap:2px;padding:3px;border:1px solid #597991;border-radius:8px;background:rgba(12,29,44,.94);box-shadow:0 0 12px rgba(51,164,235,.32);color:#e9f5ff}
 #page-arge .ag-zoom button {display:grid;place-items:center;width:30px;height:28px;padding:4px;border:0;border-radius:5px;background:transparent;color:#8bd4ff;cursor:pointer}
 #page-arge .ag-zoom button:hover {background:#244a68;color:#fff}
 #page-arge .ag-zoom button:disabled {opacity:.4;cursor:default}
 #page-arge .ag-zoom svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;filter:drop-shadow(0 0 3px #48b6ff)}
 #page-arge .ag-zoom-value {min-width:34px;text-align:center;font-size:11px;font-weight:700}
-@media(max-width:600px) {#page-arge .ag-selects {grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px;gap:8px}#page-arge .ag-zoom {right:5px;bottom:30px}}
+@media(max-width:600px) {#page-arge .ag-selects {grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px;gap:8px}#page-arge .ag-zoom {right:5px;bottom:8px}}
+
+#page-arge .ag-zoom button[aria-pressed="true"] {background:#245a80;color:#fff;box-shadow:0 0 8px rgba(72,182,255,.65)}
+#page-arge .ag-excel-viewport.ag-pan-enabled, #page-arge .ag-pdf-viewport.ag-pan-enabled {cursor:grab;touch-action:none;user-select:none}
+#page-arge .ag-excel-viewport.ag-panning, #page-arge .ag-pdf-viewport.ag-panning {cursor:grabbing}

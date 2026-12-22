@@ -12,7 +12,7 @@
   const months = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
   root.innerHTML = `<div class="ag-shell">
     <header class="ag-hero"><div><div class="ag-kicker">ÇALIŞMA ALANI / AR-GE</div><h1>Ar-Ge Dağılımları</h1><p>Çalışacağın dönemi seç ve belgelerini yükle.</p></div></header>
-    <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><span class="ag-section-tag">01 / DÖNEM</span><h2 id="ag-period-title">Çalışma dönemini seç</h2><p>Hangi ayın dağılımını hazırlayacaksan o yılı ve ayı seç. Yüklediğin belgeler bu döneme kaydedilir.</p></div><div class="ag-selects"><label>Yıl <input id="ag-year" type="number" min="2000" max="2100" inputmode="numeric"></label><label>Çalışılacak ay <select id="ag-month"></select></label><button type="button" class="ag-clear ef-trash" id="ag-clear" aria-label="Çalışma ekranını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Temizle</span></button></div></section>
+    <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><h2 id="ag-period-title">Çalışma dönemini seç</h2></div><div class="ag-selects"><label>Yıl <input id="ag-year" type="number" min="2000" max="2100" inputmode="numeric"></label><label>Çalışılacak ay <select id="ag-month"></select></label><button type="button" class="ag-clear ef-trash" id="ag-clear" aria-label="Çalışma ekranını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Temizle</span></button></div></section>
     <section class="ag-upload" aria-label="Dönem belgeleri"><div class="ag-grid" id="ag-grid"></div></section>
     </div>
     <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div><span class="ag-section-tag">ARŞİV</span><h2 id="ag-archive-title">Yıllık belge arşivi</h2><p>Seçili yılın dosyalarını görüntüle ve indir.</p></div><div class="ag-archive-tools"><label>Yıl <input id="ag-archive-year" type="number" min="2000" max="2100" inputmode="numeric"></label><span class="ag-count" id="ag-count"></span></div></div><div id="ag-list"></div></section>
@@ -198,12 +198,34 @@
     let previewZoom = 50;
     const minimum = kind === 'PDF' ? 20 : 50;
     const toolbar = document.createElement('div'); toolbar.className = 'ag-zoom';
+    let dragging = null;
+    const hand = button('', () => {
+      const enabled = hand.getAttribute('aria-pressed') !== 'true';
+      hand.setAttribute('aria-pressed', String(enabled));
+      viewport.classList.toggle('ag-pan-enabled', enabled);
+      if (!enabled) { dragging = null; viewport.classList.remove('ag-panning'); }
+    });
+    hand.setAttribute('aria-label', `${kind} ön izlemesinde el aracıyla kaydır`);
+    hand.setAttribute('aria-pressed', 'false'); hand.title = 'El aracıyla kaydır';
+    hand.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V5a1.5 1.5 0 0 1 3 0v5-6a1.5 1.5 0 0 1 3 0v6-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v6c0 4-2.5 7-6.5 7H12c-2 0-3.5-.8-4.7-2.4l-3-4a1.6 1.6 0 0 1 2.4-2.1L8 14z"/></svg>';
+    viewport.addEventListener('pointerdown', event => {
+      if (hand.getAttribute('aria-pressed') !== 'true' || event.button !== 0) return;
+      dragging = { id: event.pointerId, x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop };
+      viewport.setPointerCapture(event.pointerId); viewport.classList.add('ag-panning'); event.preventDefault();
+    });
+    viewport.addEventListener('pointermove', event => {
+      if (!dragging || dragging.id !== event.pointerId) return;
+      viewport.scrollLeft = dragging.left - (event.clientX - dragging.x);
+      viewport.scrollTop = dragging.top - (event.clientY - dragging.y);
+    });
+    const stopDragging = event => { if (dragging?.id === event.pointerId) { dragging = null; viewport.classList.remove('ag-panning'); } };
+    viewport.addEventListener('pointerup', stopDragging); viewport.addEventListener('pointercancel', stopDragging); viewport.addEventListener('lostpointercapture', stopDragging);
     const apply = () => { viewport.style.setProperty('--ag-zoom', String(previewZoom / 100)); value.textContent = `${previewZoom}%`; minus.disabled = previewZoom <= minimum; plus.disabled = previewZoom >= 200; };
     const minus = button('−', () => { previewZoom = Math.max(minimum, previewZoom - 10); apply(); }); minus.setAttribute('aria-label', `${kind} ön izlemesini uzaklaştır`);
     const value = document.createElement('span'); value.className = 'ag-zoom-value';
     const plus = button('+', () => { previewZoom = Math.min(200, previewZoom + 10); apply(); }); plus.setAttribute('aria-label', `${kind} ön izlemesini yakınlaştır`);
     minus.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5M7 10h6"/></svg>'; plus.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5M7 10h6M10 7v6"/></svg>';
-    toolbar.append(minus, value, plus); area.append(toolbar); apply();
+    toolbar.append(hand, minus, value, plus); area.append(toolbar); apply();
   }
   async function previewPdf(blob, area) {
     if (!window.pdfjsLib) await import('./pdf-loader.mjs');
