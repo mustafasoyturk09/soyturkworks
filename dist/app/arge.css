@@ -126,6 +126,7 @@ main:has(> #page-arge[style*="block"]) {background-color:#0b1321;background-imag
 #page-arge [hidden],.ag-submenu[hidden] {display:none!important}
 @media(max-width:600px) {#page-arge .ag-previews {padding:21px 18px} #page-arge .ag-heading {align-items:flex-start;flex-wrap:wrap} #page-arge .ag-preview-head {flex-wrap:wrap} #page-arge .ag-preview-head strong {flex-basis:100%} #page-arge .ag-preview-body {height:240px}}
 
-/* Modül yüzeylerinde sol menünün koyu zemin rengi. */
-#page-arge .ag-hero,#page-arge .ag-period,#page-arge .ag-upload,#page-arge .ag-archive,#page-arge .ag-previews,#page-arge .ag-drop,#page-arge .ag-note,#page-arge .ag-preview-card,#page-arge .ag-preview-head {background:#0b1321}
+/* Paneller, sol menüyle aynı arka planı örten bir renk veya gölge eklemez. */
+#page-arge .ag-hero,#page-arge .ag-period,#page-arge .ag-upload,#page-arge .ag-archive,#page-arge .ag-previews,#page-arge .ag-drop,#page-arge .ag-note,#page-arge .ag-preview-card,#page-arge .ag-preview-head {background:transparent;box-shadow:none}
+#page-arge .ag-hero:after {content:none}
 #page-arge .ag-drop.ag-over {background:#203148}
