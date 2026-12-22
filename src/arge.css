@@ -125,3 +125,7 @@ main:has(> #page-arge[style*="block"]) {background-color:#0b1321;background-imag
 #page-arge .ag-preview-body table {border-collapse:collapse;color:#e2ebf8;font-size:11px} #page-arge .ag-preview-body td {border:1px solid #44566f;padding:5px;min-width:70px;max-width:220px;overflow-wrap:anywhere} #page-arge .ag-preview-caption {font-size:11px;color:#a9b9ce}
 #page-arge [hidden],.ag-submenu[hidden] {display:none!important}
 @media(max-width:600px) {#page-arge .ag-previews {padding:21px 18px} #page-arge .ag-heading {align-items:flex-start;flex-wrap:wrap} #page-arge .ag-preview-head {flex-wrap:wrap} #page-arge .ag-preview-head strong {flex-basis:100%} #page-arge .ag-preview-body {height:240px}}
+
+/* Modül yüzeylerinde sol menünün koyu zemin rengi. */
+#page-arge .ag-hero,#page-arge .ag-period,#page-arge .ag-upload,#page-arge .ag-archive,#page-arge .ag-previews,#page-arge .ag-drop,#page-arge .ag-note,#page-arge .ag-preview-card,#page-arge .ag-preview-head {background:#0b1321}
+#page-arge .ag-drop.ag-over {background:#203148}

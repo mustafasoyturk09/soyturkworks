@@ -11,7 +11,7 @@
     },
     {
       "file": "app/arge.css",
-      "sha256": "02cc5408b6e3cded6b62f90e598e3fc01a6fe733b7572d6777ec2b92a2e7286f"
+      "sha256": "76b90745342857089e7ad0661c50178087ba978988d114f9702d3730eefd245e"
     },
     {
       "file": "app/arge.js",
@@ -331,7 +331,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "ef1f08e3ab3e83a0d0ba1b68cb58561f4c6d669752d263036785176e3933c4c4"
+      "sha256": "e8cdea547241f7c5a0374ecefb5d74c406aa2bbcf400a975d7a9e4d81a3fd3dd"
     },
     {
       "file": "manifest.webmanifest",
