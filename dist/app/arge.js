@@ -16,7 +16,7 @@
     <section class="ag-upload" aria-label="Dönem belgeleri"><div class="ag-grid" id="ag-grid"></div></section>
     </div>
     <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div><span class="ag-section-tag">ARŞİV</span><h2 id="ag-archive-title">Yıllık belge arşivi</h2><p>Seçili yılın dosyalarını görüntüle ve indir.</p></div><div class="ag-archive-tools"><label>Yıl <input id="ag-archive-year" type="number" min="2000" max="2100" inputmode="numeric"></label><span class="ag-count" id="ag-count"></span></div></div><div id="ag-list"></div></section>
-    <div class="ag-note"><strong>Bu sürümde:</strong> Belgelerin arşivlenir; hesaplama ve Excel’e işleme henüz yapılmaz. Dosyalar yalnızca bu cihazdaki tarayıcıda tutulur; başka cihazlara aktarılmaz ve tarayıcı verileri silinirse kaybolabilir. Orijinal dosyalarını saklamaya devam et.</div><p class="ag-status" id="ag-status" role="status" aria-live="polite"></p>
+    <div class="ag-note"><strong>Bu sürümde:</strong> Proje Adam Ay dosyası seçilen aya göre düzenlenir; diğer Excel hesaplamaları henüz yapılmaz. Dosyalar yalnızca bu cihazdaki tarayıcıda tutulur; başka cihazlara aktarılmaz ve tarayıcı verileri silinirse kaybolabilir. Orijinal dosyalarını saklamaya devam et.</div><p class="ag-status" id="ag-status" role="status" aria-live="polite"></p>
   </div>`;
   const $ = s => root.querySelector(s);
   const year = $('#ag-year'), month = $('#ag-month'), status = $('#ag-status'), list = $('#ag-list');
@@ -55,26 +55,38 @@
     if (!selectedYear) { say('Lütfen 2000 ile 2100 arasında bir yıl seç.', true); year.focus(); return; }
     if (chosen.some(file => !type.ext.test(file.name))) { say(`${type.title} için yalnızca ${type.badge} dosyası seç.`, true); return; }
     try {
+      const prepared = [];
+      for (const file of chosen) {
+        if (type.id !== 'adamay') { prepared.push({blob:file, name:file.name}); continue; }
+        if (!window.XLSX || !window.ExcelJS || !window.SWArgeAdamAy) throw new Error('Excel araçları yüklenemedi; sayfayı yenileyip tekrar dene.');
+        say(`${file.name} düzenleniyor…`);
+        const book = window.XLSX.read(await file.arrayBuffer(), {type:'array', cellFormula:true});
+        const data = window.SWArgeAdamAy.extract(book, selectedMonth, window.XLSX);
+        const bytes = await window.SWArgeAdamAy.make(data, selectedYear, selectedMonth, window.ExcelJS);
+        const blob = new Blob([bytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+        prepared.push({blob, originalBlob:file, originalName:file.name, name:`${file.name.replace(/\.[^.]+$/, '')} - ${months[selectedMonth-1]} ${selectedYear}.xlsx`});
+      }
       const db = await database();
       await new Promise((resolve, reject) => {
         const tx = db.transaction(['files','metadata'], 'readwrite');
-        for (const file of chosen) {
+        for (const file of prepared) {
           const id = crypto.randomUUID();
-          tx.objectStore('metadata').add({id, year:selectedYear, month:selectedMonth, type:type.id, name:file.name, size:file.size, created:Date.now()});
-          tx.objectStore('files').add({id, blob:file});
+          tx.objectStore('metadata').add({id, year:selectedYear, month:selectedMonth, type:type.id, name:file.name, size:file.blob.size, created:Date.now(), hasOriginal:!!file.originalBlob});
+          tx.objectStore('files').add({id, blob:file.blob, originalBlob:file.originalBlob, originalName:file.originalName});
         }
         tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error || new Error('Kayıt tamamlanamadı.'));
       });
       say(`${chosen.length} dosya ${months[selectedMonth-1]} ${selectedYear} dönemi için kaydedildi.`); await refresh();
-    } catch (error) { say('Dosyalar kaydedilemedi. Tarayıcı depolama alanını ve izinlerini kontrol et.', true); }
+    } catch (error) { say(`Dosya işlenemedi: ${error.message || 'Tarayıcı depolama alanını ve izinlerini kontrol et.'}`, true); }
   }
   function button(label, handler) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', handler); return b; }
-  async function download(item) {
+  async function download(item, original = false) {
     try {
       const db = await database();
       const data = await new Promise((resolve,reject) => { const req = db.transaction('files').objectStore('files').get(item.id); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
       if (!data) throw new Error('Dosya bulunamadı');
-      const url = URL.createObjectURL(data.blob), link = document.createElement('a'); link.href = url; link.download = item.name; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+      const blob = original ? data.originalBlob : data.blob; if (!blob) throw new Error('Dosya bulunamadı');
+      const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = original ? data.originalName : item.name; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch { say('Dosya indirilemedi.', true); }
   }
   async function remove(item) {
@@ -113,12 +125,27 @@
         const frame = document.createElement('iframe'); frame.title = item.name + ' ön izlemesi'; frame.src = url; area.append(frame);
       } else {
         if (!window.XLSX) throw Error('Excel görüntüleyici yüklenemedi');
-        const book = window.XLSX.read(await data.blob.arrayBuffer(), {type:'array', sheetRows: 21});
+        const book = window.XLSX.read(await data.blob.arrayBuffer(), {type:'array', ...(item.type === 'adamay' && item.hasOriginal ? {} : {sheetRows:21})});
         if (!area.isConnected) return;
-        const sheet = book.Sheets[book.SheetNames[0]]; const rows = window.XLSX.utils.sheet_to_json(sheet, {header:1, raw:false, defval:'', blankrows:true}).slice(0,20);
+        const sheet = book.Sheets[book.SheetNames[0]]; const allRows = window.XLSX.utils.sheet_to_json(sheet, {header:1, raw:false, defval:'', blankrows:true}); const formatted = item.type === 'adamay' && item.hasOriginal; const rows = formatted ? allRows : allRows.slice(0,20);
         const table = document.createElement('table'); const body = document.createElement('tbody');
-        rows.forEach(row => { const tr = document.createElement('tr'); row.slice(0,10).forEach(value => { const td = document.createElement('td'); td.textContent = String(value); tr.append(td); }); body.append(tr); });
-        table.append(body); const caption = document.createElement('p'); caption.className = 'ag-preview-caption'; caption.textContent = (book.SheetNames[0] || 'İlk sayfa') + ' · İlk 20 satır ve 10 sütun'; area.append(caption, table);
+        if (formatted) {
+          table.className = 'ag-adamay-table';
+          const projectCount = Math.max(0, (rows[1] || []).length - 2);
+          rows.forEach((row, index) => {
+            const tr = document.createElement('tr');
+            if (index === 0) {
+              const label = document.createElement('th'); label.rowSpan = 2; label.colSpan = 2; label.textContent = String(row[0] || '');
+              const period = document.createElement('th'); period.colSpan = Math.max(1, projectCount); period.textContent = String(row[2] || ''); tr.append(label, period);
+            } else {
+              const values = index === 1 ? row.slice(2) : row;
+              values.forEach((value, i) => { const cell = document.createElement(index === 1 ? 'th' : 'td'); cell.textContent = String(value); if (index === 1) cell.style.setProperty('--project-color', ['#8064a2','#d6d0bd','#4bacc6','#95b3d7','#9bbb59','#f79646'][i % 6]); tr.append(cell); });
+              if (index === rows.length - 1) tr.className = 'ag-adamay-total';
+            }
+            body.append(tr);
+          });
+        } else rows.forEach(row => { const tr = document.createElement('tr'); row.slice(0,10).forEach(value => { const td = document.createElement('td'); td.textContent = String(value); tr.append(td); }); body.append(tr); });
+        table.append(body); const caption = document.createElement('p'); caption.className = 'ag-preview-caption'; caption.textContent = (book.SheetNames[0] || 'İlk sayfa') + (formatted ? ' · Düzenlenmiş dönem ve proje toplamları' : ' · İlk 20 satır ve 10 sütun'); area.append(caption, table);
       }
     } catch { if (area.isConnected) area.textContent = 'Ön izleme açılamadı. Dosyayı indirerek açabilirsin.'; }
     finally { trigger.disabled = false; }
@@ -133,7 +160,7 @@
       const title = document.createElement('strong'); title.textContent = item.name;
       const area = document.createElement('div'); area.className = 'ag-preview-body';
       const open = button('Yenile', () => previewFile(item, area, open));
-      const get = button('İndir', () => download(item)); header.append(title, open, get); card.append(header, area); container.append(card);
+      const get = button('İndir', () => download(item)); header.append(title, open, get); if (item.hasOriginal) header.append(button('Ham dosya', () => download(item, true))); card.append(header, area); container.append(card);
       previewFile(item, area, open);
     });
   }
@@ -156,7 +183,7 @@
         const row = document.createElement('div'); row.className = 'ag-row';
         const icon = document.createElement('span'); icon.className = 'ag-row-icon'; icon.textContent = /\.pdf$/i.test(item.name) ? 'PDF' : 'XLS';
         const info = document.createElement('div'); info.className = 'ag-file-info'; const name = document.createElement('strong'); name.textContent = item.name; const detail = document.createElement('span'); detail.textContent = `${types.find(t => t.id === item.type)?.title || 'Belge'} · ${Math.max(1, Math.ceil(item.size/1024))} KB`; info.append(name,detail);
-        const actions = document.createElement('div'); actions.className = 'ag-actions'; const d = button('İndir', () => download(item)), del = button('Sil', () => remove(item)); d.setAttribute('aria-label', `${item.name} indir`); del.setAttribute('aria-label', `${item.name} sil`); actions.append(d,del); row.append(icon,info,actions); list.append(row);
+        const actions = document.createElement('div'); actions.className = 'ag-actions'; const d = button('İndir', () => download(item)), del = button('Sil', () => remove(item)); d.setAttribute('aria-label', `${item.name} indir`); del.setAttribute('aria-label', `${item.name} sil`); actions.append(d); if (item.hasOriginal) actions.append(button('Ham dosya', () => download(item, true))); actions.append(del); row.append(icon,info,actions); list.append(row);
       });
     } catch { if (current === generation) { list.textContent = 'Arşiv açılamadı.'; say('Tarayıcı depolama alanına erişilemiyor.', true); } }
   }

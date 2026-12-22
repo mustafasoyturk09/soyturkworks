@@ -171,3 +171,10 @@ main:has(> #page-arge[style*="block"]) {background-color:#0b1321;background-imag
 #page-arge .ag-upload .ag-grid {margin-top:-10px}
 #page-arge .ag-drop[data-type="dagilim"] {min-height:345px;padding-top:75px}
 @media(max-width:600px) {#page-arge .ag-upload .ag-grid {margin-top:-6px} #page-arge .ag-drop[data-type="dagilim"] {min-height:300px;padding-top:51px}}
+
+#page-arge .ag-adamay-table {background:#fff;color:#151515;font-size:12px;min-width:max-content}
+#page-arge .ag-preview-body .ag-adamay-table th,#page-arge .ag-preview-body .ag-adamay-table td {border:1px solid #555;padding:6px;color:#151515}
+#page-arge .ag-adamay-table th {background:#c4bd97;text-align:center;font-weight:700}
+#page-arge .ag-adamay-table tr:nth-child(2) th {background:var(--project-color);min-width:130px;max-width:180px;white-space:normal}
+#page-arge .ag-adamay-table td:first-child {min-width:35px;text-align:center} #page-arge .ag-adamay-table td:nth-child(2) {min-width:175px} #page-arge .ag-adamay-table td:nth-child(n+3) {text-align:center;border-left:3px solid #222;border-right:3px solid #222}
+#page-arge .ag-adamay-total td {font-weight:700;border-top:3px solid #222!important;border-bottom:3px solid #222!important}
