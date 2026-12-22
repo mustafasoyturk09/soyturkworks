@@ -67,6 +67,9 @@
       const row = sheet.getRow(i+3); row.height = 16; row.getCell(1).value = person.number; row.getCell(2).value = person.name;
       row.getCell(1).border = {left:thick}; row.getCell(2).font = {name:'Calibri',size:12}; row.getCell(2).border = {left:thin,top:thin,bottom:thin};
       person.values.forEach((value,j) => { const c=row.getCell(j+3); c.value=value; c.font={name:'Calibri',size:12}; c.alignment={horizontal:'center',vertical:'middle'}; c.numFmt='0.0'; c.border={left:thick,right:thick,top:thin,bottom:thin}; });
+      if (person.values.every(value => value === null || value === 0)) {
+        for (let col=1; col<=last; col++) row.getCell(col).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FFFF2F92'}};
+      }
     });
     const total = sheet.getRow(totalRow); total.height=26; total.getCell(2).value='Toplam Adam/Ay'; total.getCell(2).font={name:'Calibri',size:12,bold:true}; total.getCell(2).border={left:thin,top:thick,bottom:thick};
     data.titles.forEach((_,i) => { const c=total.getCell(i+3), col=c.address.replace(/[0-9]/g,''); const sum=data.people.reduce((n,p)=>n+(p.values[i] || 0),0); c.value={formula:`SUM(${col}3:${col}${bottom})`,result:sum}; c.font={name:'Calibri',size:12,bold:true}; c.alignment={horizontal:'center',vertical:'middle'}; c.numFmt='0.0'; c.border={left:thick,right:thick,top:thick,bottom:thick}; });

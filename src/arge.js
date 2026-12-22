@@ -38,7 +38,7 @@
     grid.append(card);
   });
   const hiddenPreviews = new Set();
-  let previewZoom = 100;
+  let previewZoom = 50;
   let dbPromise;
   function database() {
     if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
