@@ -126,9 +126,27 @@
   document.querySelector('body > aside').addEventListener('click', event => { const other = event.target.closest('.nav-item'); if (other && other !== nav) { submenu.hidden = true; nav.setAttribute('aria-expanded', 'false'); } });
   let previewCleanups = [];
   function clearPreviews() { previewCleanups.forEach(cleanup => cleanup()); previewCleanups = []; grid.querySelectorAll('.ag-card-previews').forEach(container => container.replaceChildren()); }
-  function excelColor(color, fallback) {
+  const defaultExcelThemes = ['#ffffff','#000000','#e7e6e6','#44546a','#5b9bd5','#ed7d31','#a5a5a5','#ffc000','#4472c4','#70ad47'];
+  function workbookThemes(workbook) {
+    const themes = [...defaultExcelThemes], xml = workbook._themes?.theme1;
+    if (!xml) return themes;
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    const scheme = doc.getElementsByTagNameNS('*', 'clrScheme')[0];
+    if (!scheme) return themes;
+    ['lt1','dk1','lt2','dk2','accent1','accent2','accent3','accent4','accent5','accent6'].forEach((name, index) => {
+      const color = scheme.getElementsByTagNameNS('*', name)[0]?.firstElementChild;
+      const value = color?.getAttribute('lastClr') || color?.getAttribute('val');
+      if (/^[0-9a-f]{6}$/i.test(value || '')) themes[index] = `#${value}`;
+    });
+    return themes;
+  }
+  function localizedExcelText(display, cell) {
+    const value = display?.w ?? (cell.value == null ? '' : cell.text || '');
+    if (display?.t !== 'n' || window.XLSX.SSF.is_date(display.z || cell.numFmt || 'General')) return value;
+    return String(value).replace(/\d[\d,.]*/g, number => number.replace(/[,.]/g, separator => separator === ',' ? '.' : ','));
+  }
+  function excelColor(color, fallback, themes) {
     if (!color) return fallback;
-    const themes = ['#ffffff','#000000','#44546a','#e7e6e6','#5b9bd5','#ed7d31','#a5a5a5','#ffc000','#4472c4','#70ad47'];
     const base = color.argb && /^[0-9a-f]{8}$/i.test(color.argb) ? '#' + color.argb.slice(2) : Number.isInteger(color.theme) ? themes[color.theme] : null;
     if (!base) return fallback;
     if (!Number.isFinite(color.tint) || color.tint === 0) return base;
@@ -141,7 +159,7 @@
     const result = rgb.map(v => Math.round(((v - min) / original * chroma + adjusted - chroma / 2) * 255).toString(16).padStart(2, '0'));
     return `#${result.join('')}`;
   }
-  function renderSheet(sheet, formattedSheet, viewport) {
+  function renderSheet(sheet, formattedSheet, viewport, themes) {
     viewport.replaceChildren();
     const maxRows = Math.min(sheet.rowCount, 500), maxCols = Math.min(sheet.columnCount, 150);
     const table = document.createElement('table'); table.className = 'ag-excel-table';
@@ -168,9 +186,9 @@
         const cell = row.getCell(c), td = document.createElement('td'), merged = merges.get(`${r}:${c}`);
         if (merged) { td.rowSpan = merged[0]; td.colSpan = merged[1]; }
         const display = formattedSheet?.[cell.address];
-        td.textContent = display?.w ?? (cell.value == null ? '' : cell.text || '');
+        td.textContent = localizedExcelText(display, cell);
         const font = cell.font || {}, align = cell.alignment || {}, fill = cell.fill || {}, borders = cell.border || {};
-        td.style.backgroundColor = excelColor(fill.fgColor, '#ffffff'); td.style.color = excelColor(font.color, '#000000');
+        td.style.backgroundColor = excelColor(fill.fgColor, '#ffffff', themes); td.style.color = excelColor(font.color, '#000000', themes);
         if (font.bold) td.style.fontWeight = 'bold'; if (font.italic) td.style.fontStyle = 'italic';
         if (font.underline) td.style.textDecoration = 'underline';
         if (font.size) td.style.fontSize = `${font.size * 4 / 3}px`;
@@ -180,7 +198,7 @@
         if (align.wrapText) { td.style.whiteSpace = 'normal'; td.style.overflowWrap = 'anywhere'; }
         for (const side of ['top','right','bottom','left']) if (borders[side]?.style) {
           const weight = /thick|double/.test(borders[side].style) ? 3 : /medium/.test(borders[side].style) ? 2 : 1;
-          td.style[`border${side[0].toUpperCase()+side.slice(1)}`] = `${weight}px solid ${excelColor(borders[side].color, '#000000')}`;
+          td.style[`border${side[0].toUpperCase()+side.slice(1)}`] = `${weight}px solid ${excelColor(borders[side].color, '#000000', themes)}`;
         }
         if (align.textRotation && typeof align.textRotation === 'number') {
           const inner = document.createElement('span'); inner.textContent = td.textContent; inner.className = 'ag-excel-rotated'; td.replaceChildren(inner);
@@ -281,7 +299,7 @@
       }
       if (!window.XLSX || !window.ExcelJS) throw Error('Excel görüntüleyici yüklenemedi');
       const bytes = await blob.arrayBuffer();
-      const formatted = window.XLSX.read(bytes, {type:'array', cellFormula:true});
+      const formatted = window.XLSX.read(bytes, {type:'array', cellFormula:true, cellNF:true});
       if (!area.isConnected) return;
       if (/\.xls$/i.test(item.name)) {
         const sheet = formatted.Sheets[formatted.SheetNames[0]];
@@ -294,12 +312,13 @@
       }
       const workbook = new window.ExcelJS.Workbook(); await workbook.xlsx.load(bytes);
       if (!area.isConnected) return;
+      const themes = workbookThemes(workbook);
       const sheets = workbook.worksheets.filter(sheet => sheet.state === 'visible');
       if (!sheets.length) throw Error('Görünür sayfa bulunamadı');
       const viewport = document.createElement('div'); viewport.className = 'ag-excel-viewport'; viewport.tabIndex = 0; viewport.setAttribute('aria-label', 'Excel ön izlemesi; yatay ve dikey kaydırılabilir');
       const tabs = document.createElement('div'); tabs.className = 'ag-excel-tabs';
       for (const sheet of sheets) {
-        const tab = button(sheet.name, () => { tabs.querySelectorAll('button').forEach(b => b.classList.remove('active')); tab.classList.add('active'); renderSheet(sheet, formatted.Sheets[sheet.name], viewport); });
+        const tab = button(sheet.name, () => { tabs.querySelectorAll('button').forEach(b => b.classList.remove('active')); tab.classList.add('active'); renderSheet(sheet, formatted.Sheets[sheet.name], viewport, themes); });
         tabs.append(tab);
       }
       area.append(viewport, tabs); addZoom(area, viewport); tabs.firstElementChild.click();

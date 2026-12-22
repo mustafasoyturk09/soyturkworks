@@ -193,10 +193,11 @@ main:has(> #page-arge[style*="block"]) {background-color:#0b1321;background-imag
 @media (hover:none) {#page-arge .ag-frame-download {opacity:1}}
 
 /* Yüklenen belge doğrudan çerçevenin içinde gösterilir. */
+#page-arge .ag-drop:not([data-type="dagilim"]) {min-height:260px}
 #page-arge .ag-drop.ag-loaded {position:relative;padding:0;min-height:0;overflow:hidden}
 #page-arge .ag-drop.ag-loaded .ag-empty-upload {display:none}
 #page-arge .ag-drop.ag-loaded .ag-card-previews {width:100%}
-#page-arge .ag-drop.ag-loaded .ag-preview-body {padding:0;height:300px;overflow:hidden;display:flex;flex-direction:column;background:#fff;color:#222}
+#page-arge .ag-drop.ag-loaded .ag-preview-body {padding:0;height:350px;overflow:hidden;display:flex;flex-direction:column;background:#fff;color:#222}
 #page-arge .ag-drop[data-type="dagilim"].ag-loaded .ag-preview-body {height:450px}
 #page-arge .ag-frame-actions {position:absolute;top:10px;right:10px;z-index:3;display:flex;gap:6px;opacity:0;transition:opacity .15s}
 #page-arge .ag-loaded:hover .ag-frame-actions,#page-arge .ag-loaded:focus-within .ag-frame-actions {opacity:1}
@@ -215,7 +216,7 @@ main:has(> #page-arge[style*="block"]) {background-color:#0b1321;background-imag
 #page-arge .ag-excel-tabs button.active {background:#fff;border-color:#16844c;color:#126b40;font-weight:bold}
 #page-arge .ag-excel-limit {color:#222;background:#fff;padding:8px}
 @media (hover:none) {#page-arge .ag-frame-actions {opacity:1}}
-@media(max-width:600px) {#page-arge .ag-drop[data-type="dagilim"].ag-loaded .ag-preview-body {height:300px} #page-arge .ag-drop.ag-loaded .ag-preview-body {height:240px}}
+@media(max-width:600px) {#page-arge .ag-drop[data-type="dagilim"].ag-loaded .ag-preview-body {height:300px} #page-arge .ag-drop.ag-loaded .ag-preview-body {height:280px}}
 
 /* Dönem temizleme ve Excel ön izleme ölçeği */
 #page-arge .ag-selects {align-items:end}
