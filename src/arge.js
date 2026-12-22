@@ -57,8 +57,69 @@
     const bytes = await window.SWArgeAdamAy.make(data, selectedYear, selectedMonth, window.ExcelJS);
     return new Blob([bytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   }
+  // Maaş hücrelerine örnek satırın tüm Excel biçemini uygula; değerleri ve
+  // çalışma kitabının diğer özelliklerini yeniden yazmadan koru.
+  async function formatSalaryCells(blob) {
+    if (!window.XLSX || !window.JSZip) throw new Error('Excel araçları yüklenemedi.');
+    const bytes = await blob.arrayBuffer();
+    const book = window.XLSX.read(bytes, {type:'array', cellStyles:true});
+    const zip = await window.JSZip.loadAsync(bytes);
+    const parse = text => new DOMParser().parseFromString(text, 'application/xml');
+    const workbookXml = parse(await zip.file('xl/workbook.xml').async('string'));
+    const relsXml = parse(await zip.file('xl/_rels/workbook.xml.rels').async('string'));
+    const relations = new Map(Array.from(relsXml.getElementsByTagNameNS('*', 'Relationship'), el => [el.getAttribute('Id'), el.getAttribute('Target')]));
+    const paths = new Map(Array.from(workbookXml.getElementsByTagNameNS('*', 'sheet'), el => {
+      const id = el.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || el.getAttribute('r:id');
+      const target = relations.get(id) || '';
+      return [el.getAttribute('name'), target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '')];
+    }));
+    const norm = value => String(value == null ? '' : value).trim().toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ');
+    const cells = [], xmlByPath = new Map(); let example = null;
+    for (const name of book.SheetNames) {
+      const sheet = book.Sheets[name], path = paths.get(name), entry = path && zip.file(path);
+      if (!sheet['!ref'] || !entry) continue;
+      const range = window.XLSX.utils.decode_range(sheet['!ref']);
+      const headers = [];
+      for (let r = range.s.r; r <= Math.min(range.e.r, 100); r++) {
+        for (let c = range.s.c; c <= Math.min(range.e.c - 2, 150); c++) {
+          const value = (row, col) => norm(sheet[window.XLSX.utils.encode_cell({r:row,c:col})]?.v);
+          if (value(r,c) === 'ADI' && value(r,c+1) === 'SOYADI') headers.push({r,c});
+        }
+      }
+      if (!headers.length) continue;
+      const xml = await entry.async('string'), tags = new Map();
+      xml.replace(/<c\b[^>]*\br="([A-Z]+[0-9]+)"[^>]*>/g, (tag, address) => { tags.set(address, tag); return tag; });
+      xmlByPath.set(path, xml);
+      for (const header of headers) {
+        for (let r = header.r + 1; r <= Math.min(range.e.r, header.r + 500); r++) {
+          const get = c => sheet[window.XLSX.utils.encode_cell({r,c})];
+          const first = norm(get(header.c)?.v), last = norm(get(header.c+1)?.v);
+          const amount = get(header.c+2), address = window.XLSX.utils.encode_cell({r,c:header.c+2});
+          if (norm(amount?.v).includes('TOPLAM ADAM/AY')) break;
+          if (!first || !last || !amount || (amount.t !== 'n' && !amount.f) || !tags.has(address)) continue;
+          cells.push({path,address});
+          if (first === 'SELİM' && last === 'SÜZER') example = (tags.get(address).match(/\bs="([0-9]+)"/) || [])[1] || '0';
+        }
+      }
+    }
+    if (example == null) throw new Error('Selim Süzer’in örnek maaş biçimi bulunamadı; dosya değiştirilmedi.');
+    for (const [path, xml] of xmlByPath) {
+      const addresses = new Set(cells.filter(cell => cell.path === path).map(cell => cell.address));
+      const updated = xml.replace(/<c\b[^>]*\br="([A-Z]+[0-9]+)"[^>]*>/g, (tag, address) => {
+        if (!addresses.has(address)) return tag;
+        return tag.replace(/\s+s="[^"]*"/, '').replace(/(\s*\/?>)$/, ` s="${example}"$1`);
+      });
+      if (updated !== xml) zip.file(path, updated);
+    }
+    return new Blob([await zip.generateAsync({type:'arraybuffer'})], {type:blob.type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  }
+  const updatedDagilim = new Map();
   const updatedAdamay = new Map();
   async function currentBlob(item, data) {
+    if (item.type === 'dagilim') {
+      if (!updatedDagilim.has(item.id)) updatedDagilim.set(item.id, formatSalaryCells(data.blob).catch(error => { say(`Maaş biçimi uygulanamadı: ${error.message || 'Dosya biçimi desteklenmiyor.'} Orijinal dosya gösteriliyor.`, true); return data.blob; }));
+      return updatedDagilim.get(item.id);
+    }
     if (item.type !== 'adamay' || !data.originalBlob || data.formatVersion === 2) return data.blob;
     if (!updatedAdamay.has(item.id)) {
       const promise = prepareAdamay(data.originalBlob, item.year, item.month).catch(error => { updatedAdamay.delete(item.id); throw error; });
