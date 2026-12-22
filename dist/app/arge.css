@@ -168,6 +168,6 @@ main:has(> #page-arge[style*="block"]) {background-color:#0b1321;background-imag
 #page-arge .ag-card-previews {text-align:left}
 
 /* Üstteki çalışma dosyası çerçevesi boşalan alanı da kaplar. */
-#page-arge .ag-upload .ag-grid {margin-top:0}
-#page-arge .ag-drop[data-type="dagilim"] {min-height:315px;padding-top:65px}
-@media(max-width:600px) {#page-arge .ag-drop[data-type="dagilim"] {min-height:280px;padding-top:45px}}
+#page-arge .ag-upload .ag-grid {margin-top:-10px}
+#page-arge .ag-drop[data-type="dagilim"] {min-height:345px;padding-top:75px}
+@media(max-width:600px) {#page-arge .ag-upload .ag-grid {margin-top:-6px} #page-arge .ag-drop[data-type="dagilim"] {min-height:300px;padding-top:51px}}
