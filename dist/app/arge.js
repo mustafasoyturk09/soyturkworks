@@ -26,7 +26,10 @@
   const grid = $('#ag-grid');
   types.forEach(type => {
     const card = document.createElement('div'); card.className = 'ag-drop'; card.dataset.type = type.id;
-    card.innerHTML = `<div class="ag-drop-top"><span class="ag-document-icon ${type.badge === 'PDF' ? 'ag-icon-pdf' : 'ag-icon-excel'}" aria-hidden="true"><span>${type.badge === 'PDF' ? 'PDF' : 'X'}</span></span><span class="ag-badge">${type.badge}</span></div><h3>${type.title}</h3><p>${type.detail}</p><label class="ag-upload-button">Dosya seç<input type="file" accept="${type.accept}" multiple></label><span class="ag-drop-hint">veya buraya sürükle</span><div class="ag-card-previews"></div>`;
+    const icon = type.badge === 'PDF'
+      ? '<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M10 2h22l12 12v37a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="currentColor"/><path d="M32 2v12h12" fill="#ffffff77"/><rect x="2" y="24" width="38" height="19" rx="3" fill="currentColor" stroke="#ffffff99"/><text x="21" y="38" text-anchor="middle" fill="white" font-size="12" font-weight="800">PDF</text></svg>'
+      : '<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M10 2h22l12 12v37a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="currentColor"/><path d="M32 2v12h12" fill="#ffffff77"/><path d="M15 21h19M15 27h19M15 33h19M15 39h19" stroke="#ffffff55" stroke-width="2"/><rect x="2" y="19" width="25" height="24" rx="3" fill="currentColor" stroke="#ffffff99"/><path d="m9 25 9 12m0-12L9 37" stroke="white" stroke-width="3"/></svg>';
+    card.innerHTML = `<div class="ag-drop-top"><span class="ag-document-icon ${type.badge === 'PDF' ? 'ag-icon-pdf' : 'ag-icon-excel'}">${icon}</span></div><h3>${type.title}</h3><p>${type.detail}</p><label class="ag-upload-button">Dosya seç<input type="file" accept="${type.accept}" multiple></label><span class="ag-drop-hint">veya buraya sürükle</span><div class="ag-card-previews"></div>`;
     const input = card.querySelector('input');
     input.addEventListener('change', () => { addFiles(type, input.files); input.value = ''; });
     card.addEventListener('dragover', event => { event.preventDefault(); card.classList.add('ag-over'); });
