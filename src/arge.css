@@ -150,14 +150,14 @@ main:has(> #page-arge[style*="block"]) {background-color:#0b1321;background-imag
 @media(max-width:600px) {#page-arge .ag-grid {grid-template-columns:minmax(0,1fr)} #page-arge .ag-drop[data-type="dagilim"] .ag-preview-body {height:240px}}
 
 /* Gelen E-Fatura Takip'teki belirgin, ışıklı belge çerçeveleri. */
-#page-arge .ag-drop {box-sizing:border-box;min-height:220px;padding:22px 18px;text-align:center;border:2px solid #34d6a6;border-radius:18px;background:#101f2e;box-shadow:inset 0 0 25px #21d39b12,0 0 12px #21d39b18}
+#page-arge .ag-drop {box-sizing:border-box;min-height:220px;padding:22px 18px;text-align:center;border:2px solid #34d6a6;border-radius:18px;background:#101f2e;box-shadow:inset 0 0 25px #21d39b12,0 0 12px #21d39b18;transition:box-shadow .2s ease}
 #page-arge .ag-drop[data-type="adamay"] {border-color:#35aaff;box-shadow:inset 0 0 25px #35aaff12,0 0 12px #35aaff18}
 #page-arge .ag-drop[data-type="5746"] {border-color:#f66b83;box-shadow:inset 0 0 25px #f66b8312,0 0 12px #f66b8318}
 #page-arge .ag-drop[data-type="sgdp"] {border-color:#bd80fa;box-shadow:inset 0 0 25px #bd80fa12,0 0 12px #bd80fa18}
 #page-arge .ag-drop[data-type="tahakkuk"] {border-color:#efb94e;box-shadow:inset 0 0 25px #efb94e12,0 0 12px #efb94e18}
 #page-arge .ag-drop.ag-over {background:#203148;box-shadow:0 0 22px #6dcaff66}
 #page-arge .ag-drop-top {justify-content:center;min-height:48px}
-#page-arge .ag-document-icon {display:block;width:39px;height:46px;padding:0;background:none;box-shadow:none;color:#00dc77;filter:drop-shadow(0 0 7px #00dc7799)}
+#page-arge .ag-document-icon {display:block;width:48px;height:57px;padding:0;background:none;box-shadow:none;color:#00dc77;filter:drop-shadow(0 0 7px #00dc7799)}
 #page-arge .ag-document-icon:before {content:none}
 #page-arge .ag-document-icon svg {width:100%;height:100%;display:block}
 #page-arge .ag-drop[data-type="adamay"] .ag-document-icon {color:#159dff;filter:drop-shadow(0 0 7px #159dff99)}
@@ -165,6 +165,14 @@ main:has(> #page-arge[style*="block"]) {background-color:#0b1321;background-imag
 #page-arge .ag-drop[data-type="sgdp"] .ag-icon-pdf {color:#b472ff;filter:drop-shadow(0 0 7px #b472ff99)}
 #page-arge .ag-drop[data-type="tahakkuk"] .ag-icon-pdf {color:#efa927;filter:drop-shadow(0 0 7px #efa92799)}
 #page-arge .ag-drop h3 {font-size:17px;margin:12px 0 6px}
+#page-arge .ag-empty-upload .ag-upload-button {margin:12px auto 0}
+@media (hover:hover) {
+  #page-arge .ag-drop:hover {box-shadow:inset 0 0 28px #21d39b35,0 0 22px #21d39b80}
+  #page-arge .ag-drop[data-type="adamay"]:hover {box-shadow:inset 0 0 28px #35aaff35,0 0 22px #35aaff80}
+  #page-arge .ag-drop[data-type="5746"]:hover {box-shadow:inset 0 0 28px #f66b8335,0 0 22px #f66b8380}
+  #page-arge .ag-drop[data-type="sgdp"]:hover {box-shadow:inset 0 0 28px #bd80fa35,0 0 22px #bd80fa80}
+  #page-arge .ag-drop[data-type="tahakkuk"]:hover {box-shadow:inset 0 0 28px #efb94e35,0 0 22px #efb94e80}
+}
 #page-arge .ag-card-previews {text-align:left}
 
 /* Üstteki çalışma dosyası çerçevesi boşalan alanı da kaplar. */
