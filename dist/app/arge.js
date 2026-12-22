@@ -12,7 +12,7 @@
   const months = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
   root.innerHTML = `<div class="ag-shell">
     <header class="ag-hero"><div><div class="ag-kicker">ÇALIŞMA ALANI / AR-GE</div><h1>Ar-Ge Dağılımları</h1><p>Çalışacağın dönemi seç ve belgelerini yükle.</p></div></header>
-    <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><span class="ag-section-tag">01 / DÖNEM</span><h2 id="ag-period-title">Çalışma dönemini seç</h2><p>Hangi ayın dağılımını hazırlayacaksan o yılı ve ayı seç. Yüklediğin belgeler bu döneme kaydedilir.</p></div><div class="ag-selects"><label>Yıl <input id="ag-year" type="number" min="2000" max="2100" inputmode="numeric"></label><label>Çalışılacak ay <select id="ag-month"></select></label></div></section>
+    <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><span class="ag-section-tag">01 / DÖNEM</span><h2 id="ag-period-title">Çalışma dönemini seç</h2><p>Hangi ayın dağılımını hazırlayacaksan o yılı ve ayı seç. Yüklediğin belgeler bu döneme kaydedilir.</p></div><div class="ag-selects"><label>Yıl <input id="ag-year" type="number" min="2000" max="2100" inputmode="numeric"></label><label>Çalışılacak ay <select id="ag-month"></select></label><button type="button" class="ag-clear ef-trash" id="ag-clear" aria-label="Çalışma ekranını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Temizle</span></button></div></section>
     <section class="ag-upload" aria-label="Dönem belgeleri"><div class="ag-grid" id="ag-grid"></div></section>
     </div>
     <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div><span class="ag-section-tag">ARŞİV</span><h2 id="ag-archive-title">Yıllık belge arşivi</h2><p>Seçili yılın dosyalarını görüntüle ve indir.</p></div><div class="ag-archive-tools"><label>Yıl <input id="ag-archive-year" type="number" min="2000" max="2100" inputmode="numeric"></label><span class="ag-count" id="ag-count"></span></div></div><div id="ag-list"></div></section>
@@ -37,6 +37,8 @@
     card.addEventListener('drop', event => { event.preventDefault(); card.classList.remove('ag-over'); addFiles(type, event.dataTransfer.files); });
     grid.append(card);
   });
+  const hiddenPreviews = new Set();
+  let previewZoom = 100;
   let dbPromise;
   function database() {
     if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
@@ -181,6 +183,15 @@
       const notice = document.createElement('p'); notice.className = 'ag-excel-limit'; notice.textContent = `Ön izlemede ilk ${maxRows} satır ve ${maxCols} sütun gösteriliyor; dosyanın tamamını indirebilirsin.`; viewport.append(notice);
     }
   }
+  function addZoom(area, viewport) {
+    const toolbar = document.createElement('div'); toolbar.className = 'ag-zoom';
+    const apply = () => { viewport.style.setProperty('--ag-zoom', String(previewZoom / 100)); value.textContent = `${previewZoom}%`; minus.disabled = previewZoom <= 50; plus.disabled = previewZoom >= 200; };
+    const minus = button('−', () => { previewZoom = Math.max(50, previewZoom - 10); apply(); }); minus.setAttribute('aria-label', 'Excel ön izlemesini uzaklaştır');
+    const value = document.createElement('span'); value.className = 'ag-zoom-value';
+    const plus = button('+', () => { previewZoom = Math.min(200, previewZoom + 10); apply(); }); plus.setAttribute('aria-label', 'Excel ön izlemesini yakınlaştır');
+    minus.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5M7 10h6"/></svg>'; plus.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5M7 10h6M10 7v6"/></svg>';
+    toolbar.append(minus, value, plus); area.append(toolbar); apply();
+  }
   async function previewFile(item, area) {
     area.textContent = 'Ön izleme hazırlanıyor…';
     try {
@@ -203,7 +214,7 @@
         rows.slice(0,500).forEach(row => { const tr = document.createElement('tr'); row.slice(0,150).forEach(value => { const td = document.createElement('td'); td.textContent = String(value); tr.append(td); }); table.append(tr); });
         const viewport = document.createElement('div'); viewport.className = 'ag-excel-viewport'; viewport.append(table);
         const notice = document.createElement('p'); notice.textContent = 'Eski .xls biçiminde renkler gösterilemiyor. Biçimli ön izleme için dosyayı .xlsx olarak kaydet.';
-        area.append(viewport, notice); return;
+        area.append(viewport, notice); addZoom(area, viewport); return;
       }
       const workbook = new window.ExcelJS.Workbook(); await workbook.xlsx.load(bytes);
       if (!area.isConnected) return;
@@ -215,12 +226,12 @@
         const tab = button(sheet.name, () => { tabs.querySelectorAll('button').forEach(b => b.classList.remove('active')); tab.classList.add('active'); renderSheet(sheet, formatted.Sheets[sheet.name], viewport); });
         tabs.append(tab);
       }
-      area.append(viewport, tabs); tabs.firstElementChild.click();
+      area.append(viewport, tabs); addZoom(area, viewport); tabs.firstElementChild.click();
     } catch { if (area.isConnected) area.textContent = 'Ön izleme açılamadı. Dosyayı indirerek açabilirsin.'; }
   }
   function renderPreviews(records) {
     clearPreviews();
-    const currentRecords = records.filter(item => item.month === Number(month.value)).sort((a, b) => b.created - a.created);
+    const currentRecords = records.filter(item => item.month === Number(month.value) && !hiddenPreviews.has(item.id)).sort((a, b) => b.created - a.created);
     grid.querySelectorAll('.ag-drop').forEach(frame => {
       frame.classList.remove('ag-loaded'); frame.querySelector('.ag-frame-actions')?.remove();
       const item = currentRecords.find(record => record.type === frame.dataset.type);
@@ -259,5 +270,13 @@
       });
     } catch { if (current === generation) { list.textContent = 'Arşiv açılamadı.'; say('Tarayıcı depolama alanına erişilemiyor.', true); } }
   }
+  $('#ag-clear').addEventListener('click', async () => {
+    try {
+      const db = await database();
+      const records = await new Promise((resolve, reject) => { const req = db.transaction('metadata').objectStore('metadata').index('year').getAll(validYear()); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+      records.filter(item => item.month === Number(month.value)).forEach(item => hiddenPreviews.add(item.id));
+      await refresh(); say('Çalışma ekranı temizlendi; dosyalar dönem arşivinde saklanıyor.');
+    } catch { say('Çalışma ekranı temizlenemedi.', true); }
+  });
   year.addEventListener('input', () => { archiveYear.value = year.value; refresh(); }); archiveYear.addEventListener('input', refresh); month.addEventListener('change', refresh); refresh();
 })();
