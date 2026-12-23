@@ -1,5 +1,5 @@
 {
-  "version": 224,
+  "version": 225,
   "files": [
     {
       "file": "404.html",
@@ -11,7 +11,7 @@
     },
     {
       "file": "app/arge-adamay.js",
-      "sha256": "f482c066f8f873fad468f567e0beaf3691158bbc1983005b38f1d45baeab4e49"
+      "sha256": "879c388abefa88324a4bf06d2576daa8769fdc8802553ff968fe540be8a88f88"
     },
     {
       "file": "app/arge.css",
@@ -335,7 +335,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "355b6d44555a9fde32ebc13f0f59c740db7631561953131b4e5c88edc32b0ca2"
+      "sha256": "f87a83d2d79e9a664e465460abe10ce7a229270a5d739afbedc27fad76585e15"
     },
     {
       "file": "manifest.webmanifest",

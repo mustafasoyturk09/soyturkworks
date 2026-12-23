@@ -78,3 +78,22 @@ test('dağıtım Excel biçimini, diğer ayı ve korunan satırı korur', async 
   book.Sheets.Dağıtım.A6.v='BAŞKA';
   assert.throws(()=>SWArgeAdamAy.planDistribution(book,2026,10,service,adamay,XLSX), /beklenmeyen personel/);
 });
+
+test('personel sayısına göre toplam taşınır, renkler kişiye ve tutara bağlı kalır', async () => {
+  const source=new ExcelJS.Workbook(), sheet=source.addWorksheet('Dağıtım');
+  for(const [cell,value] of Object.entries({A1:'EKİM/2026',I1:'KASIM/2026',A2:'ADI',B2:'SOYADI',C2:'MESAİ KAZANÇLARI',D2:'PARGEM18',A3:'FATİH',B3:'ÇİFTCİ',A4:'GÜNGÖR',B4:'YILMAZ',C5:'TOPLAM ADAM/AY',C9:'TOPLAM',I5:'DİĞER AY'})) sheet.getCell(cell).value=value;
+  sheet.getCell('A3').font={color:{argb:'FFFF0000'}};sheet.getCell('B3').font={color:{argb:'FFFF0000'}};
+  for(const [cell,formula] of Object.entries({D9:'SUM(D3:D4)',D10:'D9-D3-D4',D11:'D10*23.75/100',D12:'D10*0.09875'})) sheet.getCell(cell).value={formula,result:0};
+  const bytes=await source.xlsx.writeBuffer(), book=XLSX.read(bytes,{type:'buffer'});
+  const service=[{first:'FATİH',last:'SARIYILDIZ',amount:200},{first:'ÜMİT',last:'KALKAN',amount:0}];
+  const adamay={titles:['PARGEM18'],people:[{name:'FATİH SARIYILDIZ',values:[1]},{name:'ÜMİT KALKAN',values:[0]}]};
+  const plan=SWArgeAdamAy.planDistribution(book,2026,10,service,adamay,XLSX);
+  const output=await SWArgeAdamAy.writeDistribution(new Blob([bytes]),plan,context.JSZip,DOMParser,XMLSerializer);
+  const result=new ExcelJS.Workbook(); await result.xlsx.load(await output.arrayBuffer());const s=result.getWorksheet('Dağıtım');
+  assert.equal(s.getCell('B3').value,'ÇİFTCİ');assert.equal(s.getCell('A3').font.color.argb,'FFFF0000');
+  assert.equal(s.getCell('B4').value,'SARIYILDIZ');assert.equal(s.getCell('A4').font.color.argb,'FF000000');
+  assert.equal(s.getCell('A6').value,'ÜMİT');assert.equal(s.getCell('C6').value,null);assert.equal(s.getCell('D6').value,0);assert.equal(s.getCell('D6').font.color.argb,'FFFF0080');
+  assert.equal(s.getCell('D4').font.color.argb,'FF000000');assert.equal(s.getCell('D4').font.bold,true);
+  assert.equal(s.getCell('C7').value,'TOPLAM ADAM/AY');assert.equal(s.getCell('A8').value,null);
+  assert.equal(s.getCell('D10').value.formula,'D9-D3-D5');assert.equal(s.getCell('I5').value,'DİĞER AY');
+});

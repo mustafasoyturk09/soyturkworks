@@ -94,24 +94,26 @@
       const incentiveFormula=String(get(sheet,summary+3,col).f || '').replace(/[\s$+]/g,'').toUpperCase();
       if(costFormula!==`${colName}${summary+1}*23.75/100` || incentiveFormula!==`${colName}${summary+1}*0.09875`) throw Error('Teşvik hesaplama formülü desteklenmiyor.');
     }
-    const rows=[];for(let row=header+1;row<summary;row++) if(row!==total) rows.push(row);
+    const available=[];for(let row=header+1;row<summary;row++) if(row!==total) available.push(row);
     const protectedPeople=[];
     const bagkurNames=new Set(['FATIHCIFTCI','GUNGORYILMAZ']);
     for(const row of protectedRows) {
-      if(!rows.includes(row)) throw Error('Korunan personel satırı tablo dışında.');
+      if(!available.includes(row)) throw Error('Korunan personel satırı tablo dışında.');
       const first=String(get(sheet,row,c).v||''), last=String(get(sheet,row,c+1).v||'');
       if(!bagkurNames.has(personKey(first+last))) throw Error('Teşvik dışında tutulan satırda beklenmeyen personel var.');
       protectedPeople.push({first,last,oldRow:row});
     }
     if(protectedPeople.length!==2 || new Set(protectedPeople.map(p=>personKey(p.first))).size!==2) throw Error('Fatih Çiftci ve Güngör Yılmaz için mevcut Bağ-Kur satırları bulunamadı.');
-    for(const row of rows) {
+    for(const row of available) {
       const first=get(sheet,row,c).v, last=get(sheet,row,c+1).v;
       if(Boolean(first)!==Boolean(last)) throw Error(`${row}. satırda eksik personel adı var.`);
       if(!first && [c+2,...columns.map(x=>x.col)].some(col=>get(sheet,row,col).v!=null || get(sheet,row,col).f)) throw Error('İsimsiz bir satırda tutar veya formül var.');
     }
-    if(service.length+protectedPeople.length>rows.length) throw Error('Seçilen ayda personel için yeterli boş satır yok.');
+    const count=service.length+protectedPeople.length, newTotal=header+1+count;
+    if(newTotal>=summary) throw Error('Seçilen ayda personel için yeterli boş satır yok.');
+    const rows=Array.from({length:count},(_,i)=>header+1+i);
     const existing=new Map();
-    for(const row of rows) {const key=personKey(String(get(sheet,row,c).v||'')+String(get(sheet,row,c+1).v||''));if(key)existing.set(key,row);}
+    for(const row of available) {const key=personKey(String(get(sheet,row,c).v||'')+String(get(sheet,row,c+1).v||''));if(key)existing.set(key,row);}
     const matched=matchPeople(service,adamay), warnings=[], used=new Set();
     for(const person of matched) {
       if(!person.project) {
@@ -128,11 +130,13 @@
     const ordered=[...matched,...protectedPeople].sort((a,b)=>`${a.first} ${a.last}`.localeCompare(`${b.first} ${b.last}`,'tr'));
     const assigned=new Map(ordered.map((person,index)=>[person,rows[index]]));
     const newProtectedRows=protectedPeople.map(person=>assigned.get(person)).sort((a,b)=>a-b);
-    const changes=new Map(), values=new Map(), set=(row,col,value,formula)=>{const a=address(row,col);changes.set(a,{value,formula});values.set(a,value);};
-    for(const row of rows) for(let col=c;col<=c+2+columns.length;col++) set(row,col,null);
+    const changes=new Map(), values=new Map(), set=(row,col,value,formula,styleSource,font)=>{const a=address(row,col);changes.set(a,{value,formula,styleSource,font});values.set(a,value);};
+    const ordinary=available.find(row=>!protectedRows.has(row) && get(sheet,row,c).v) || header+1;
+    for(let row=header+1;row<summary;row++) for(let col=c;col<=c+2+columns.length;col++) set(row,col,null,undefined,'');
+    for(let col=c;col<=c+2+columns.length;col++) set(newTotal,col,get(sheet,total,col).v,get(sheet,total,col).f,address(total,col));
     for(const person of matched) {
-      const row=assigned.get(person);set(row,c,person.first);set(row,c+1,person.last);set(row,c+2,person.amount);
-      for(const {col,index} of columns) {const ratio=person.project.values[index]||0, value=person.amount*ratio;set(row,col,value,ratio ? `${XLSX.utils.encode_col(c+2)}${row}*${ratio}` : undefined);}
+      const row=assigned.get(person);set(row,c,person.first,undefined,address(ordinary,c),'black');set(row,c+1,person.last,undefined,address(ordinary,c+1),'black');set(row,c+2,person.amount || null,undefined,address(ordinary,c+2),'black');
+      for(const {col,index} of columns) {const ratio=person.project.values[index]||0, value=person.amount*ratio;set(row,col,value,ratio && person.amount ? `${XLSX.utils.encode_col(c+2)}${row}*${ratio}` : undefined,address(ordinary,col),value?'boldBlack':'pink');}
     }
     for(const person of protectedPeople) {
       const row=assigned.get(person);
@@ -142,7 +146,8 @@
           if(Number(sourceRow)!==person.oldRow) throw Error('Bağ-Kur satırındaki formül güvenle taşınamıyor.');
           return prefix+row;
         });
-        set(row,col,cell.v == null ? null : cell.v,formula);
+        const isProject=col>=c+3, value=isProject && cell.v==null ? 0 : (cell.v == null ? null : cell.v);
+        set(row,col,value,formula,address(person.oldRow,col),isProject?(value?'boldBlack':'pink'):(col<=c+1 && personKey(person.first+person.last)==='FATIHCIFTCI'?'red':undefined));
       }
     }
     let incentive=0;
@@ -152,7 +157,7 @@
       const excluded=newProtectedRows.reduce((n,row)=>n+(Number(values.get(address(row,col)))||0),0);
       const base=amount-excluded, incentiveValue=base*0.09875;
       const protectedRatio=newProtectedRows.reduce((n,row)=>{const salary=Number(values.get(address(row,c+2)))||0, project=Number(values.get(address(row,col)))||0;return n+(salary?project/salary:0);},0);
-      set(total,col,protectedRatio+matched.reduce((n,p)=>n+(p.project.values[index]||0),0));
+      set(newTotal,col,protectedRatio+matched.reduce((n,p)=>n+(p.project.values[index]||0),0),undefined,address(total,col));
       set(summary,col,amount,`SUM(${sumRows.map(row=>letter+row).join(',')})`);
       set(summary+1,col,base,`${letter}${summary}${newProtectedRows.map(row=>'-'+letter+row).join('')}`);
       set(summary+2,col,base*0.2375,get(sheet,summary+2,col).f);
@@ -178,6 +183,28 @@
     if(!sheetData || !ns) throw Error('Çalışma sayfası okunamadı.');
     const rows=new Map(Array.from(sheetData.getElementsByTagNameNS('*','row'),el=>[Number(el.getAttribute('r')),el]));
     const cellMap=new Map(Array.from(sheetData.getElementsByTagNameNS('*','c'),el=>[el.getAttribute('r'),el]));
+    // Hücre biçimi satıra değil, taşınan içeriğe aittir. Kaynak biçimleri
+    // hücreler değiştirilmeden önce al; diğer ayların stillerini değiştirme.
+    const originalStyles=new Map(Array.from(cellMap,([key,cell])=>[key,cell.getAttribute('s') || '0']));
+    const styles=parse(await zip.file('xl/styles.xml').async('string'));
+    const fonts=styles.getElementsByTagNameNS('*','fonts')[0], xfs=styles.getElementsByTagNameNS('*','cellXfs')[0];
+    if(!fonts || !xfs) throw Error('Excel hücre biçimleri okunamadı.');
+    const styleCache=new Map();
+    function styled(source,font) {
+      const base=originalStyles.get(source)||'0'; if(!font) return base;
+      const key=base+':'+font; if(styleCache.has(key)) return styleCache.get(key);
+      const xf=Array.from(xfs.children || xfs.childNodes).filter(el=>el.nodeType===1)[Number(base)]?.cloneNode(true);
+      if(!xf) throw Error('Excel hücre biçimi bulunamadı.');
+      const fontNodes=Array.from(fonts.children || fonts.childNodes).filter(el=>el.nodeType===1);
+      const newFont=fontNodes[Number(xf.getAttribute('fontId')||0)]?.cloneNode(true);
+      if(!newFont) throw Error('Excel yazı tipi bulunamadı.');
+      for(const el of Array.from(newFont.childNodes)) if(el.nodeType===1 && (el.localName==='color' || (font==='boldBlack' && el.localName==='b'))) newFont.removeChild(el);
+      const color=styles.createElementNS(newFont.namespaceURI,'color');color.setAttribute('rgb',font==='red'?'FFFF0000':font==='pink'?'FFFF0080':'FF000000');newFont.appendChild(color);
+      if(font==='boldBlack') newFont.appendChild(styles.createElementNS(newFont.namespaceURI,'b'));
+      xf.setAttribute('fontId',String(fontNodes.length));xf.setAttribute('applyFont','1');fonts.appendChild(newFont);fonts.setAttribute('count',String(fontNodes.length+1));
+      const xfCount=Array.from(xfs.childNodes).filter(el=>el.nodeType===1).length;xfs.appendChild(xf);xfs.setAttribute('count',String(xfCount+1));
+      const result=String(xfCount);styleCache.set(key,result);return result;
+    }
     for(const [address,change] of plan.changes) {
       const match=address.match(/^([A-Z]+)(\d+)$/); if(!match) throw Error('Geçersiz hücre adresi.');
       const rowNum=Number(match[2]); let row=rows.get(rowNum), cell=cellMap.get(address);
@@ -191,6 +218,7 @@
       }
       while(cell.firstChild) cell.removeChild(cell.firstChild);
       cell.removeAttribute('t');
+      if(change.styleSource!==undefined) {const style=change.styleSource ? styled(change.styleSource,change.font) : '0'; if(style==='0') cell.removeAttribute('s'); else cell.setAttribute('s',style);}
       if(typeof change.value==='string') {cell.setAttribute('t','inlineStr');const inline=doc.createElementNS(ns,'is'), text=doc.createElementNS(ns,'t');text.appendChild(doc.createTextNode(change.value));inline.appendChild(text);cell.appendChild(inline);}
       else if(change.value!=null) {
         if(!Number.isFinite(change.value)) throw Error('Hesaplanan tutar geçersiz.');
@@ -201,7 +229,7 @@
     let calc=workbook.getElementsByTagNameNS('*','calcPr')[0];
     if(!calc){calc=workbook.createElementNS(workbook.documentElement.namespaceURI,'calcPr');workbook.documentElement.appendChild(calc);}
     calc.setAttribute('calcMode','auto');calc.setAttribute('fullCalcOnLoad','1');calc.setAttribute('forceFullCalc','1');
-    const serializer=new Serializer();zip.file(path,serializer.serializeToString(doc));zip.file('xl/workbook.xml',serializer.serializeToString(workbook));
+    const serializer=new Serializer();zip.file(path,serializer.serializeToString(doc));zip.file('xl/workbook.xml',serializer.serializeToString(workbook));zip.file('xl/styles.xml',serializer.serializeToString(styles));
     return new Blob([await zip.generateAsync({type:'arraybuffer'})],{type:blob.type||'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   }
   function extract(book, month, XLSX) {
