@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {createRequire} from 'node:module';
-const context = {Buffer, process, console, require:createRequire(import.meta.url), setTimeout, clearTimeout, TextEncoder, TextDecoder, Uint8Array, ArrayBuffer};
+const context = {Buffer, Blob, process, console, require:createRequire(import.meta.url), setTimeout, clearTimeout, setImmediate, clearImmediate, TextEncoder, TextDecoder, Uint8Array, ArrayBuffer};
+const {DOMParser, XMLSerializer} = createRequire(import.meta.url)('@xmldom/xmldom');
 context.global = context; vm.createContext(context);
-for (const file of ['vendor/xlsx.full.min.js','vendor/exceljs.min.js','src/arge-adamay.js']) vm.runInContext(fs.readFileSync(file,'utf8'),context);
+for (const file of ['vendor/xlsx.full.min.js','vendor/exceljs.min.js','vendor/jszip.min.js','src/arge-adamay.js']) vm.runInContext(fs.readFileSync(file,'utf8'),context);
 const {XLSX, ExcelJS, SWArgeAdamAy} = context;
 function workbook(rows) { const s=XLSX.utils.aoa_to_sheet(rows); return {SheetNames:['AdamAy'],Sheets:{AdamAy:s}}; }
 test('seçilen ayın değişen proje sütunları, personel ve toplamları korunur', async () => {
@@ -39,4 +40,38 @@ test('seçilen ayda ham dosyada işaretlenen satırlar pembe, boş ama işaretsi
   assert.equal(sheet.getCell('D2').fill.fgColor.theme,2);
   assert.equal(sheet.getCell(4,3).value,null);
   assert.equal(sheet.getCell(5,3).value,0);
+});
+test('hizmet listesindeki ad, soyad ve kazançlar okunup proje ile eşleştirilir', () => {
+  const item = (str, x, y = 100) => ({str, transform:[1, 0, 0, 1, x, y]});
+  const pages = [[item('12345678901',51), item('Örnek',100), item('Çiftçi',156), item('12.345,67',296), item('100,03',368)]];
+  const people = SWArgeAdamAy.extractServicePeople(pages);
+  assert.equal(people[0].first,'Örnek');
+  assert.equal(people[0].last,'Çiftçi');
+  assert.equal(people[0].amount,12445.70);
+  const matched = SWArgeAdamAy.matchPeople(people,{people:[{name:'ÖRNEK ÇİFTÇİ',values:[1]}]});
+  assert.equal(matched[0].project.values[0],1);
+  assert.equal(SWArgeAdamAy.matchPeople(people,{people:[]})[0].project,null);
+});
+test('soyadı değişikliği olası isimleri kesin eşleşme saymadan gösterir', () => {
+  const service=[{first:'ÖRNEK İKİ ADLI',last:'YENİ',amount:100}];
+  const result=SWArgeAdamAy.matchPeople(service,{people:[{name:'ÖRNEK İKİ ADLI ESKİ',values:[1]}]});
+  assert.equal(result[0].project,null);
+  assert.equal(result[0].candidates.length,1);
+  assert.equal(result[0].candidates[0].name,'ÖRNEK İKİ ADLI ESKİ');
+});
+
+test('dağıtım Excel biçimini, diğer ayı ve korunan satırı korur', async () => {
+  const source=new ExcelJS.Workbook(), sheet=source.addWorksheet('Dağıtım');
+  for(const [cell,value] of Object.entries({A1:'EKİM/2026 DÖNEMİ',I1:'KASIM/2026',A2:'ADI',B2:'SOYADI',C2:'MESAİ KAZANÇLARI',D2:'PARGEM18 - Proje',A3:'ÖRNEK İKİ',B3:'YENİ',A4:'KORUNAN',B4:'KİŞİ',C4:100,D4:100,A5:'AYRILAN',B5:'KİŞİ',C5:20,D5:20,C6:'TOPLAM ADAM/AY',C9:'TOPLAM',I3:'DOKUNMA'})) sheet.getCell(cell).value=value;
+  for(const [cell,formula] of Object.entries({D9:'SUM(D3:D5)',D10:'D9-D4',D11:'D10*23.75/100',D12:'D10*0.09875'})) sheet.getCell(cell).value={formula,result:0};
+  const bytes=await source.xlsx.writeBuffer(), book=XLSX.read(bytes,{type:'buffer'});
+  const service=[{first:'ÖRNEK İKİ',last:'YENİ',amount:200},{first:'YENİ',last:'KİŞİ',amount:100}];
+  const adamay={titles:['PARGEM18 - Proje'],people:[{name:'ÖRNEK İKİ ESKİ',values:[1]},{name:'YENİ KİŞİ',values:[1]}]};
+  const plan=SWArgeAdamAy.planDistribution(book,2026,10,service,adamay,XLSX);
+  assert.equal(plan.warnings.length,1); assert.equal(plan.incentive,29.625);
+  const output=await SWArgeAdamAy.writeDistribution(new Blob([bytes]),plan,context.JSZip,DOMParser,XMLSerializer);
+  const result=XLSX.read(await output.arrayBuffer(),{type:'array'}).Sheets.Dağıtım;
+  assert.equal(result.I3.v,'DOKUNMA'); assert.equal(result.A4.v,'KORUNAN'); assert.equal(result.C4.v,100);
+  assert.equal(result.A5.v,'YENİ'); assert.equal(result.B5.v,'KİŞİ'); assert.equal(result.C5.v,100);
+  assert.equal(result.D9.v,400); assert.equal(result.D10.v,300); assert.equal(result.D12.v,29.625);
 });

@@ -3,6 +3,187 @@
   'use strict';
   const months = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
   const normalize = value => String(value || '').trim().toLocaleUpperCase('tr-TR');
+  function extractServicePeople(pages) {
+    const people = [], ids = new Set();
+    const amount = text => {
+      const value = String(text || '').trim();
+      if (!/^\d{1,3}(?:\.\d{3})*,\d{2}$|^\d+,\d{2}$/.test(value)) throw Error('Hizmet listesindeki tutar okunamadı.');
+      return Number(value.replace(/\./g, '').replace(',', '.'));
+    };
+    for (const items of pages) {
+      const list = items.filter(item => item && String(item.str || '').trim() && Array.isArray(item.transform));
+      for (const id of list.filter(item => /^\d{11}$/.test(item.str.trim()))) {
+        const x = id.transform[4], y = id.transform[5];
+        const row = list.filter(item => Math.abs(item.transform[5] - y) < 2).sort((a,b) => a.transform[4] - b.transform[4]);
+        const field = (from, to) => row.filter(item => item.transform[4] - x >= from && item.transform[4] - x < to).map(item => item.str.trim()).join(' ').trim();
+        const first = field(40, 99), last = field(99, 190), wage = field(215, 285), bonus = field(285, 330);
+        if (!first || !last || ids.has(id.str.trim())) throw Error('Hizmet listesinde eksik veya tekrarlanan personel var.');
+        ids.add(id.str.trim());
+        people.push({first, last, amount: Math.round((amount(wage) + amount(bonus)) * 100) / 100});
+      }
+    }
+    if (!people.length) throw Error('Hizmet listesinde okunabilir personel bulunamadı.');
+    return people;
+  }
+  const personKey = value => normalize(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, '');
+  function matchPeople(service, adamay) {
+    const projects = new Map();
+    for (const person of adamay.people) {
+      const key = personKey(person.name);
+      if (projects.has(key)) throw Error('Adam/Ay dosyasında aynı isim birden fazla kez bulunuyor.');
+      projects.set(key, person);
+    }
+    const seen = new Set(), used = new Set();
+    return service.map(person => {
+      const key = personKey(person.first + person.last);
+      if (seen.has(key)) throw Error('Hizmet listesinde aynı isim birden fazla kez bulunuyor.');
+      seen.add(key);
+      const project = projects.get(key) || null;
+      if (project) used.add(project);
+      return {...person, first:normalize(person.first), last:normalize(person.last), project};
+    }).map(person => {
+      if (person.project) return person;
+      // Soyadı değişmiş olabilir. Tek aday olması eşleşmeyi kesinleştirmez;
+      // kullanıcıya ayrıca gösterilmesi için yalnızca aday olarak sunulur.
+      const given = normalize(person.first) + ' ';
+      const candidates = adamay.people.filter(p => !used.has(p) && normalize(p.name).startsWith(given));
+      return {...person, candidates};
+    });
+  }
+  function planDistribution(book, year, month, service, adamay, XLSX) {
+    const address = (r,c) => XLSX.utils.encode_cell({r:r-1,c});
+    const get = (sheet,r,c) => sheet[address(r,c)] || {};
+    const wanted = normalize(months[month-1]) + '/' + year;
+    const blocks = [];
+    for (const name of book.SheetNames) {
+      const sheet = book.Sheets[name], range = XLSX.utils.decode_range(sheet['!ref'] || 'A1:A1');
+      for (let r=1; r<=Math.min(range.e.r+1,100); r++) for (let c=0; c<=Math.min(range.e.c,150); c++) {
+        if (normalize(get(sheet,r,c).v) === 'ADI' && normalize(get(sheet,r,c+1).v) === 'SOYADI' && normalize(get(sheet,r,c+2).v).includes('KAZANÇ')) {
+          if (normalize(get(sheet,r-1,c).v).includes(wanted)) blocks.push({name,sheet,r,c,range});
+        }
+      }
+    }
+    if (blocks.length !== 1) throw Error('Seçilen dönemin personel tablosu tek olarak bulunamadı.');
+    const {name,sheet,r:header,c,range} = blocks[0];
+    let total=0, summary=0;
+    for (let r=header+1;r<=Math.min(range.e.r+1,header+500);r++) {
+      const label=normalize(get(sheet,r,c+2).v);
+      if (!total && label.includes('TOPLAM ADAM/AY')) total=r;
+      if (total && label === 'TOPLAM') {summary=r;break;}
+    }
+    if (!total || !summary || summary<=total) throw Error('Personel toplam satırları bulunamadı.');
+    const projectId = value => (normalize(value).match(/PARGEM\s*\d+|\b\d{7}\b/) || [''])[0].replace(/\s/g,'');
+    const columns=[];
+    for(let col=c+3;col<=Math.min(c+30,range.e.c);col++) {
+      const id=projectId(get(sheet,header,col).v);
+      if(!id) break;
+      const index=adamay.titles.findIndex(title=>projectId(title)===id);
+      if(index<0 || columns.some(x=>x.index===index)) throw Error('Proje başlıkları Adam/Ay dosyasıyla eşleşmiyor.');
+      columns.push({col,index});
+    }
+    if(!columns.length || columns.length!==adamay.titles.length) throw Error('Proje sütunları eksik veya fazla.');
+    const protectedRows=new Set(); let protectedSignature=null;
+    for(const {col} of columns) {
+      const colName=XLSX.utils.encode_col(col), formula=String(get(sheet,summary+1,col).f || '').replace(/\$/g,'').toUpperCase();
+      const m=formula.match(new RegExp('^\\+?'+colName+summary+'((?:-'+colName+'\\d+)*)$'));
+      if(!m) throw Error('Korunan personel satırlarını belirleyen formül desteklenmiyor.');
+      const refs=Array.from(m[1].matchAll(new RegExp('-'+colName+'(\\d+)','g')),item=>Number(item[1])).sort((a,b)=>a-b);
+      const signature=refs.join(','); if(protectedSignature!==null && protectedSignature!==signature) throw Error('Korunan personel formülleri proje sütunlarında farklı.');
+      protectedSignature=signature;refs.forEach(row=>protectedRows.add(row));
+      const costFormula=String(get(sheet,summary+2,col).f || '').replace(/[\s$+]/g,'').toUpperCase();
+      const incentiveFormula=String(get(sheet,summary+3,col).f || '').replace(/[\s$+]/g,'').toUpperCase();
+      if(costFormula!==`${colName}${summary+1}*23.75/100` || incentiveFormula!==`${colName}${summary+1}*0.09875`) throw Error('Teşvik hesaplama formülü desteklenmiyor.');
+    }
+    const rows=[];for(let row=header+1;row<summary;row++) if(row!==total && !protectedRows.has(row)) rows.push(row);
+    for(const row of rows) {
+      const first=get(sheet,row,c).v, last=get(sheet,row,c+1).v;
+      if(Boolean(first)!==Boolean(last)) throw Error(`${row}. satırda eksik personel adı var.`);
+      if(!first && [c+2,...columns.map(x=>x.col)].some(col=>get(sheet,row,col).v!=null || get(sheet,row,col).f)) throw Error('İsimsiz bir satırda tutar veya formül var.');
+    }
+    if(service.length>rows.length) throw Error('Seçilen ayda personel için yeterli boş satır yok.');
+    const existing=new Map();
+    for(const row of rows) {const key=personKey(String(get(sheet,row,c).v||'')+String(get(sheet,row,c+1).v||''));if(key)existing.set(key,row);}
+    const matched=matchPeople(service,adamay), warnings=[], used=new Set();
+    for(const person of matched) {
+      if(!person.project) {
+        if(person.candidates.length!==1 || normalize(person.first).split(/\s+/).length<2 || !existing.has(personKey(person.first+person.last)) || matched.filter(p=>personKey(p.first)===personKey(person.first)).length!==1) throw Error(`${person.first} ${person.last} için proje dağılımı tek olarak eşleşmedi.`);
+        person.project=person.candidates[0]; warnings.push(`${person.first} ${person.last}: Adam/Ay kaydı ${person.project.name} ile eşleştirildi.`);
+      }
+      if(used.has(person.project)) throw Error('Bir Adam/Ay kaydı birden fazla personele eşleşiyor.');
+      used.add(person.project);
+      if(person.project.values.some(value => value != null && (value < 0 || value > 1))) throw Error('Proje oranı geçersiz.');
+      const ratio=person.project.values.reduce((n,v)=>n+(v||0),0);
+      if(person.amount && Math.abs(ratio-1)>0.000001) throw Error(`${person.first} ${person.last} için proje oranları toplamı 1 değil.`);
+    }
+    for(const row of protectedRows) if(matched.some(p=>personKey(p.first+p.last)===personKey(String(get(sheet,row,c).v||'')+String(get(sheet,row,c+1).v||'')))) throw Error('Korunan bir personel hizmet listesinde de bulunuyor; dosya kontrol edilmeli.');
+    const assigned=new Map(), available=new Set(rows);
+    for(const p of matched) {const row=existing.get(personKey(p.first+p.last));if(row && available.has(row)){assigned.set(p,row);available.delete(row);}}
+    for(const p of matched) if(!assigned.has(p)) {const row=available.values().next().value;assigned.set(p,row);available.delete(row);}
+    const changes=new Map(), values=new Map(), set=(row,col,value,formula)=>{const a=address(row,col);changes.set(a,{value,formula});values.set(a,value);};
+    for(const row of rows) for(let col=c;col<=c+2+columns.length;col++) set(row,col,null);
+    for(const person of matched) {
+      const row=assigned.get(person);set(row,c,person.first);set(row,c+1,person.last);set(row,c+2,person.amount);
+      for(const {col,index} of columns) {const ratio=person.project.values[index]||0, value=person.amount*ratio;set(row,col,value,ratio ? `${XLSX.utils.encode_col(c+2)}${row}*${ratio}` : undefined);}
+    }
+    let incentive=0;
+    for(const {col,index} of columns) {
+      const letter=XLSX.utils.encode_col(col), sumRows=[...rows,...protectedRows].sort((a,b)=>a-b);
+      const amount=sumRows.reduce((n,row)=>n+(Number(values.has(address(row,col))?values.get(address(row,col)):get(sheet,row,col).v)||0),0);
+      const excluded=[...protectedRows].reduce((n,row)=>n+(Number(get(sheet,row,col).v)||0),0);
+      const base=amount-excluded, incentiveValue=base*0.09875;
+      const protectedRatio=[...protectedRows].reduce((n,row)=>{const salary=Number(get(sheet,row,c+2).v)||0, project=Number(get(sheet,row,col).v)||0;return n+(salary?project/salary:0);},0);
+      set(total,col,protectedRatio+matched.reduce((n,p)=>n+(p.project.values[index]||0),0));
+      set(summary,col,amount,`SUM(${sumRows.map(row=>letter+row).join(',')})`);
+      set(summary+1,col,base,get(sheet,summary+1,col).f);
+      set(summary+2,col,base*0.2375,get(sheet,summary+2,col).f);
+      set(summary+3,col,incentiveValue,get(sheet,summary+3,col).f);
+      incentive+=incentiveValue;
+    }
+    return {sheetName:name,changes,incentive,warnings,header};
+  }
+  async function writeDistribution(blob, plan, JSZip, Parser, Serializer) {
+    const zip=await JSZip.loadAsync(await blob.arrayBuffer());
+    const parse=text=>new Parser().parseFromString(text,'application/xml');
+    const workbook=parse(await zip.file('xl/workbook.xml').async('string'));
+    const relations=parse(await zip.file('xl/_rels/workbook.xml.rels').async('string'));
+    const sheet=Array.from(workbook.getElementsByTagNameNS('*','sheet')).find(el=>el.getAttribute('name')===plan.sheetName);
+    if(!sheet) throw Error('Çalışma sayfası bulunamadı.');
+    const id=sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id') || sheet.getAttribute('r:id');
+    const relation=Array.from(relations.getElementsByTagNameNS('*','Relationship')).find(el=>el.getAttribute('Id')===id);
+    const target=relation?.getAttribute('Target') || '';
+    const path=target.startsWith('/')?target.slice(1):'xl/'+target.replace(/^\.\//,'');
+    if(!zip.file(path)) throw Error('Çalışma sayfası dosyası bulunamadı.');
+    const doc=parse(await zip.file(path).async('string'));
+    const sheetData=doc.getElementsByTagNameNS('*','sheetData')[0], ns=sheetData?.namespaceURI;
+    if(!sheetData || !ns) throw Error('Çalışma sayfası okunamadı.');
+    const rows=new Map(Array.from(sheetData.getElementsByTagNameNS('*','row'),el=>[Number(el.getAttribute('r')),el]));
+    const cellMap=new Map(Array.from(sheetData.getElementsByTagNameNS('*','c'),el=>[el.getAttribute('r'),el]));
+    for(const [address,change] of plan.changes) {
+      const match=address.match(/^([A-Z]+)(\d+)$/); if(!match) throw Error('Geçersiz hücre adresi.');
+      const rowNum=Number(match[2]); let row=rows.get(rowNum), cell=cellMap.get(address);
+      if(!row) {row=doc.createElementNS(ns,'row');row.setAttribute('r',String(rowNum));const next=Array.from(sheetData.childNodes).find(el=>el.nodeType===1 && el.localName==='row' && Number(el.getAttribute('r'))>rowNum);sheetData.insertBefore(row,next||null);rows.set(rowNum,row);}
+      if(!cell) {
+        cell=doc.createElementNS(ns,'c');cell.setAttribute('r',address);
+        const style=cellMap.get(match[1]+(plan.header+1))?.getAttribute('s'); if(style) cell.setAttribute('s',style);
+        const colNumber=s=>[...s].reduce((n,ch)=>n*26+ch.charCodeAt(0)-64,0);
+        const next=Array.from(row.childNodes).find(el=>el.nodeType===1 && el.localName==='c' && colNumber((el.getAttribute('r').match(/^[A-Z]+/)||[''])[0])>colNumber(match[1]));
+        row.insertBefore(cell,next||null);cellMap.set(address,cell);
+      }
+      while(cell.firstChild) cell.removeChild(cell.firstChild);
+      cell.removeAttribute('t');
+      if(typeof change.value==='string') {cell.setAttribute('t','inlineStr');const inline=doc.createElementNS(ns,'is'), text=doc.createElementNS(ns,'t');text.appendChild(doc.createTextNode(change.value));inline.appendChild(text);cell.appendChild(inline);}
+      else if(change.value!=null) {
+        if(!Number.isFinite(change.value)) throw Error('Hesaplanan tutar geçersiz.');
+        if(change.formula) {const formula=doc.createElementNS(ns,'f');formula.appendChild(doc.createTextNode(change.formula));cell.appendChild(formula);}
+        const value=doc.createElementNS(ns,'v');value.appendChild(doc.createTextNode(String(change.value)));cell.appendChild(value);
+      }
+    }
+    let calc=workbook.getElementsByTagNameNS('*','calcPr')[0];
+    if(!calc){calc=workbook.createElementNS(workbook.documentElement.namespaceURI,'calcPr');workbook.documentElement.appendChild(calc);}
+    calc.setAttribute('calcMode','auto');calc.setAttribute('fullCalcOnLoad','1');calc.setAttribute('forceFullCalc','1');
+    const serializer=new Serializer();zip.file(path,serializer.serializeToString(doc));zip.file('xl/workbook.xml',serializer.serializeToString(workbook));
+    return new Blob([await zip.generateAsync({type:'arraybuffer'})],{type:blob.type||'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  }
   function extract(book, month, XLSX) {
     const name = book.SheetNames.find(n => normalize(n) === 'ADAMAY') || (book.SheetNames.length === 1 ? book.SheetNames[0] : null);
     if (!name || !book.Sheets[name]) throw Error('AdamAy sayfası bulunamadı.');
@@ -85,5 +266,5 @@
     sheet.views = [{state:'frozen',ySplit:2}];
     return wb.xlsx.writeBuffer();
   }
-  global.SWArgeAdamAy = {extract, make};
+  global.SWArgeAdamAy = {extract, make, extractServicePeople, matchPeople, planDistribution, writeDistribution};
 })(typeof window === 'undefined' ? globalThis : window);

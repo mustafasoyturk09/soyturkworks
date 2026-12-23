@@ -16,7 +16,7 @@
     <section class="ag-upload" aria-label="Dönem belgeleri"><div class="ag-grid" id="ag-grid"></div></section>
     </div>
     <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div><span class="ag-section-tag">ARŞİV</span><h2 id="ag-archive-title">Yıllık belge arşivi</h2><p>Seçili yılın dosyalarını görüntüle ve indir.</p></div><div class="ag-archive-tools"><label>Yıl <input id="ag-archive-year" type="number" min="2000" max="2100" inputmode="numeric"></label><span class="ag-count" id="ag-count"></span></div></div><div id="ag-list"></div></section>
-    <div class="ag-note"><strong>Bu sürümde:</strong> Proje Adam Ay dosyası seçilen aya göre düzenlenir; diğer Excel hesaplamaları henüz yapılmaz. Dosyalar yalnızca bu cihazdaki tarayıcıda tutulur; başka cihazlara aktarılmaz ve tarayıcı verileri silinirse kaybolabilir. Orijinal dosyalarını saklamaya devam et.</div><p class="ag-status" id="ag-status" role="status" aria-live="polite"></p>
+    <div class="ag-note">Dağılım Excel’i, Adam/Ay, 5746 hizmet listesi ve tahakkuk yüklendiğinde seçili dönem otomatik işlenir. Dosyalar yalnızca bu cihazdaki tarayıcıda tutulur; başka cihazlara aktarılmaz ve tarayıcı verileri silinirse kaybolabilir. Orijinal dosyalarını saklamaya devam et.</div><p class="ag-status" id="ag-status" role="status" aria-live="polite"></p>
   </div>`;
   const $ = s => root.querySelector(s);
   const year = $('#ag-year'), month = $('#ag-month'), status = $('#ag-status'), list = $('#ag-list');
@@ -137,6 +137,7 @@
   const updatedDagilim = new Map();
   const updatedAdamay = new Map();
   async function currentBlob(item, data) {
+    if (item.derivedFrom) return data.blob;
     if (item.type === 'dagilim') {
       if (!updatedDagilim.has(item.id)) updatedDagilim.set(item.id, formatSalaryCells(data.blob).catch(error => { say(`Maaş biçimi uygulanamadı: ${error.message || 'Dosya biçimi desteklenmiyor.'} Orijinal dosya gösteriliyor.`, true); return data.blob; }));
       return updatedDagilim.get(item.id);
@@ -177,8 +178,70 @@
       });
       if (generation !== clearGeneration) return;
       createdIds.forEach(id => activePreviews.add(id));
-      say(`${chosen.length} dosya ${months[selectedMonth-1]} ${selectedYear} dönemi için kaydedildi.`); await refresh();
+      say(`${chosen.length} dosya ${months[selectedMonth-1]} ${selectedYear} dönemi için kaydedildi.`); await refresh(); scheduleAuto();
     } catch (error) { say(`Dosya işlenemedi: ${error.message || 'Tarayıcı depolama alanını ve izinlerini kontrol et.'}`, true); }
+  }
+  let autoRunning=false, autoPending=false;
+  function scheduleAuto() {
+    autoPending=true;
+    if(autoRunning) return;
+    autoRunning=true;
+    (async()=>{while(autoPending){autoPending=false;await processDistribution();}})().finally(()=>{autoRunning=false;if(autoPending)scheduleAuto();});
+  }
+  async function pdfPages(blob, selectedYear, selectedMonth) {
+    if(!window.pdfjsLib) await import('./pdf-loader.mjs');
+    if(!window.pdfjsLib) throw Error('PDF okuyucu henüz hazır değil; sayfayı yenileyip tekrar dene.');
+    const pdf=await window.pdfjsLib.getDocument({data:await blob.arrayBuffer(),isEvalSupported:false}).promise;
+    try {
+      if(pdf.numPages>100) throw Error('PDF sayfa sınırını aşıyor.');
+      const pages=[];for(let i=1;i<=pdf.numPages;i++) pages.push((await (await pdf.getPage(i)).getTextContent()).items);
+      const period=new RegExp(`^${selectedYear}\\s*[/.-]\\s*0?${selectedMonth}$`);
+      if(!pages.some(items=>items.some(item=>period.test(String(item.str||'').trim())))) throw Error('PDF dönemi seçilen ay ve yılla eşleşmiyor.');
+      return pages;
+    } finally {await pdf.destroy();}
+  }
+  function incentiveFromPdf(pages) {
+    const found=[];
+    for(const items of pages) for(const label of items) {
+      if(!/0?5746\s+SAYILI/i.test(label.str||'') || !/İNDİRİMİ/i.test(label.str||'')) continue;
+      const values=items.filter(item=>Array.isArray(item.transform) && item.transform[4]>label.transform[4] && Math.abs(item.transform[5]-label.transform[5])<3 && /^\d{1,3}(?:\.\d{3})*,\d{2}$|^\d+,\d{2}$/.test(String(item.str||'').trim()));
+      if(values.length===1) found.push(Number(values[0].str.replace(/\./g,'').replace(',','.')));
+    }
+    if(found.length!==1) throw Error('5746 teşvik tutarı tahakkuk fişinde tek olarak bulunamadı.');
+    return found[0];
+  }
+  async function processDistribution() {
+    const selectedYear=validYear(), selectedMonth=Number(month.value), generation=clearGeneration;
+    if(!selectedYear) return;
+    try {
+      const db=await database();
+      const records=await new Promise((resolve,reject)=>{const req=db.transaction('metadata').objectStore('metadata').index('year').getAll(selectedYear);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+      const current=records.filter(item=>item.month===selectedMonth && activePreviews.has(item.id)).sort((a,b)=>b.created-a.created);
+      const input=['dagilim','adamay','5746','tahakkuk'].map(type=>current.find(item=>item.type===type && !item.derivedFrom));
+      if(input.some(item=>!item)) return;
+      const signature=input.map(item=>item.id).join('|');
+      if(current.some(item=>item.derivedFrom===signature)) return;
+      say('Dönem belgeleri karşılaştırılıyor ve dağılım hazırlanıyor…');
+      const files=await Promise.all(input.map(item=>new Promise((resolve,reject)=>{const req=db.transaction('files').objectStore('files').get(item.id);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);})));
+      if(files.some(file=>!file?.blob)) throw Error('Yüklenen dosyalardan biri bulunamadı.');
+      if(!files[1].originalBlob) throw Error('Adam/Ay ham dosyası bulunamadı; dosyayı yeniden yükle.');
+      const [servicePages,taxPages]=await Promise.all([pdfPages(files[2].blob,selectedYear,selectedMonth),pdfPages(files[3].blob,selectedYear,selectedMonth)]);
+      const service=window.SWArgeAdamAy.extractServicePeople(servicePages), tax=incentiveFromPdf(taxPages);
+      const adamBook=window.XLSX.read(await files[1].originalBlob.arrayBuffer(),{type:'array',cellStyles:true,cellFormula:true});
+      const adam=window.SWArgeAdamAy.extract(adamBook,selectedMonth,window.XLSX);
+      const original=files[0].blob, book=window.XLSX.read(await original.arrayBuffer(),{type:'array',cellStyles:true,cellFormula:true});
+      const plan=window.SWArgeAdamAy.planDistribution(book,selectedYear,selectedMonth,service,adam,window.XLSX);
+      const difference=Math.abs(plan.incentive-tax);
+      if(difference>0.05) throw Error(`Hesaplanan teşvik tahakkuktan ${difference.toFixed(2)} TL farklı; kaynakları kontrol et.`);
+      if(/\.xls$/i.test(input[0].name)) throw Error('Dağılım dosyasını .xlsx veya .xlsm olarak kaydedip yeniden yükle.');
+      const output=await window.SWArgeAdamAy.writeDistribution(original,plan,window.JSZip,DOMParser,XMLSerializer);
+      if(generation!==clearGeneration || selectedYear!==validYear() || selectedMonth!==Number(month.value) || autoPending) return;
+      const id=crypto.randomUUID(), extension=/\.xlsm$/i.test(input[0].name)?'xlsm':'xlsx', name=`${input[0].name.replace(/\.[^.]+$/,'')} - ${months[selectedMonth-1]} ${selectedYear} işlenmiş.${extension}`;
+      await new Promise((resolve,reject)=>{const tx=db.transaction(['files','metadata'],'readwrite');tx.objectStore('metadata').add({id,year:selectedYear,month:selectedMonth,type:'dagilim',name,size:output.size,created:Date.now(),derivedFrom:signature});tx.objectStore('files').add({id,blob:output});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
+      activePreviews.add(id);await refresh();
+      const currency=n=>n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+      say(`Dağılım hazır. Teşvik: ${currency(plan.incentive)} TL; tahakkuk: ${currency(tax)} TL.${plan.warnings.length?' Kontrol: '+plan.warnings.join(' '):''}`);
+    } catch(error) {if(generation===clearGeneration && selectedYear===validYear() && selectedMonth===Number(month.value)) say(`Dağılım hazırlanamadı: ${error.message || 'Dosyalar kontrol edilmeli.'}`,true);}
   }
   function button(label, handler) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', handler); return b; }
   async function download(item, original = false) {
