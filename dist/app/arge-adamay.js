@@ -38,7 +38,8 @@
       const key = personKey(person.first + person.last);
       if (seen.has(key)) throw Error('Hizmet listesinde aynı isim birden fazla kez bulunuyor.');
       seen.add(key);
-      const project = projects.get(key) || null;
+      const aliases = {HABIBEMUYESSERDINCER:'HABIBEMUYESSERCAKIROGLU', HABIBEMUYESSERCAKIROGLU:'HABIBEMUYESSERDINCER'};
+      const project = projects.get(key) || projects.get(aliases[key]) || null;
       if (project) used.add(project);
       return {...person, first:normalize(person.first), last:normalize(person.last), project};
     }).map(person => {
@@ -50,7 +51,9 @@
       return {...person, candidates};
     });
   }
-  function planDistribution(book, year, month, service, adamay, XLSX) {
+  function planDistribution(book, year, month, service, adamay, XLSX, sgdp) {
+    service = service.filter(person => person.amount > 0);
+    if (!service.length) throw Error('5746 hizmet listesinde sıfırdan büyük tutarlı personel bulunamadı.');
     const address = (r,c) => XLSX.utils.encode_cell({r:r-1,c});
     const get = (sheet,r,c) => sheet[address(r,c)] || {};
     const wanted = normalize(months[month-1]) + '/' + year;
@@ -109,6 +112,16 @@
       if(Boolean(first)!==Boolean(last)) throw Error(`${row}. satırda eksik personel adı var.`);
       if(!first && [c+2,...columns.map(x=>x.col)].some(col=>get(sheet,row,col).v!=null || get(sheet,row,col).f)) throw Error('İsimsiz bir satırda tutar veya formül var.');
     }
+    if (sgdp) {
+      const gungor = sgdp.filter(person => personKey(person.first+person.last)==='GUNGORYILMAZ');
+      if (gungor.length!==1 || !(gungor[0].amount>0)) throw Error('SGDP hizmet listesinde Güngör Yılmaz için sıfırdan büyük tutar bulunamadı.');
+      const protectedMatches=matchPeople(protectedPeople,adamay);
+      for (const person of protectedPeople) {
+        person.project=protectedMatches.find(item=>personKey(item.first+item.last)===personKey(person.first+person.last)).project;
+        if (!person.project || person.project.values.some(v=>v!=null && (v<0 || v>1)) || Math.abs(person.project.values.reduce((n,v)=>n+(v||0),0)-1)>0.000001) throw Error(`${person.first} ${person.last} için Adam/Ay proje oranları bulunamadı veya toplamı 1 değil.`);
+        person.amount=personKey(person.first+person.last)==='GUNGORYILMAZ' ? gungor[0].amount : null;
+      }
+    }
     const count=service.length+protectedPeople.length, newTotal=header+1+count;
     if(newTotal>=summary) throw Error('Seçilen ayda personel için yeterli boş satır yok.');
     const rows=Array.from({length:count},(_,i)=>header+1+i);
@@ -140,6 +153,13 @@
     }
     for(const person of protectedPeople) {
       const row=assigned.get(person);
+      if (sgdp) {
+        set(row,c,normalize(person.first),undefined,address(person.oldRow,c),person.amount?'black':'red');
+        set(row,c+1,normalize(person.last),undefined,address(person.oldRow,c+1),person.amount?'black':'red');
+        set(row,c+2,person.amount,undefined,address(person.oldRow,c+2),'black');
+        for(const {col,index} of columns) {const ratio=person.project.values[index]||0, value=(person.amount||0)*ratio;set(row,col,value,ratio?`${XLSX.utils.encode_col(c+2)}${row}*${ratio}`:undefined,address(person.oldRow,col),value?'boldBlack':'pink');}
+        continue;
+      }
       for(let col=c;col<=c+2+columns.length;col++) {
         const cell=get(sheet,person.oldRow,col); let formula=cell.f;
         if(formula) formula=formula.replace(/(\$?[A-Z]{1,3}\$?)(\d+)/gi,(reference,prefix,sourceRow)=>{
@@ -156,7 +176,7 @@
       const amount=sumRows.reduce((n,row)=>n+(Number(values.has(address(row,col))?values.get(address(row,col)):get(sheet,row,col).v)||0),0);
       const excluded=newProtectedRows.reduce((n,row)=>n+(Number(values.get(address(row,col)))||0),0);
       const base=amount-excluded, incentiveValue=base*0.09875;
-      const protectedRatio=newProtectedRows.reduce((n,row)=>{const salary=Number(values.get(address(row,c+2)))||0, project=Number(values.get(address(row,col)))||0;return n+(salary?project/salary:0);},0);
+      const protectedRatio=sgdp ? protectedPeople.reduce((n,p)=>n+(p.project.values[index]||0),0) : newProtectedRows.reduce((n,row)=>{const salary=Number(values.get(address(row,c+2)))||0, project=Number(values.get(address(row,col)))||0;return n+(salary?project/salary:0);},0);
       set(newTotal,col,protectedRatio+matched.reduce((n,p)=>n+(p.project.values[index]||0),0),undefined,address(total,col));
       set(summary,col,amount,`SUM(${sumRows.map(row=>letter+row).join(',')})`);
       set(summary+1,col,base,`${letter}${summary}${newProtectedRows.map(row=>'-'+letter+row).join('')}`);

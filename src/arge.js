@@ -6,7 +6,7 @@
     { id: 'dagilim', title: 'Ar-Ge dağılım Excel’i', detail: 'Döneme ait çalışma dosyası', accept: '.xls,.xlsx,.xlsm', ext: /\.(xlsx|xlsm|xls)$/i, badge: 'EXCEL' },
     { id: 'adamay', title: 'Proje Adam Ay Excel’i', detail: 'Personelin projelere dağılımı', accept: '.xls,.xlsx,.xlsm', ext: /\.(xlsx|xlsm|xls)$/i, badge: 'EXCEL' },
     { id: '5746', title: '5746 hizmet listesi', detail: 'Personel ve kazanç bilgileri', accept: '.pdf', ext: /\.pdf$/i, badge: 'PDF' },
-    { id: 'sgdp', title: 'SGDP hizmet listesi', detail: 'Destekleyici personel listesi', accept: '.pdf', ext: /\.pdf$/i, badge: 'PDF' },
+    { id: 'sgdp', title: 'SGDP hizmet listesi', detail: 'Güngör Yılmaz kazanç bilgisi', accept: '.pdf', ext: /\.pdf$/i, badge: 'PDF' },
     { id: 'tahakkuk', title: '5746 tahakkuk fişi', detail: 'Teşvik tutarı kontrol belgesi', accept: '.pdf', ext: /\.pdf$/i, badge: 'PDF' }
   ];
   const months = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -16,7 +16,7 @@
     <section class="ag-upload" aria-label="Dönem belgeleri"><div class="ag-grid" id="ag-grid"></div></section>
     </div>
     <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div><span class="ag-section-tag">ARŞİV</span><h2 id="ag-archive-title">Yıllık belge arşivi</h2><p>Seçili yılın dosyalarını görüntüle ve indir.</p></div><div class="ag-archive-tools"><label>Yıl <input id="ag-archive-year" type="number" min="2000" max="2100" inputmode="numeric"></label><span class="ag-count" id="ag-count"></span></div></div><div id="ag-list"></div></section>
-    <div class="ag-note">Dağılım Excel’i, Adam/Ay, 5746 hizmet listesi ve tahakkuk yüklendiğinde seçili dönem otomatik işlenir. Dosyalar yalnızca bu cihazdaki tarayıcıda tutulur; başka cihazlara aktarılmaz ve tarayıcı verileri silinirse kaybolabilir. Orijinal dosyalarını saklamaya devam et.</div><p class="ag-status" id="ag-status" role="status" aria-live="polite"></p>
+    <div class="ag-note">Dağılım Excel’i, Adam/Ay, 5746 ve SGDP hizmet listeleri ile tahakkuk yüklendiğinde seçili dönem otomatik işlenir. Dosyalar yalnızca bu cihazdaki tarayıcıda tutulur; başka cihazlara aktarılmaz ve tarayıcı verileri silinirse kaybolabilir. Orijinal dosyalarını saklamaya devam et.</div><p class="ag-status" id="ag-status" role="status" aria-live="polite"></p>
   </div>`;
   const $ = s => root.querySelector(s);
   const year = $('#ag-year'), month = $('#ag-month'), status = $('#ag-status'), list = $('#ag-list');
@@ -217,20 +217,20 @@
       const db=await database();
       const records=await new Promise((resolve,reject)=>{const req=db.transaction('metadata').objectStore('metadata').index('year').getAll(selectedYear);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
       const current=records.filter(item=>item.month===selectedMonth && activePreviews.has(item.id)).sort((a,b)=>b.created-a.created);
-      const input=['dagilim','adamay','5746','tahakkuk'].map(type=>current.find(item=>item.type===type && !item.derivedFrom));
-      if(input.some(item=>!item)) return;
+      const input=['dagilim','adamay','5746','tahakkuk','sgdp'].map(type=>current.find(item=>item.type===type && !item.derivedFrom));
+      if(input.some(item=>!item)) { const names=['Dağılım Excel’i','Adam/Ay','5746 hizmet listesi','5746 tahakkuk fişi','SGDP hizmet listesi']; say('Otomatik işlem için beklenen belgeler: '+names.filter((name,index)=>!input[index]).join(', ')+'.'); return; }
       const signature=input.map(item=>item.id).join('|');
       if(current.some(item=>item.derivedFrom===signature)) return;
       say('Dönem belgeleri karşılaştırılıyor ve dağılım hazırlanıyor…');
       const files=await Promise.all(input.map(item=>new Promise((resolve,reject)=>{const req=db.transaction('files').objectStore('files').get(item.id);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);})));
       if(files.some(file=>!file?.blob)) throw Error('Yüklenen dosyalardan biri bulunamadı.');
       if(!files[1].originalBlob) throw Error('Adam/Ay ham dosyası bulunamadı; dosyayı yeniden yükle.');
-      const [servicePages,taxPages]=await Promise.all([pdfPages(files[2].blob,selectedYear,selectedMonth),pdfPages(files[3].blob,selectedYear,selectedMonth)]);
+      const [servicePages,taxPages,sgdpPages]=await Promise.all([pdfPages(files[2].blob,selectedYear,selectedMonth),pdfPages(files[3].blob,selectedYear,selectedMonth),pdfPages(files[4].blob,selectedYear,selectedMonth)]);
       const service=window.SWArgeAdamAy.extractServicePeople(servicePages), tax=incentiveFromPdf(taxPages);
       const adamBook=window.XLSX.read(await files[1].originalBlob.arrayBuffer(),{type:'array',cellStyles:true,cellFormula:true});
       const adam=window.SWArgeAdamAy.extract(adamBook,selectedMonth,window.XLSX);
       const original=files[0].blob, book=window.XLSX.read(await original.arrayBuffer(),{type:'array',cellStyles:true,cellFormula:true});
-      const plan=window.SWArgeAdamAy.planDistribution(book,selectedYear,selectedMonth,service,adam,window.XLSX);
+      const plan=window.SWArgeAdamAy.planDistribution(book,selectedYear,selectedMonth,service,adam,window.XLSX,window.SWArgeAdamAy.extractServicePeople(sgdpPages));
       const difference=Math.abs(plan.incentive-tax);
       if(difference>0.05) throw Error(`Hesaplanan teşvik tahakkuktan ${difference.toFixed(2)} TL farklı; kaynakları kontrol et.`);
       if(/\.xls$/i.test(input[0].name)) throw Error('Dağılım dosyasını .xlsx veya .xlsm olarak kaydedip yeniden yükle.');
@@ -363,7 +363,7 @@
       const notice = document.createElement('p'); notice.className = 'ag-excel-limit'; notice.textContent = `Ön izlemede ilk ${maxRows} satır ve ${maxCols} sütun gösteriliyor; dosyanın tamamını indirebilirsin.`; viewport.append(notice);
     }
   }
-  function addZoom(area, viewport, kind = 'Excel') {
+  function addZoom(area, viewport, kind = 'Excel', onZoom) {
     let previewZoom = 50;
     const minimum = kind === 'PDF' ? 20 : 50;
     const toolbar = document.createElement('div'); toolbar.className = 'ag-zoom';
@@ -389,7 +389,7 @@
     });
     const stopDragging = event => { if (dragging?.id === event.pointerId) { dragging = null; viewport.classList.remove('ag-panning'); } };
     viewport.addEventListener('pointerup', stopDragging); viewport.addEventListener('pointercancel', stopDragging); viewport.addEventListener('lostpointercapture', stopDragging);
-    const apply = () => { viewport.style.setProperty('--ag-zoom', String(previewZoom / 100)); value.textContent = `${previewZoom}%`; minus.disabled = previewZoom <= minimum; plus.disabled = previewZoom >= 200; };
+    const apply = () => { viewport.style.setProperty('--ag-zoom', String(previewZoom / 100)); value.textContent = `${previewZoom}%`; minus.disabled = previewZoom <= minimum; plus.disabled = previewZoom >= 200; if (onZoom) onZoom(previewZoom / 100); };
     const minus = button('−', () => { previewZoom = Math.max(minimum, previewZoom - 10); apply(); }); minus.setAttribute('aria-label', `${kind} ön izlemesini uzaklaştır`);
     const value = document.createElement('span'); value.className = 'ag-zoom-value';
     const plus = button('+', () => { previewZoom = Math.min(200, previewZoom + 10); apply(); }); plus.setAttribute('aria-label', `${kind} ön izlemesini yakınlaştır`);
@@ -413,21 +413,27 @@
     const viewport = document.createElement('div'); viewport.className = 'ag-pdf-viewport'; viewport.tabIndex = 0;
     viewport.setAttribute('aria-label', 'PDF ön izlemesi; yatay ve dikey kaydırılabilir');
     const pages = document.createElement('div'); pages.className = 'ag-pdf-pages'; viewport.append(pages);
-    area.replaceChildren(viewport); addZoom(area, viewport, 'PDF');
-    const renderPage = async element => {
-      if (closed || element.dataset.rendered) return;
+    let zoom = 0.5, zoomTimer;
+    area.replaceChildren(viewport); addZoom(area, viewport, 'PDF', value => {
+      zoom = value; clearTimeout(zoomTimer);
+      zoomTimer = setTimeout(() => pages.querySelectorAll('[data-rendered]').forEach(element => renderPage(element, true)), 180);
+    });
+    previewCleanups.push(() => clearTimeout(zoomTimer));
+    const renderPage = async (element, redraw = false) => {
+      if (closed || (element.dataset.rendered && !redraw)) return;
+      const revision = (Number(element.dataset.revision) || 0) + 1; element.dataset.revision = revision;
       element.dataset.rendered = 'true';
       try {
         const page = await pdf.getPage(Number(element.dataset.page));
         if (closed || !element.isConnected) return;
         const size = page.getViewport({ scale: 1 });
-        const resolution = Math.min(window.devicePixelRatio || 1, 2);
+        const resolution = Math.min((window.devicePixelRatio || 1) * Math.max(1, zoom), 4, Math.sqrt(16000000 / (size.width * size.height)));
         const canvas = document.createElement('canvas'); canvas.width = Math.ceil(size.width * resolution); canvas.height = Math.ceil(size.height * resolution);
         canvas.style.width = `${size.width}px`; canvas.style.height = `${size.height}px`;
-        element.style.width = `${size.width}px`; element.style.height = `${size.height}px`; element.replaceChildren(canvas);
+        element.style.width = `${size.width}px`; element.style.height = `${size.height}px`;
         const task = page.render({ canvasContext: canvas.getContext('2d'), viewport: size, transform: [resolution, 0, 0, resolution, 0, 0] });
-        activeRenders.add(task); try { await task.promise; } finally { activeRenders.delete(task); }
-      } catch (error) { if (!closed && element.isConnected) element.textContent = 'Sayfa görüntülenemedi.'; }
+        activeRenders.add(task); try { await task.promise; if (!closed && element.isConnected && Number(element.dataset.revision) === revision) element.replaceChildren(canvas); } finally { activeRenders.delete(task); }
+      } catch (error) { if (!closed && element.isConnected && Number(element.dataset.revision) === revision && !element.firstChild) element.textContent = 'Sayfa görüntülenemedi.'; }
     };
     if ('IntersectionObserver' in window) observer = new IntersectionObserver(entries => entries.forEach(entry => { if (entry.isIntersecting) { observer.unobserve(entry.target); renderPage(entry.target); } }), { root: viewport, rootMargin: '300px' });
     for (let number = 1; number <= pdf.numPages; number++) {

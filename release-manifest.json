@@ -1,5 +1,5 @@
 {
-  "version": 225,
+  "version": 226,
   "files": [
     {
       "file": "404.html",
@@ -11,7 +11,7 @@
     },
     {
       "file": "app/arge-adamay.js",
-      "sha256": "879c388abefa88324a4bf06d2576daa8769fdc8802553ff968fe540be8a88f88"
+      "sha256": "a11aacb541d142224446f16c9e476e231ac39c22b156e40360ea5ce5e510b2bf"
     },
     {
       "file": "app/arge.css",
@@ -19,7 +19,7 @@
     },
     {
       "file": "app/arge.js",
-      "sha256": "f5187ec7cd8374b2c1c3def3dc737701e2f1fe522f7fe9c2188ed45aa547d083"
+      "sha256": "880bc6fd24dee94047f996a87f158fceaecda8d491f96d0dd7ca5dcbdbd6b313"
     },
     {
       "file": "app/branding.css",
@@ -335,7 +335,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "f87a83d2d79e9a664e465460abe10ce7a229270a5d739afbedc27fad76585e15"
+      "sha256": "4192635d38dbf9d300a08504e97cb9e302a9678bbcf6430d96230346adb8b9b5"
     },
     {
       "file": "manifest.webmanifest",
