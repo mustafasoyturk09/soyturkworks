@@ -37,7 +37,8 @@
     card.addEventListener('drop', event => { event.preventDefault(); card.classList.remove('ag-over'); addFiles(type, event.dataTransfer.files); });
     grid.append(card);
   });
-  const hiddenPreviews = new Set();
+  const activePreviews = new Set();
+  let clearGeneration = 0;
   let dbPromise;
   function database() {
     if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
@@ -149,6 +150,7 @@
   }
   async function addFiles(type, files) {
     const selectedYear = validYear(), selectedMonth = Number(month.value), chosen = Array.from(files || []);
+    const generation = clearGeneration;
     if (!chosen.length) return;
     if (!selectedYear) { say('Lütfen 2000 ile 2100 arasında bir yıl seç.', true); year.focus(); return; }
     if (chosen.some(file => !type.ext.test(file.name))) { say(`${type.title} için yalnızca ${type.badge} dosyası seç.`, true); return; }
@@ -161,15 +163,20 @@
         prepared.push({blob, originalBlob:file, originalName:file.name, name:`${file.name.replace(/\.[^.]+$/, '')} - ${months[selectedMonth-1]} ${selectedYear}.xlsx`});
       }
       const db = await database();
+      if (generation !== clearGeneration) return;
+      const createdIds = [];
       await new Promise((resolve, reject) => {
         const tx = db.transaction(['files','metadata'], 'readwrite');
         for (const file of prepared) {
           const id = crypto.randomUUID();
+          createdIds.push(id);
           tx.objectStore('metadata').add({id, year:selectedYear, month:selectedMonth, type:type.id, name:file.name, size:file.blob.size, created:Date.now(), hasOriginal:!!file.originalBlob});
           tx.objectStore('files').add({id, blob:file.blob, originalBlob:file.originalBlob, originalName:file.originalName, formatVersion:file.originalBlob ? 2 : undefined});
         }
         tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error || new Error('Kayıt tamamlanamadı.'));
       });
+      if (generation !== clearGeneration) return;
+      createdIds.forEach(id => activePreviews.add(id));
       say(`${chosen.length} dosya ${months[selectedMonth-1]} ${selectedYear} dönemi için kaydedildi.`); await refresh();
     } catch (error) { say(`Dosya işlenemedi: ${error.message || 'Tarayıcı depolama alanını ve izinlerini kontrol et.'}`, true); }
   }
@@ -407,7 +414,7 @@
   }
   function renderPreviews(records) {
     clearPreviews();
-    const currentRecords = records.filter(item => item.month === Number(month.value) && !hiddenPreviews.has(item.id)).sort((a, b) => b.created - a.created);
+    const currentRecords = records.filter(item => item.month === Number(month.value) && activePreviews.has(item.id)).sort((a, b) => b.created - a.created);
     grid.querySelectorAll('.ag-drop').forEach(frame => {
       frame.classList.remove('ag-loaded'); frame.querySelector('.ag-frame-actions')?.remove();
       const item = currentRecords.find(record => record.type === frame.dataset.type);
@@ -447,12 +454,31 @@
     } catch { if (current === generation) { list.textContent = 'Arşiv açılamadı.'; say('Tarayıcı depolama alanına erişilemiyor.', true); } }
   }
   $('#ag-clear').addEventListener('click', async () => {
+    const selectedYear = validYear(), selectedMonth = Number(month.value);
+    clearGeneration++;
     try {
       const db = await database();
-      const records = await new Promise((resolve, reject) => { const req = db.transaction('metadata').objectStore('metadata').index('year').getAll(validYear()); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
-      records.filter(item => item.month === Number(month.value)).forEach(item => hiddenPreviews.add(item.id));
-      await refresh(); say('Çalışma ekranı temizlendi; dosyalar dönem arşivinde saklanıyor.');
-    } catch { say('Çalışma ekranı temizlenemedi.', true); }
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(['files', 'metadata'], 'readwrite');
+        const metadata = tx.objectStore('metadata');
+        const request = metadata.index('year').openCursor(selectedYear);
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) return;
+          if (cursor.value.month === selectedMonth) {
+            activePreviews.delete(cursor.value.id);
+            tx.objectStore('files').delete(cursor.value.id);
+            cursor.delete();
+          }
+          cursor.continue();
+        };
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+      await refresh();
+      say('Seçili dönemin dosyaları tamamen temizlendi.');
+    } catch { say('Dönem dosyaları temizlenemedi.', true); }
   });
   year.addEventListener('input', () => { archiveYear.value = year.value; refresh(); }); archiveYear.addEventListener('input', refresh); month.addEventListener('change', refresh); refresh();
 })();
