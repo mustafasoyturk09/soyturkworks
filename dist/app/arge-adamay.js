@@ -94,13 +94,22 @@
       const incentiveFormula=String(get(sheet,summary+3,col).f || '').replace(/[\s$+]/g,'').toUpperCase();
       if(costFormula!==`${colName}${summary+1}*23.75/100` || incentiveFormula!==`${colName}${summary+1}*0.09875`) throw Error('Teşvik hesaplama formülü desteklenmiyor.');
     }
-    const rows=[];for(let row=header+1;row<summary;row++) if(row!==total && !protectedRows.has(row)) rows.push(row);
+    const rows=[];for(let row=header+1;row<summary;row++) if(row!==total) rows.push(row);
+    const protectedPeople=[];
+    const bagkurNames=new Set(['FATIHCIFTCI','GUNGORYILMAZ']);
+    for(const row of protectedRows) {
+      if(!rows.includes(row)) throw Error('Korunan personel satırı tablo dışında.');
+      const first=String(get(sheet,row,c).v||''), last=String(get(sheet,row,c+1).v||'');
+      if(!bagkurNames.has(personKey(first+last))) throw Error('Teşvik dışında tutulan satırda beklenmeyen personel var.');
+      protectedPeople.push({first,last,oldRow:row});
+    }
+    if(protectedPeople.length!==2 || new Set(protectedPeople.map(p=>personKey(p.first))).size!==2) throw Error('Fatih Çiftci ve Güngör Yılmaz için mevcut Bağ-Kur satırları bulunamadı.');
     for(const row of rows) {
       const first=get(sheet,row,c).v, last=get(sheet,row,c+1).v;
       if(Boolean(first)!==Boolean(last)) throw Error(`${row}. satırda eksik personel adı var.`);
       if(!first && [c+2,...columns.map(x=>x.col)].some(col=>get(sheet,row,col).v!=null || get(sheet,row,col).f)) throw Error('İsimsiz bir satırda tutar veya formül var.');
     }
-    if(service.length>rows.length) throw Error('Seçilen ayda personel için yeterli boş satır yok.');
+    if(service.length+protectedPeople.length>rows.length) throw Error('Seçilen ayda personel için yeterli boş satır yok.');
     const existing=new Map();
     for(const row of rows) {const key=personKey(String(get(sheet,row,c).v||'')+String(get(sheet,row,c+1).v||''));if(key)existing.set(key,row);}
     const matched=matchPeople(service,adamay), warnings=[], used=new Set();
@@ -116,25 +125,36 @@
       if(person.amount && Math.abs(ratio-1)>0.000001) throw Error(`${person.first} ${person.last} için proje oranları toplamı 1 değil.`);
     }
     for(const row of protectedRows) if(matched.some(p=>personKey(p.first+p.last)===personKey(String(get(sheet,row,c).v||'')+String(get(sheet,row,c+1).v||'')))) throw Error('Korunan bir personel hizmet listesinde de bulunuyor; dosya kontrol edilmeli.');
-    const assigned=new Map(), available=new Set(rows);
-    for(const p of matched) {const row=existing.get(personKey(p.first+p.last));if(row && available.has(row)){assigned.set(p,row);available.delete(row);}}
-    for(const p of matched) if(!assigned.has(p)) {const row=available.values().next().value;assigned.set(p,row);available.delete(row);}
+    const ordered=[...matched,...protectedPeople].sort((a,b)=>`${a.first} ${a.last}`.localeCompare(`${b.first} ${b.last}`,'tr'));
+    const assigned=new Map(ordered.map((person,index)=>[person,rows[index]]));
+    const newProtectedRows=protectedPeople.map(person=>assigned.get(person)).sort((a,b)=>a-b);
     const changes=new Map(), values=new Map(), set=(row,col,value,formula)=>{const a=address(row,col);changes.set(a,{value,formula});values.set(a,value);};
     for(const row of rows) for(let col=c;col<=c+2+columns.length;col++) set(row,col,null);
     for(const person of matched) {
       const row=assigned.get(person);set(row,c,person.first);set(row,c+1,person.last);set(row,c+2,person.amount);
       for(const {col,index} of columns) {const ratio=person.project.values[index]||0, value=person.amount*ratio;set(row,col,value,ratio ? `${XLSX.utils.encode_col(c+2)}${row}*${ratio}` : undefined);}
     }
+    for(const person of protectedPeople) {
+      const row=assigned.get(person);
+      for(let col=c;col<=c+2+columns.length;col++) {
+        const cell=get(sheet,person.oldRow,col); let formula=cell.f;
+        if(formula) formula=formula.replace(/(\$?[A-Z]{1,3}\$?)(\d+)/gi,(reference,prefix,sourceRow)=>{
+          if(Number(sourceRow)!==person.oldRow) throw Error('Bağ-Kur satırındaki formül güvenle taşınamıyor.');
+          return prefix+row;
+        });
+        set(row,col,cell.v == null ? null : cell.v,formula);
+      }
+    }
     let incentive=0;
     for(const {col,index} of columns) {
-      const letter=XLSX.utils.encode_col(col), sumRows=[...rows,...protectedRows].sort((a,b)=>a-b);
+      const letter=XLSX.utils.encode_col(col), sumRows=rows;
       const amount=sumRows.reduce((n,row)=>n+(Number(values.has(address(row,col))?values.get(address(row,col)):get(sheet,row,col).v)||0),0);
-      const excluded=[...protectedRows].reduce((n,row)=>n+(Number(get(sheet,row,col).v)||0),0);
+      const excluded=newProtectedRows.reduce((n,row)=>n+(Number(values.get(address(row,col)))||0),0);
       const base=amount-excluded, incentiveValue=base*0.09875;
-      const protectedRatio=[...protectedRows].reduce((n,row)=>{const salary=Number(get(sheet,row,c+2).v)||0, project=Number(get(sheet,row,col).v)||0;return n+(salary?project/salary:0);},0);
+      const protectedRatio=newProtectedRows.reduce((n,row)=>{const salary=Number(values.get(address(row,c+2)))||0, project=Number(values.get(address(row,col)))||0;return n+(salary?project/salary:0);},0);
       set(total,col,protectedRatio+matched.reduce((n,p)=>n+(p.project.values[index]||0),0));
       set(summary,col,amount,`SUM(${sumRows.map(row=>letter+row).join(',')})`);
-      set(summary+1,col,base,get(sheet,summary+1,col).f);
+      set(summary+1,col,base,`${letter}${summary}${newProtectedRows.map(row=>'-'+letter+row).join('')}`);
       set(summary+2,col,base*0.2375,get(sheet,summary+2,col).f);
       set(summary+3,col,incentiveValue,get(sheet,summary+3,col).f);
       incentive+=incentiveValue;

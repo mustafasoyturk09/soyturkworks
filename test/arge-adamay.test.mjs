@@ -62,8 +62,8 @@ test('soyadı değişikliği olası isimleri kesin eşleşme saymadan gösterir'
 
 test('dağıtım Excel biçimini, diğer ayı ve korunan satırı korur', async () => {
   const source=new ExcelJS.Workbook(), sheet=source.addWorksheet('Dağıtım');
-  for(const [cell,value] of Object.entries({A1:'EKİM/2026 DÖNEMİ',I1:'KASIM/2026',A2:'ADI',B2:'SOYADI',C2:'MESAİ KAZANÇLARI',D2:'PARGEM18 - Proje',A3:'ÖRNEK İKİ',B3:'YENİ',A4:'KORUNAN',B4:'KİŞİ',C4:100,D4:100,A5:'AYRILAN',B5:'KİŞİ',C5:20,D5:20,C6:'TOPLAM ADAM/AY',C9:'TOPLAM',I3:'DOKUNMA'})) sheet.getCell(cell).value=value;
-  for(const [cell,formula] of Object.entries({D9:'SUM(D3:D5)',D10:'D9-D4',D11:'D10*23.75/100',D12:'D10*0.09875'})) sheet.getCell(cell).value={formula,result:0};
+  for(const [cell,value] of Object.entries({A1:'EKİM/2026 DÖNEMİ',I1:'KASIM/2026',A2:'ADI',B2:'SOYADI',C2:'MESAİ KAZANÇLARI',D2:'PARGEM18 - Proje',A3:'ÖRNEK İKİ',B3:'YENİ',A4:'GÜNGÖR',B4:'YILMAZ',C4:100,A5:'AYRILAN',B5:'KİŞİ',C5:20,D5:20,A6:'FATİH',B6:'ÇİFTCİ',C6:50,C8:'TOPLAM ADAM/AY',C10:'TOPLAM',I3:'DOKUNMA'})) sheet.getCell(cell).value=value;
+  for(const [cell,formula] of Object.entries({D4:'C4',D6:'C6',D10:'SUM(D3:D7)',D11:'D10-D4-D6',D12:'D11*23.75/100',D13:'D11*0.09875'})) sheet.getCell(cell).value={formula,result:cell==='D4'?100:cell==='D6'?50:0};
   const bytes=await source.xlsx.writeBuffer(), book=XLSX.read(bytes,{type:'buffer'});
   const service=[{first:'ÖRNEK İKİ',last:'YENİ',amount:200},{first:'YENİ',last:'KİŞİ',amount:100}];
   const adamay={titles:['PARGEM18 - Proje'],people:[{name:'ÖRNEK İKİ ESKİ',values:[1]},{name:'YENİ KİŞİ',values:[1]}]};
@@ -71,7 +71,10 @@ test('dağıtım Excel biçimini, diğer ayı ve korunan satırı korur', async 
   assert.equal(plan.warnings.length,1); assert.equal(plan.incentive,29.625);
   const output=await SWArgeAdamAy.writeDistribution(new Blob([bytes]),plan,context.JSZip,DOMParser,XMLSerializer);
   const result=XLSX.read(await output.arrayBuffer(),{type:'array'}).Sheets.Dağıtım;
-  assert.equal(result.I3.v,'DOKUNMA'); assert.equal(result.A4.v,'KORUNAN'); assert.equal(result.C4.v,100);
-  assert.equal(result.A5.v,'YENİ'); assert.equal(result.B5.v,'KİŞİ'); assert.equal(result.C5.v,100);
-  assert.equal(result.D9.v,400); assert.equal(result.D10.v,300); assert.equal(result.D12.v,29.625);
+  assert.equal(result.I3.v,'DOKUNMA');
+  assert.deepEqual([3,4,5,6].map(row=>result['A'+row].v),['FATİH','GÜNGÖR','ÖRNEK İKİ','YENİ']);
+  assert.equal(result.C3.v,50); assert.equal(result.D3.f,'C3'); assert.equal(result.C4.v,100); assert.equal(result.D4.f,'C4');
+  assert.equal(result.C6.v,100); assert.equal(result.D10.v,450); assert.equal(result.D11.v,300); assert.equal(result.D11.f,'D10-D3-D4'); assert.equal(result.D13.v,29.625);
+  book.Sheets.Dağıtım.A6.v='BAŞKA';
+  assert.throws(()=>SWArgeAdamAy.planDistribution(book,2026,10,service,adamay,XLSX), /beklenmeyen personel/);
 });
