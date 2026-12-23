@@ -16,7 +16,7 @@
     <section class="ag-upload" aria-label="Dönem belgeleri"><div class="ag-grid" id="ag-grid"></div></section>
     </div>
     <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div><span class="ag-section-tag">ARŞİV</span><h2 id="ag-archive-title">Yıllık belge arşivi</h2><p>Seçili yılın dosyalarını görüntüle ve indir.</p></div><div class="ag-archive-tools"><label>Yıl <input id="ag-archive-year" type="number" min="2000" max="2100" inputmode="numeric"></label><span class="ag-count" id="ag-count"></span></div></div><div id="ag-list"></div></section>
-    <div class="ag-note">Dağılım Excel’i, Adam/Ay, 5746 ve SGDP hizmet listeleri ile tahakkuk yüklendiğinde seçili dönem otomatik işlenir. Dosyalar yalnızca bu cihazdaki tarayıcıda tutulur; başka cihazlara aktarılmaz ve tarayıcı verileri silinirse kaybolabilir. Orijinal dosyalarını saklamaya devam et.</div><p class="ag-status" id="ag-status" role="status" aria-live="polite"></p>
+    <div class="ag-note">Dağılım Excel’i, Adam/Ay, 5746 ve SGDP hizmet listeleri ile tahakkuk yüklendiğinde seçili dönem otomatik işlenir. Dosyalar yalnızca bu cihazdaki tarayıcıda tutulur; başka cihazlara aktarılmaz ve tarayıcı verileri silinirse kaybolabilir. Orijinal dosyalarını saklamaya devam et.</div><div class="ag-status" id="ag-status" role="status" aria-live="polite" hidden></div>
   </div>`;
   const $ = s => root.querySelector(s);
   const year = $('#ag-year'), month = $('#ag-month'), status = $('#ag-status'), list = $('#ag-list');
@@ -50,7 +50,13 @@
     return dbPromise;
   }
   function validYear() { const n = Number(year.value); return Number.isInteger(n) && n >= 2000 && n <= 2100 ? n : null; }
-  function say(message, isError = false) { status.textContent = message; status.classList.toggle('ag-error', isError); }
+  let statusTimer;
+  function say(message, isError = false, notify = false) {
+    if (!isError && !notify) return;
+    clearTimeout(statusTimer); status.textContent = message; status.classList.toggle('ag-error', isError); status.hidden = false;
+    statusTimer = setTimeout(() => { status.hidden = true; }, 5000);
+  }
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !status.hidden) { clearTimeout(statusTimer); status.hidden = true; } });
   async function prepareAdamay(file, selectedYear, selectedMonth) {
     if (!window.XLSX || !window.ExcelJS || !window.SWArgeAdamAy) throw new Error('Excel araçları yüklenemedi; sayfayı yenileyip tekrar dene.');
     const book = window.XLSX.read(await file.arrayBuffer(), {type:'array', cellFormula:true, cellStyles:true});
@@ -219,7 +225,7 @@
       const current=records.filter(item=>item.month===selectedMonth && activePreviews.has(item.id)).sort((a,b)=>b.created-a.created);
       const input=['dagilim','adamay','5746','tahakkuk','sgdp'].map(type=>current.find(item=>item.type===type && !item.derivedFrom));
       if(input.some(item=>!item)) { const names=['Dağılım Excel’i','Adam/Ay','5746 hizmet listesi','5746 tahakkuk fişi','SGDP hizmet listesi']; say('Otomatik işlem için beklenen belgeler: '+names.filter((name,index)=>!input[index]).join(', ')+'.'); return; }
-      const signature=input.map(item=>item.id).join('|');
+      const signature='arge-227|'+input.map(item=>item.id).join('|');
       if(current.some(item=>item.derivedFrom===signature)) return;
       say('Dönem belgeleri karşılaştırılıyor ve dağılım hazırlanıyor…');
       const files=await Promise.all(input.map(item=>new Promise((resolve,reject)=>{const req=db.transaction('files').objectStore('files').get(item.id);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);})));
@@ -240,7 +246,7 @@
       await new Promise((resolve,reject)=>{const tx=db.transaction(['files','metadata'],'readwrite');tx.objectStore('metadata').add({id,year:selectedYear,month:selectedMonth,type:'dagilim',name,size:output.size,created:Date.now(),derivedFrom:signature});tx.objectStore('files').add({id,blob:output});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
       activePreviews.add(id);await refresh();
       const currency=n=>n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
-      say(`Dağılım hazır. Teşvik: ${currency(plan.incentive)} TL; tahakkuk: ${currency(tax)} TL.${plan.warnings.length?' Kontrol: '+plan.warnings.join(' '):''}`);
+      say(`Dağılım hazır. Teşvik: ${currency(plan.incentive)} TL; tahakkuk: ${currency(tax)} TL.${plan.warnings.length?' Kontrol: '+plan.warnings.join(' '):''}`,false,true);
     } catch(error) {if(generation===clearGeneration && selectedYear===validYear() && selectedMonth===Number(month.value)) say(`Dağılım hazırlanamadı: ${error.message || 'Dosyalar kontrol edilmeli.'}`,true);}
   }
   function button(label, handler) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', handler); return b; }
@@ -484,16 +490,18 @@
   function renderPreviews(records) {
     clearPreviews();
     const currentRecords = records.filter(item => item.month === Number(month.value) && activePreviews.has(item.id)).sort((a, b) => b.created - a.created);
+    const inputs=['dagilim','adamay','5746','tahakkuk','sgdp'].map(type=>currentRecords.find(item=>item.type===type && !item.derivedFrom));
+    const signature=inputs.every(Boolean) ? 'arge-227|'+inputs.map(item=>item.id).join('|') : null;
     grid.querySelectorAll('.ag-drop').forEach(frame => {
       frame.classList.remove('ag-loaded'); frame.querySelector('.ag-frame-actions')?.remove();
-      const item = currentRecords.find(record => record.type === frame.dataset.type);
+      const item = frame.dataset.type === 'dagilim' ? (currentRecords.find(record => record.derivedFrom === signature && signature) || inputs[0]) : currentRecords.find(record => record.type === frame.dataset.type && !record.derivedFrom);
       if (!item) return;
       frame.classList.add('ag-loaded');
       const actions = document.createElement('div'); actions.className = 'ag-frame-actions';
       const choose = document.createElement('label'); choose.className = 'ag-change-file'; choose.textContent = 'Dosya değiştir';
       choose.addEventListener('click', () => frame.querySelector('input[type=file]').click());
       const get = button('↓ İndir', () => download(item)); get.setAttribute('aria-label', `${item.name} dosyasını indir`);
-      actions.append(choose, get); frame.append(actions);
+      actions.append(choose); if (frame.dataset.type !== 'dagilim' || !signature || item.derivedFrom === signature) actions.append(get); frame.append(actions);
       const container = frame.querySelector('.ag-card-previews');
       const area = document.createElement('div'); area.className = 'ag-preview-body'; container.append(area);
       previewFile(item, area);

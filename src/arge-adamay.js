@@ -184,7 +184,8 @@
       set(summary+3,col,incentiveValue,get(sheet,summary+3,col).f);
       incentive+=incentiveValue;
     }
-    return {sheetName:name,changes,incentive,warnings,header};
+    for (const row of rows) for (const {col} of columns) changes.get(address(row,col)).borderKind = row===rows[0] ? 'top' : row===rows[rows.length-1] ? 'bottom' : 'middle';
+    return {sheetName:name,changes,incentive,warnings,header,commentRange:{firstRow:header+1,lastRow:summary-1,firstCol:c,lastCol:c+2+columns.length}};
   }
   async function writeDistribution(blob, plan, JSZip, Parser, Serializer) {
     const zip=await JSZip.loadAsync(await blob.arrayBuffer());
@@ -209,12 +210,24 @@
     const styles=parse(await zip.file('xl/styles.xml').async('string'));
     const fonts=styles.getElementsByTagNameNS('*','fonts')[0], xfs=styles.getElementsByTagNameNS('*','cellXfs')[0];
     if(!fonts || !xfs) throw Error('Excel hücre biçimleri okunamadı.');
-    const styleCache=new Map();
-    function styled(source,font) {
-      const base=originalStyles.get(source)||'0'; if(!font) return base;
-      const key=base+':'+font; if(styleCache.has(key)) return styleCache.get(key);
+    const borders=styles.getElementsByTagNameNS('*','borders')[0], styleCache=new Map();
+    function styled(source,font,borderKind) {
+      const base=originalStyles.get(source)||'0'; if(!font && !borderKind) return base;
+      const key=base+':'+font+':'+borderKind; if(styleCache.has(key)) return styleCache.get(key);
       const xf=Array.from(xfs.children || xfs.childNodes).filter(el=>el.nodeType===1)[Number(base)]?.cloneNode(true);
       if(!xf) throw Error('Excel hücre biçimi bulunamadı.');
+      if(borderKind) {
+        const borderNodes=Array.from(borders.childNodes).filter(el=>el.nodeType===1);
+        const border=borderNodes[Number(xf.getAttribute('borderId')||0)]?.cloneNode(true);
+        if(!border) throw Error('Excel kenarlığı bulunamadı.');
+        for(const side of ['top','bottom']) {
+          let edge=Array.from(border.childNodes).find(el=>el.nodeType===1 && el.localName===side);
+          if(!edge) {edge=styles.createElementNS(border.namespaceURI,side);border.appendChild(edge);}
+          edge.setAttribute('style', (side==='top' && borderKind==='top') || (side==='bottom' && borderKind==='bottom') ? 'thick' : 'thin');
+        }
+        borders.appendChild(border);borders.setAttribute('count',String(borderNodes.length+1));xf.setAttribute('borderId',String(borderNodes.length));xf.setAttribute('applyBorder','1');
+      }
+      if(font) {
       const fontNodes=Array.from(fonts.children || fonts.childNodes).filter(el=>el.nodeType===1);
       const newFont=fontNodes[Number(xf.getAttribute('fontId')||0)]?.cloneNode(true);
       if(!newFont) throw Error('Excel yazı tipi bulunamadı.');
@@ -222,6 +235,7 @@
       const color=styles.createElementNS(newFont.namespaceURI,'color');color.setAttribute('rgb',font==='red'?'FFFF0000':font==='pink'?'FFFF0080':'FF000000');newFont.appendChild(color);
       if(font==='boldBlack') newFont.appendChild(styles.createElementNS(newFont.namespaceURI,'b'));
       xf.setAttribute('fontId',String(fontNodes.length));xf.setAttribute('applyFont','1');fonts.appendChild(newFont);fonts.setAttribute('count',String(fontNodes.length+1));
+      }
       const xfCount=Array.from(xfs.childNodes).filter(el=>el.nodeType===1).length;xfs.appendChild(xf);xfs.setAttribute('count',String(xfCount+1));
       const result=String(xfCount);styleCache.set(key,result);return result;
     }
@@ -238,7 +252,7 @@
       }
       while(cell.firstChild) cell.removeChild(cell.firstChild);
       cell.removeAttribute('t');
-      if(change.styleSource!==undefined) {const style=change.styleSource ? styled(change.styleSource,change.font) : '0'; if(style==='0') cell.removeAttribute('s'); else cell.setAttribute('s',style);}
+      if(change.styleSource!==undefined) {const style=change.styleSource ? styled(change.styleSource,change.font,change.borderKind) : '0'; if(style==='0') cell.removeAttribute('s'); else cell.setAttribute('s',style);}
       if(typeof change.value==='string') {cell.setAttribute('t','inlineStr');const inline=doc.createElementNS(ns,'is'), text=doc.createElementNS(ns,'t');text.appendChild(doc.createTextNode(change.value));inline.appendChild(text);cell.appendChild(inline);}
       else if(change.value!=null) {
         if(!Number.isFinite(change.value)) throw Error('Hesaplanan tutar geçersiz.');
@@ -249,7 +263,26 @@
     let calc=workbook.getElementsByTagNameNS('*','calcPr')[0];
     if(!calc){calc=workbook.createElementNS(workbook.documentElement.namespaceURI,'calcPr');workbook.documentElement.appendChild(calc);}
     calc.setAttribute('calcMode','auto');calc.setAttribute('fullCalcOnLoad','1');calc.setAttribute('forceFullCalc','1');
-    const serializer=new Serializer();zip.file(path,serializer.serializeToString(doc));zip.file('xl/workbook.xml',serializer.serializeToString(workbook));zip.file('xl/styles.xml',serializer.serializeToString(styles));
+    const serializer=new Serializer();
+    // Yalnızca işlenen ayın personel hücrelerindeki eski açıklamaları kaldır.
+    const relPath=path.replace(/([^/]+)$/, '_rels/$1.rels'), relFile=zip.file(relPath);
+    if(relFile && plan.commentRange) {
+      const rels=parse(await relFile.async('string')), range=plan.commentRange;
+      const inRange=(row,col)=>row>=range.firstRow && row<=range.lastRow && col>=range.firstCol && col<=range.lastCol;
+      const resolveTarget=target=>{const parts=(target.startsWith('/')?target.slice(1):path.slice(0,path.lastIndexOf('/')+1)+target).split('/'), out=[];for(const part of parts) {if(part==='..')out.pop();else if(part && part!=='.')out.push(part);}return out.join('/');};
+      for(const rel of Array.from(rels.getElementsByTagNameNS('*','Relationship'))) {
+        const type=rel.getAttribute('Type')||'', file=zip.file(resolveTarget(rel.getAttribute('Target')||''));
+        if(!file || (!type.endsWith('/comments') && !type.endsWith('/vmlDrawing'))) continue;
+        const xml=parse(await file.async('string'));
+        if(type.endsWith('/comments')) {
+          for(const comment of Array.from(xml.getElementsByTagNameNS('*','comment'))) {const match=(comment.getAttribute('ref')||'').match(/^([A-Z]+)([0-9]+)$/);if(match) {const col=[...match[1]].reduce((n,ch)=>n*26+ch.charCodeAt(0)-64,0)-1;if(inRange(Number(match[2]),col))comment.parentNode.removeChild(comment);}}
+        } else {
+          for(const shape of Array.from(xml.getElementsByTagNameNS('*','shape'))) {const data=Array.from(shape.getElementsByTagNameNS('*','ClientData')).find(el=>el.getAttribute('ObjectType')==='Note');if(!data)continue;const row=data.getElementsByTagNameNS('*','Row')[0], col=data.getElementsByTagNameNS('*','Column')[0];if(row && col && inRange(Number(row.textContent)+1,Number(col.textContent)))shape.parentNode.removeChild(shape);}
+        }
+        zip.file(file.name,serializer.serializeToString(xml));
+      }
+    }
+    zip.file(path,serializer.serializeToString(doc));zip.file('xl/workbook.xml',serializer.serializeToString(workbook));zip.file('xl/styles.xml',serializer.serializeToString(styles));
     return new Blob([await zip.generateAsync({type:'arraybuffer'})],{type:blob.type||'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   }
   function extract(book, month, XLSX) {
