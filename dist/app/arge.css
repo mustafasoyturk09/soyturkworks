@@ -362,8 +362,7 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 
 /* Dönem seçimi: yıl ve ayların hareketli vurgusu. */
 #page-arge #ag-year {text-align:center;font-size:17px;font-weight:700}
-#page-arge .ag-months:not(.has-selection) button {animation:ag-month-shake 3.2s ease-in-out infinite}
-#page-arge .ag-months:not(.has-selection) button:hover {animation:ag-month-shake .55s ease-in-out infinite}
-#page-arge .ag-months button[aria-pressed="true"] {animation:ag-month-glow 1.8s ease-in-out infinite alternate,ag-month-shake 2.4s ease-in-out infinite}
+#page-arge .ag-months button:hover {animation:ag-month-shake .55s ease-in-out infinite}
+#page-arge .ag-months button[aria-pressed="true"]:hover {animation:ag-month-glow 1.8s ease-in-out infinite alternate,ag-month-shake .55s ease-in-out infinite}
 @keyframes ag-month-shake {0%,80%,100% {transform:translateX(0)} 84%,92% {transform:translateX(-1px)} 88%,96% {transform:translateX(1px)}}
-@media (prefers-reduced-motion:reduce) {#page-arge .ag-months:not(.has-selection) button,#page-arge .ag-months:not(.has-selection) button:hover,#page-arge .ag-months button[aria-pressed="true"] {animation:none}}
+@media (prefers-reduced-motion:reduce) {#page-arge .ag-months button:hover,#page-arge .ag-months button[aria-pressed="true"]:hover {animation:none}}
