@@ -158,13 +158,13 @@ main:has(> #page-arge[style*="block"]) {background-color:#0b1321;background-imag
 #page-arge .ag-drop[data-type="tahakkuk"] {border-color:#efb94e;box-shadow:inset 0 0 25px #efb94e12,0 0 12px #efb94e18}
 #page-arge .ag-drop.ag-over {background:#203148;box-shadow:0 0 22px #6dcaff66}
 #page-arge .ag-drop-top {justify-content:center;min-height:48px}
-#page-arge .ag-document-icon {display:block;width:48px;height:57px;padding:0;background:none;box-shadow:none;color:#00dc77;filter:drop-shadow(0 0 7px #00dc7799)}
+#page-arge .ag-document-icon {display:block;width:64px;height:76px;padding:0;background:none;box-shadow:none;color:#00dc77;filter:drop-shadow(0 0 13px #00dc77cc)}
 #page-arge .ag-document-icon:before {content:none}
 #page-arge .ag-document-icon svg {width:100%;height:100%;display:block}
-#page-arge .ag-drop[data-type="adamay"] .ag-document-icon {color:#159dff;filter:drop-shadow(0 0 7px #159dff99)}
-#page-arge .ag-icon-pdf {color:#ff536c;filter:drop-shadow(0 0 7px #ff536c99)}
-#page-arge .ag-drop[data-type="sgdp"] .ag-icon-pdf {color:#b472ff;filter:drop-shadow(0 0 7px #b472ff99)}
-#page-arge .ag-drop[data-type="tahakkuk"] .ag-icon-pdf {color:#efa927;filter:drop-shadow(0 0 7px #efa92799)}
+#page-arge .ag-drop[data-type="adamay"] .ag-document-icon {color:#159dff;filter:drop-shadow(0 0 13px #159dffcc)}
+#page-arge .ag-icon-pdf {color:#ff536c;filter:drop-shadow(0 0 13px #ff536ccc)}
+#page-arge .ag-drop[data-type="sgdp"] .ag-icon-pdf {color:#b472ff;filter:drop-shadow(0 0 13px #b472ffcc)}
+#page-arge .ag-drop[data-type="tahakkuk"] .ag-icon-pdf {color:#efa927;filter:drop-shadow(0 0 13px #efa927cc)}
 #page-arge .ag-drop h3 {font-size:17px;margin:12px 0 6px}
 #page-arge .ag-empty-upload .ag-upload-button {margin:12px auto 0}
 @media (hover:hover) {
