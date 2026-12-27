@@ -284,3 +284,22 @@ main:has(> #page-arge[style*="block"]) {background-color:#0b1321;background-imag
   #page-arge .ag-row-icon svg {width:36px;height:44px}
   #page-arge .ag-archive .ag-actions {grid-column:2;justify-self:start}
 }
+
+/* Dönem arşivi başlığı ve yıl seçimi. */
+#page-arge .ag-archive-heading {display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+#page-arge .ag-archive-heading h2 {margin:0;color:#c6a5f4;font-size:20px}
+#page-arge .ag-archive-heading .ag-count {display:inline-flex;align-items:center;min-height:32px;box-sizing:border-box;padding:5px 12px;border:1px solid #6a568b;border-radius:9px;background:#302642;color:#e4d3ff;box-shadow:0 3px 12px #0003}
+#page-arge .ag-archive-tools {align-items:flex-end;gap:10px}
+#page-arge .ag-archive-tools .ag-year-select {gap:6px}
+#page-arge .ag-year-select select {appearance:none;box-sizing:border-box;width:112px;height:46px;padding:0 34px 0 14px;border:1px solid #8e6bc4;border-radius:10px;background:#211b38 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23d8baff' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;color:#f4eaff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px #0004,0 0 12px #a56df528}
+#page-arge .ag-year-select select:focus {outline:2px solid #c9a4ff;outline-offset:2px;border-color:#d5b6ff}
+#page-arge .ag-year-select option {background:#211b38;color:#f4eaff}
+#page-arge #ag-archive-clear {width:112px;height:46px;border-color:#9a5d73;background:#3d2334;color:#ffc5d5;box-shadow:0 4px 14px #0004,0 0 12px #ee65852b}
+#page-arge #ag-archive-clear:hover {border-color:#f393aa;box-shadow:0 4px 14px #0004,0 0 16px #ee658566}
+@media(max-width:600px) {
+  #page-arge .ag-heading {gap:18px}
+  #page-arge .ag-archive-tools {width:100%}
+  #page-arge .ag-archive-tools .ag-year-select {flex:1}
+  #page-arge .ag-year-select select,#page-arge #ag-archive-clear {width:100%}
+  #page-arge #ag-archive-clear {flex:1}
+}

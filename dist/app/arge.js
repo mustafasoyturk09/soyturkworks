@@ -15,13 +15,15 @@
     <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><h2 id="ag-period-title">Çalışma dönemini seç</h2></div><div class="ag-selects"><label>Yıl <input id="ag-year" type="number" min="2000" max="2100" inputmode="numeric"></label><label>Çalışılacak ay <select id="ag-month"></select></label><button type="button" class="ag-clear ef-trash" id="ag-clear" aria-label="Çalışma ekranını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Temizle</span></button></div></section>
     <section class="ag-upload" aria-label="Dönem belgeleri"><div class="ag-grid" id="ag-grid"></div></section>
     </div>
-    <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div><span class="ag-section-tag">ARŞİV</span><h2 id="ag-archive-title">Yıllık belge arşivi</h2><p>Seçili yılın dosyalarını görüntüle ve indir.</p></div><div class="ag-archive-tools"><label>Yıl <input id="ag-archive-year" type="number" min="2000" max="2100" inputmode="numeric"></label><span class="ag-count" id="ag-count"></span><button type="button" class="ag-clear ef-trash" id="ag-archive-clear" aria-label="Tüm arşivi temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Tümünü temizle</span></button></div></div><div id="ag-list"></div></section>
+    <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div class="ag-archive-heading"><h2 id="ag-archive-title">Yıllık Belge Arşivi</h2><span class="ag-count" id="ag-count"></span></div><div class="ag-archive-tools"><label class="ag-year-select"><span>Yıl</span><select id="ag-archive-year" aria-label="Arşiv yılı"></select></label><button type="button" class="ag-clear ef-trash" id="ag-archive-clear" aria-label="Tüm arşivi temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Tümünü temizle</span></button></div></div><div id="ag-list"></div></section>
     <div class="ag-note">Dağılım Excel’i, Adam/Ay, 5746 ve SGDP hizmet listeleri ile tahakkuk yüklendiğinde seçili dönem otomatik işlenir. Dosyalar yalnızca bu cihazdaki tarayıcıda tutulur; başka cihazlara aktarılmaz ve tarayıcı verileri silinirse kaybolabilir. Orijinal dosyalarını saklamaya devam et.</div><div class="ag-status" id="ag-status" role="status" aria-live="polite" hidden></div>
   </div>`;
   const $ = s => root.querySelector(s);
   const year = $('#ag-year'), month = $('#ag-month'), status = $('#ag-status'), list = $('#ag-list');
   const archiveYear = $('#ag-archive-year');
-  const now = new Date(); year.value = now.getFullYear(); archiveYear.value = year.value;
+  const now = new Date(); year.value = now.getFullYear();
+  for (let value = 2100; value >= 2000; value--) archiveYear.add(new Option(String(value), String(value)));
+  archiveYear.value = year.value;
   months.forEach((name, i) => month.add(new Option(name, String(i + 1)))); month.value = String(now.getMonth() + 1);
   const grid = $('#ag-grid');
   types.forEach(type => {
@@ -290,7 +292,10 @@
   nav.after(submenu); nav.setAttribute('aria-expanded', 'false');
   function showView(view) {
     $('#ag-work-view').hidden = view !== 'work'; $('.ag-archive').hidden = view !== 'archive';
-    root.querySelector('.ag-hero h1').textContent = view === 'archive' ? 'Dönem Arşivi' : 'Ar-Ge Dağılımları';
+    root.querySelector('.ag-hero h1').textContent = view === 'archive' ? 'Ar-Ge Dönem Arşivi' : 'Ar-Ge Dağılımları';
+    root.querySelector('.ag-kicker').hidden = view === 'archive';
+    root.querySelector('.ag-hero p').hidden = view === 'archive';
+    root.querySelector('.ag-note').hidden = view === 'archive';
     root.querySelector('.ag-hero p').textContent = view === 'archive' ? 'Yıllara göre kaydettiğin belgelere ulaş.' : 'Çalışacağın dönemi seç ve belgelerini yükle.';
     submenu.querySelectorAll('button').forEach(b => { const active = b.dataset.agView === view; b.classList.toggle('active', active); b.setAttribute('aria-current', active ? 'page' : 'false'); });
     refresh(); window.scrollTo(0, 0);
@@ -551,7 +556,6 @@
           folders.append(folder);
         });
         list.append(folders);
-        const hint = document.createElement('p'); hint.className = 'ag-folder-hint'; hint.textContent = 'Belgeleri görmek için klasöre tıklayın.'; list.append(hint);
         return;
       }
       const items = archived.filter(item => item.month === openArchiveMonth);
