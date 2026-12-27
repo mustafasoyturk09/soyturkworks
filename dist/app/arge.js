@@ -561,14 +561,18 @@
           const folderYear = document.createElement('span'); folderYear.className = 'ag-folder-year'; folderYear.textContent = String(archiveSelectedYear);
           cover.append(image,label,folderYear);
           const preview = document.createElement('span'); preview.className = 'ag-folder-preview'; preview.setAttribute('aria-hidden', 'true');
-          const previewTitle = document.createElement('span'); previewTitle.className = 'ag-folder-preview-title'; previewTitle.textContent = `${months[value-1]} · ${archiveSelectedYear}`; preview.append(previewTitle);
+          const insideCover = document.createElement('span'); insideCover.className = 'ag-folder-inside-cover';
+          const rings = document.createElement('span'); rings.className = 'ag-folder-rings'; rings.innerHTML = '<i></i><i></i>';
+          const pages = document.createElement('span'); pages.className = 'ag-folder-pages';
+          const previewTitle = document.createElement('span'); previewTitle.className = 'ag-folder-preview-title'; previewTitle.textContent = `${months[value-1]} · ${archiveSelectedYear}`; pages.append(previewTitle);
+          preview.append(insideCover, rings, pages);
           const folderItems = archived.filter(item => item.month === value);
           folderItems.slice(0, 4).forEach(item => {
             const line = document.createElement('span'); line.className = 'ag-folder-preview-item';
             const kind = document.createElement('b'); kind.className = /\.pdf$/i.test(item.name) ? 'ag-preview-pdf' : 'ag-preview-excel'; kind.textContent = /\.pdf$/i.test(item.name) ? 'PDF' : /\.xls[xm]?$/i.test(item.name) ? 'XLS' : 'DOS';
-            const name = document.createElement('span'); name.textContent = item.name; line.append(kind, name); preview.append(line);
+            const name = document.createElement('span'); name.textContent = item.name; line.append(kind, name); pages.append(line);
           });
-          if (folderItems.length > 4) { const more = document.createElement('span'); more.className = 'ag-folder-preview-more'; more.textContent = `+${folderItems.length - 4} belge`; preview.append(more); }
+          if (folderItems.length > 4) { const more = document.createElement('span'); more.className = 'ag-folder-preview-more'; more.textContent = `+${folderItems.length - 4} belge`; pages.append(more); }
           folder.append(preview,cover);
           const open = () => { openArchiveMonth = value; refresh(); };
           folder.addEventListener('click', open);
