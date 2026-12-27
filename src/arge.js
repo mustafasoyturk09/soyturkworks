@@ -567,23 +567,31 @@
           cover.append(image,label,folderYear);
           const preview = document.createElement('span'); preview.className = 'ag-folder-preview'; preview.setAttribute('aria-hidden', 'true');
           const insideCover = document.createElement('span'); insideCover.className = 'ag-folder-inside-cover';
-          const rings = document.createElement('span'); rings.className = 'ag-folder-rings'; rings.innerHTML = '<i></i><i></i>';
+          const front = document.createElement('span'); front.className = 'ag-folder-preview-front'; front.append(image.cloneNode());
+          const flap = document.createElement('span'); flap.className = 'ag-folder-flap'; flap.append(front, insideCover);
+          const rings = document.createElement('span'); rings.className = 'ag-folder-rings';
           const pages = document.createElement('span'); pages.className = 'ag-folder-pages';
-          const previewTitle = document.createElement('span'); previewTitle.className = 'ag-folder-preview-title'; previewTitle.textContent = `${months[value-1]} · ${archiveSelectedYear}`; pages.append(previewTitle);
-          preview.append(insideCover, rings, pages);
+          const previewTitle = document.createElement('span'); previewTitle.className = 'ag-folder-preview-title'; previewTitle.textContent = `${months[value-1].toLocaleUpperCase('tr-TR')} ${archiveSelectedYear}`; pages.append(previewTitle);
+          const previewList = document.createElement('span'); previewList.className = 'ag-folder-preview-list';
+          const previewListInner = document.createElement('span'); previewListInner.className = 'ag-folder-preview-list-inner'; previewList.append(previewListInner); pages.append(previewList);
+          preview.append(pages, rings, flap);
           const folderItems = archived.filter(item => item.month === value);
-          folderItems.slice(0, 4).forEach(item => {
+          folderItems.sort((a, b) => { const rank = item => /\.xls[xm]?$/i.test(item.name) ? 0 : /\.pdf$/i.test(item.name) ? 1 : 2; return rank(a) - rank(b); }).forEach(item => {
             const line = document.createElement('span'); line.className = 'ag-folder-preview-item';
             const kind = document.createElement('b'); kind.className = /\.pdf$/i.test(item.name) ? 'ag-preview-pdf' : 'ag-preview-excel'; kind.textContent = /\.pdf$/i.test(item.name) ? 'PDF' : /\.xls[xm]?$/i.test(item.name) ? 'XLS' : 'DOS';
-            const name = document.createElement('span'); name.textContent = item.name; line.append(kind, name); pages.append(line);
+            const name = document.createElement('span'); name.textContent = item.name; line.append(kind, name); previewListInner.append(line);
           });
-          if (folderItems.length > 4) { const more = document.createElement('span'); more.className = 'ag-folder-preview-more'; more.textContent = `+${folderItems.length - 4} belge`; pages.append(more); }
           folder.append(cover);
           folder.addEventListener('pointerenter', event => {
             if (event.pointerType === 'touch') return;
             closeFolderPreview();
             activeFolderPreview = preview;
+            const rect = folder.getBoundingClientRect();
+            preview.style.setProperty('--start-x', `${rect.left + rect.width / 2 - innerWidth / 2}px`);
+            preview.style.setProperty('--start-y', `${rect.top + rect.height / 2 - innerHeight / 2}px`);
             document.body.append(preview);
+            const overflow = previewListInner.scrollHeight - previewList.clientHeight;
+            if (overflow > 0) { previewListInner.style.setProperty('--scroll-distance', `${overflow}px`); previewListInner.style.setProperty('--scroll-duration', `${Math.max(6, overflow / 18)}s`); previewListInner.classList.add('is-scrolling'); }
             requestAnimationFrame(() => requestAnimationFrame(() => {
               if (activeFolderPreview === preview) preview.classList.add('is-open');
             }));
