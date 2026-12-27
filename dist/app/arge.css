@@ -278,7 +278,7 @@ body .ag-folder-preview.is-open {opacity:1;visibility:visible;clip-path:inset(-1
 body .ag-folder-preview.is-open .ag-folder-flap {transform:rotateY(-180deg)}
 /* Önce seçilen klasörün kendisi yaklaşır; iç katmanlar kapak açılırken görünür. */
 body .ag-folder-preview {border:0;background:transparent;box-shadow:none;clip-path:none;transition:opacity .18s,visibility .18s,transform .7s cubic-bezier(.22,.7,.2,1)}
-body .ag-folder-preview::before {content:'';position:absolute;inset:0;border:5px solid #173c70;border-radius:8px;background:linear-gradient(90deg,#224984 0%,#17386a 47%,#0c234a 50%,#193e75 53%,#143461 100%);box-shadow:0 12px 0 #0a2044,0 25px 55px #000a,inset 0 0 0 1px #6986ad;opacity:0;transition:opacity .18s .7s}
+body .ag-folder-preview::before {content:'';position:absolute;inset:0;clip-path:inset(0 0 0 50%);border:5px solid #173c70;border-radius:8px;background:linear-gradient(90deg,#224984 0%,#17386a 47%,#0c234a 50%,#193e75 53%,#143461 100%);box-shadow:0 12px 0 #0a2044,0 25px 55px #000a,inset 0 0 0 1px #6986ad;opacity:0;transition:opacity .18s .7s}
 body .ag-folder-flap {left:25%;transition:left .7s cubic-bezier(.22,.7,.2,1),transform 1.2s cubic-bezier(.25,.6,.2,1) .75s}
 body .ag-folder-preview.is-open .ag-folder-flap {left:50%}
 body .ag-folder-preview-front {background:transparent;box-shadow:none}
