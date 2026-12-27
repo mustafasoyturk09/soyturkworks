@@ -349,3 +349,13 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
   #page-arge .ag-year-select select,#page-arge #ag-archive-clear {width:100%}
   #page-arge #ag-archive-clear {flex:1}
 }
+
+/* Çalışma dönemi ay seçimi */
+#page-arge .ag-months {margin-top:22px;gap:10px}
+#page-arge .ag-months button {min-height:44px;padding:10px 3px;border:1px solid var(--month-color);background:#101d30;color:#eff5ff;box-shadow:0 0 10px color-mix(in srgb,var(--month-color) 28%,transparent),inset 0 0 10px color-mix(in srgb,var(--month-color) 10%,transparent);transition:box-shadow .2s,border-color .2s,background .2s,opacity .2s;white-space:nowrap}
+#page-arge .ag-months:not(.has-selection) button:hover,#page-arge .ag-months button:focus-visible {background:color-mix(in srgb,var(--month-color) 18%,#101d30);box-shadow:0 0 22px color-mix(in srgb,var(--month-color) 70%,transparent),inset 0 0 14px color-mix(in srgb,var(--month-color) 18%,transparent);outline:none}
+#page-arge .ag-months.has-selection button:not([aria-pressed="true"]) {border-color:#3b4b60;background:#101b2b;color:#9aa9bb;box-shadow:none}
+#page-arge .ag-months button[aria-pressed="true"] {border-color:var(--month-color);background:color-mix(in srgb,var(--month-color) 15%,#101d30);color:#fff;animation:ag-month-glow 1.8s ease-in-out infinite alternate}
+@keyframes ag-month-glow {from {box-shadow:0 0 5px color-mix(in srgb,var(--month-color) 35%,transparent),inset 0 0 7px color-mix(in srgb,var(--month-color) 10%,transparent)} to {box-shadow:0 0 22px color-mix(in srgb,var(--month-color) 85%,transparent),inset 0 0 16px color-mix(in srgb,var(--month-color) 25%,transparent)}}
+@media (prefers-reduced-motion:reduce) {#page-arge .ag-months button[aria-pressed="true"] {animation:none;box-shadow:0 0 16px var(--month-color)}}
+@media (max-width:600px) {#page-arge .ag-selects {grid-template-columns:minmax(0,1fr) 42px}#page-arge .ag-months {margin-top:14px}}

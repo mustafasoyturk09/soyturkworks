@@ -12,7 +12,7 @@
   const months = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
   root.innerHTML = `<div class="ag-shell">
     <header class="ag-hero"><div><h1>Ar-Ge Dağılımları</h1></div></header>
-    <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><h2 id="ag-period-title">Çalışma dönemini seç</h2></div><div class="ag-selects"><label>Yıl <input id="ag-year" type="number" min="2000" max="2100" inputmode="numeric"></label><label>Çalışılacak ay <select id="ag-month"></select></label><button type="button" class="ag-clear ef-trash" id="ag-clear" aria-label="Çalışma ekranını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Temizle</span></button></div></section>
+    <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><h2 id="ag-period-title">Çalışma dönemini seç</h2></div><div class="ag-selects"><label>Yıl <input id="ag-year" type="number" min="2000" max="2100" inputmode="numeric"></label><input id="ag-month" type="hidden" value=""><button type="button" class="ag-clear ef-trash" id="ag-clear" aria-label="Çalışma ekranını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Temizle</span></button></div><div class="ag-months" role="group" aria-label="Çalışılacak ay"></div></section>
     <section class="ag-upload" aria-label="Dönem belgeleri"><div class="ag-grid" id="ag-grid"></div></section>
     </div>
     <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div class="ag-archive-heading"><h2 id="ag-archive-title">Yıllık Belge Arşivi</h2><span class="ag-count" id="ag-count"></span></div><div class="ag-archive-tools"><label class="ag-year-select"><select id="ag-archive-year" aria-label="Arşiv yılı"></select></label><button type="button" class="ag-clear ef-trash" id="ag-archive-clear" aria-label="Tüm arşivi temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Tümünü temizle</span></button></div></div><div id="ag-list"></div></section>
@@ -31,7 +31,20 @@
     archiveYear.value = String(selected);
   }
   setArchiveYear(year.value);
-  months.forEach((name, i) => month.add(new Option(name, String(i + 1)))); month.value = String(now.getMonth() + 1);
+  const monthButtons = $('.ag-months');
+  months.forEach((name, i) => {
+    const button = document.createElement('button');
+    button.type = 'button'; button.textContent = name;
+    button.style.setProperty('--month-color', ['#58b8ff','#b18aff','#ff718f','#ffb75e','#64d8aa','#55d7df','#ff8e70','#d68aff','#e0c568','#71a8ff','#e789bd','#83d68c'][i]);
+    button.setAttribute('aria-pressed', 'false');
+    button.addEventListener('click', () => {
+      month.value = month.value === String(i + 1) ? '' : String(i + 1);
+      monthButtons.classList.toggle('has-selection', !!month.value);
+      monthButtons.querySelectorAll('button').forEach((item, index) => item.setAttribute('aria-pressed', String(month.value === String(index + 1))));
+      refresh();
+    });
+    monthButtons.append(button);
+  });
   const grid = $('#ag-grid');
   types.forEach(type => {
     const card = document.createElement('div'); card.className = 'ag-drop'; card.dataset.type = type.id;
@@ -169,6 +182,7 @@
     const generation = clearGeneration;
     if (!chosen.length) return;
     if (!selectedYear) { say('Lütfen 2000 ile 2100 arasında bir yıl seç.', true); year.focus(); return; }
+    if (!selectedMonth) { say('Lütfen önce çalışılacak ayı seç.', true); monthButtons.querySelector('button').focus(); return; }
     if (chosen.some(file => !type.ext.test(file.name))) { say(`${type.title} için yalnızca ${type.badge} dosyası seç.`, true); return; }
     try {
       const prepared = [];
@@ -227,7 +241,7 @@
   }
   async function processDistribution() {
     const selectedYear=validYear(), selectedMonth=Number(month.value), generation=clearGeneration;
-    if(!selectedYear) return;
+    if(!selectedYear || !selectedMonth) return;
     try {
       const db=await database();
       const records=await new Promise((resolve,reject)=>{const req=db.transaction('metadata').objectStore('metadata').index('year').getAll(selectedYear);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
@@ -636,6 +650,7 @@
   }
   $('#ag-clear').addEventListener('click', async () => {
     const selectedYear = validYear(), selectedMonth = Number(month.value);
+    if (!selectedYear || !selectedMonth) { say('Lütfen önce çalışma yılını ve ayını seç.', true); return; }
     clearGeneration++;
     try {
       const db = await database();
@@ -671,5 +686,5 @@
       await refresh(); say('Tüm arşiv temizlendi.', false, true);
     } catch { say('Arşiv temizlenemedi.', true); }
   });
-  year.addEventListener('input', () => { if (validYear()) setArchiveYear(year.value); refresh(); }); archiveYear.addEventListener('change', () => { setArchiveYear(archiveYear.value); openArchiveMonth = null; refresh(); }); month.addEventListener('change', refresh); refresh();
+  year.addEventListener('input', () => { if (validYear()) setArchiveYear(year.value); refresh(); }); archiveYear.addEventListener('change', () => { setArchiveYear(archiveYear.value); openArchiveMonth = null; refresh(); }); refresh();
 })();
