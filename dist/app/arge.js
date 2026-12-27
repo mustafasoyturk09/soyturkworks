@@ -15,7 +15,7 @@
     <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><h2 id="ag-period-title">Çalışma dönemini seç</h2></div><div class="ag-selects"><label>Yıl <input id="ag-year" type="number" min="2000" max="2100" inputmode="numeric"></label><label>Çalışılacak ay <select id="ag-month"></select></label><button type="button" class="ag-clear ef-trash" id="ag-clear" aria-label="Çalışma ekranını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Temizle</span></button></div></section>
     <section class="ag-upload" aria-label="Dönem belgeleri"><div class="ag-grid" id="ag-grid"></div></section>
     </div>
-    <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div><span class="ag-section-tag">ARŞİV</span><h2 id="ag-archive-title">Yıllık belge arşivi</h2><p>Seçili yılın dosyalarını görüntüle ve indir.</p></div><div class="ag-archive-tools"><label>Yıl <input id="ag-archive-year" type="number" min="2000" max="2100" inputmode="numeric"></label><span class="ag-count" id="ag-count"></span></div></div><div id="ag-list"></div></section>
+    <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div><span class="ag-section-tag">ARŞİV</span><h2 id="ag-archive-title">Yıllık belge arşivi</h2><p>Seçili yılın dosyalarını görüntüle ve indir.</p></div><div class="ag-archive-tools"><label>Yıl <input id="ag-archive-year" type="number" min="2000" max="2100" inputmode="numeric"></label><span class="ag-count" id="ag-count"></span><button type="button" class="ag-clear ef-trash" id="ag-archive-clear" aria-label="Tüm arşivi temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Tümünü temizle</span></button></div></div><div id="ag-list"></div></section>
     <div class="ag-note">Dağılım Excel’i, Adam/Ay, 5746 ve SGDP hizmet listeleri ile tahakkuk yüklendiğinde seçili dönem otomatik işlenir. Dosyalar yalnızca bu cihazdaki tarayıcıda tutulur; başka cihazlara aktarılmaz ve tarayıcı verileri silinirse kaybolabilir. Orijinal dosyalarını saklamaya devam et.</div><div class="ag-status" id="ag-status" role="status" aria-live="polite" hidden></div>
   </div>`;
   const $ = s => root.querySelector(s);
@@ -258,6 +258,23 @@
       const blob = original ? data.originalBlob : await currentBlob(item, data); if (!blob) throw new Error('Dosya bulunamadı');
       const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = original ? data.originalName : item.name; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch { say('Dosya indirilemedi.', true); }
+  }
+  async function downloadArchive(items, selectedYear, selectedMonth) {
+    try {
+      if (!window.JSZip) throw new Error('ZIP aracı yüklenemedi.');
+      const db = await database(), zip = new window.JSZip(), used = new Set();
+      for (const item of items) {
+        const data = await new Promise((resolve,reject) => { const req = db.transaction('files').objectStore('files').get(item.id); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+        if (!data) throw new Error(`${item.name} bulunamadı.`);
+        const blob = await currentBlob(item, data); if (!blob) throw new Error(`${item.name} bulunamadı.`);
+        const clean = item.name.replace(/[\\/]/g, '_'), dot = clean.lastIndexOf('.');
+        const stem = dot > 0 ? clean.slice(0,dot) : clean, ext = dot > 0 ? clean.slice(dot) : '';
+        let name = clean, number = 2; while (used.has(name.toLocaleLowerCase('tr-TR'))) name = `${stem} (${number++})${ext}`;
+        used.add(name.toLocaleLowerCase('tr-TR')); zip.file(name, await blob.arrayBuffer());
+      }
+      const blob = await zip.generateAsync({type:'blob'}), url = URL.createObjectURL(blob), link = document.createElement('a');
+      link.href = url; link.download = `Ar-Ge ${months[selectedMonth-1]} ${selectedYear}.zip`; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) { say(`Toplu indirme tamamlanamadı: ${error.message}`, true); }
   }
   async function remove(item) {
     if (!confirm(`“${item.name}” arşivden silinsin mi?`)) return;
@@ -507,7 +524,7 @@
       previewFile(item, area);
     });
   }
-  let generation = 0;
+  let generation = 0, openArchiveMonth = null;
   async function refresh() {
     const selectedYear = validYear(), archiveSelectedYear = Number(archiveYear.value), current = ++generation;
     list.replaceChildren(); $('#ag-count').textContent = '';
@@ -520,9 +537,32 @@
       renderPreviews(records); archived.sort((a,b) => b.month-a.month || b.created-a.created);
       $('#ag-count').textContent = `${archived.length} dosya`;
       if (!archived.length) { const empty = document.createElement('div'); empty.className = 'ag-empty'; empty.textContent = 'Bu yıl için henüz belge yüklenmedi.'; list.append(empty); return; }
-      let previousMonth;
-      archived.forEach(item => {
-        if (previousMonth !== item.month) { const heading = document.createElement('h3'); heading.className = 'ag-month'; heading.textContent = `${months[item.month-1]} ${archiveSelectedYear}`; list.append(heading); previousMonth = item.month; }
+      if (openArchiveMonth === null) {
+        const folders = document.createElement('div'); folders.className = 'ag-folders';
+        [...new Set(archived.map(item => item.month))].forEach(value => {
+          const folder = document.createElement('button'); folder.type = 'button'; folder.className = 'ag-folder';
+          folder.setAttribute('aria-label', `${months[value-1]} ${archiveSelectedYear} klasörünü aç`);
+          folder.title = 'Açmak için çift tıkla';
+          const image = document.createElement('img'); image.src = 'data:image/avif;base64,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'; image.alt = '';
+          const label = document.createElement('span'); label.className = 'ag-folder-label'; label.textContent = months[value-1];
+          folder.append(image,label);
+          const open = () => { openArchiveMonth = value; refresh(); };
+          folder.addEventListener('dblclick', open);
+          folder.addEventListener('click', event => { if (event.detail === 0) open(); });
+          folders.append(folder);
+        });
+        list.append(folders);
+        const hint = document.createElement('p'); hint.className = 'ag-folder-hint'; hint.textContent = 'Klasörü açmak için çift tıklayın.'; list.append(hint);
+        return;
+      }
+      const items = archived.filter(item => item.month === openArchiveMonth);
+      const toolbar = document.createElement('div'); toolbar.className = 'ag-folder-toolbar';
+      const back = button('← Klasörler', () => { openArchiveMonth = null; refresh(); });
+      const heading = document.createElement('h3'); heading.textContent = `${months[openArchiveMonth-1]} ${archiveSelectedYear}`;
+      const all = button('Tümünü indir', () => downloadArchive(items, archiveSelectedYear, openArchiveMonth)); all.disabled = !items.length;
+      toolbar.append(back,heading,all); list.append(toolbar);
+      if (!items.length) { const empty = document.createElement('div'); empty.className = 'ag-empty'; empty.textContent = 'Bu klasörde belge yok.'; list.append(empty); }
+      items.forEach(item => {
         const row = document.createElement('div'); row.className = 'ag-row';
         const icon = document.createElement('span'); icon.className = 'ag-row-icon'; icon.textContent = /\.pdf$/i.test(item.name) ? 'PDF' : 'XLS';
         const info = document.createElement('div'); info.className = 'ag-file-info'; const name = document.createElement('strong'); name.textContent = item.name; const detail = document.createElement('span'); detail.textContent = `${types.find(t => t.id === item.type)?.title || 'Belge'} · ${Math.max(1, Math.ceil(item.size/1024))} KB`; info.append(name,detail);
@@ -557,5 +597,15 @@
       say('Seçili dönemin dosyaları tamamen temizlendi.');
     } catch { say('Dönem dosyaları temizlenemedi.', true); }
   });
-  year.addEventListener('input', () => { archiveYear.value = year.value; refresh(); }); archiveYear.addEventListener('input', refresh); month.addEventListener('change', refresh); refresh();
+  $('#ag-archive-clear').addEventListener('click', async () => {
+    if (!confirm('Tüm yıllardaki Ar-Ge arşiv belgeleri bu cihazdan kalıcı olarak silinecek. Devam edilsin mi?')) return;
+    clearGeneration++;
+    try {
+      const db = await database();
+      await new Promise((resolve,reject) => { const tx = db.transaction(['files','metadata'], 'readwrite'); tx.objectStore('files').clear(); tx.objectStore('metadata').clear(); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error); });
+      activePreviews.clear(); updatedDagilim.clear(); updatedAdamay.clear(); openArchiveMonth = null;
+      await refresh(); say('Tüm arşiv temizlendi.', false, true);
+    } catch { say('Arşiv temizlenemedi.', true); }
+  });
+  year.addEventListener('input', () => { archiveYear.value = year.value; refresh(); }); archiveYear.addEventListener('input', () => { openArchiveMonth = null; refresh(); }); month.addEventListener('change', refresh); refresh();
 })();
