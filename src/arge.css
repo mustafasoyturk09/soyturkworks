@@ -256,3 +256,31 @@ main:has(> #page-arge[style*="block"]) {background-color:#0b1321;background-imag
 #page-arge .ag-folder-toolbar button {padding:9px 12px;border:1px solid #59779b;border-radius:8px;background:#263f61;color:#fff;cursor:pointer;font:inherit}
 #page-arge .ag-folder-toolbar button:disabled {opacity:.5;cursor:default}
 @media(max-width:600px) {#page-arge .ag-folders {grid-template-columns:repeat(auto-fill,minmax(110px,140px));gap:16px} #page-arge .ag-folder-label {font-size:13px} #page-arge .ag-archive-tools {gap:8px} #page-arge .ag-folder-toolbar h3 {min-width:110px}}
+
+/* Arşiv belgeleri: biçimi ve işlemleri tek bakışta ayırt edilir. */
+#page-arge .ag-archive .ag-row {display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:16px;align-items:center;padding:14px 0}
+#page-arge .ag-archive .ag-row-icon {display:grid;place-items:center;width:48px;height:56px;padding:0;background:transparent;filter:drop-shadow(0 0 9px var(--ag-icon-glow))}
+#page-arge .ag-row-icon svg {width:42px;height:50px;overflow:visible}
+#page-arge .ag-row-icon .ag-doc-sheet {fill:var(--ag-icon-fill);stroke:var(--ag-icon-edge);stroke-width:1.5}
+#page-arge .ag-row-icon .ag-doc-fold {fill:none;stroke:var(--ag-icon-edge);stroke-width:1.5}
+#page-arge .ag-row-icon text {fill:#fff;font:800 13px Arial,sans-serif;letter-spacing:.02em}
+#page-arge .ag-row-icon.ag-icon-excel {--ag-icon-fill:#087848;--ag-icon-edge:#6af0b4;--ag-icon-glow:#2ce49580}
+#page-arge .ag-row-icon.ag-icon-excel text {font-size:22px}
+#page-arge .ag-row-icon.ag-icon-pdf {--ag-icon-fill:#b92e3b;--ag-icon-edge:#ff9a9d;--ag-icon-glow:#ff596780}
+#page-arge .ag-row-icon.ag-icon-file {--ag-icon-fill:#385b87;--ag-icon-edge:#a5cbff;--ag-icon-glow:#75aaff70}
+#page-arge .ag-archive .ag-file-info strong {line-height:1.4}
+#page-arge .ag-archive .ag-actions {display:grid;grid-template-columns:repeat(3,42px);gap:9px;margin:0}
+#page-arge .ag-archive .ag-actions .ag-action {display:grid;place-items:center;box-sizing:border-box;width:42px;height:42px;padding:0;border-radius:11px;transition:transform .15s,box-shadow .15s;cursor:pointer}
+#page-arge .ag-action svg {width:20px;height:20px}
+#page-arge .ag-archive .ag-actions .ag-action-download {color:#b9e6ff;background:#173f67;border-color:#3a86bd;box-shadow:0 4px 12px #0004,0 0 12px #2997e530}
+#page-arge .ag-archive .ag-actions .ag-action-original {color:#f5d39b;background:#574026;border-color:#a67b42;box-shadow:0 4px 12px #0004,0 0 12px #e9a84a26}
+#page-arge .ag-archive .ag-actions .ag-action-delete {color:#ffc0c5;background:#592b3b;border-color:#a55063;box-shadow:0 4px 12px #0004,0 0 12px #ee526033}
+#page-arge .ag-archive .ag-actions .ag-action:hover:not(:disabled) {transform:translateY(-2px);filter:brightness(1.18)}
+#page-arge .ag-archive .ag-actions .ag-action:focus-visible {outline:2px solid #c9eaff;outline-offset:3px}
+#page-arge .ag-archive .ag-actions .ag-action:disabled {opacity:.23;filter:grayscale(1);box-shadow:none;cursor:not-allowed}
+@media(max-width:600px) {
+  #page-arge .ag-archive .ag-row {grid-template-columns:40px minmax(0,1fr);gap:8px 12px}
+  #page-arge .ag-archive .ag-row-icon {width:40px;height:48px;grid-row:span 2}
+  #page-arge .ag-row-icon svg {width:36px;height:44px}
+  #page-arge .ag-archive .ag-actions {grid-column:2;justify-self:start}
+}

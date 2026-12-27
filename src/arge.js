@@ -561,11 +561,27 @@
       const all = button('Tümünü indir', () => downloadArchive(items, archiveSelectedYear, openArchiveMonth)); all.disabled = !items.length;
       toolbar.append(back,heading,all); list.append(toolbar);
       if (!items.length) { const empty = document.createElement('div'); empty.className = 'ag-empty'; empty.textContent = 'Bu klasörde belge yok.'; list.append(empty); }
+      const actionIcons = {
+        download: '<path d="M12 3v11m-4-4 4 4 4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>',
+        original: '<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm7 0v4h4M9 12h6M9 16h6"/>',
+        delete: '<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>'
+      };
+      const iconAction = (kind, label, handler) => {
+        const control = button('', handler); control.className = `ag-action ag-action-${kind}`;
+        control.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${actionIcons[kind]}</svg>`;
+        control.title = label; control.setAttribute('aria-label', label); return control;
+      };
       items.forEach(item => {
         const row = document.createElement('div'); row.className = 'ag-row';
-        const icon = document.createElement('span'); icon.className = 'ag-row-icon'; icon.textContent = /\.pdf$/i.test(item.name) ? 'PDF' : 'XLS';
+        const isPdf = /\.pdf$/i.test(item.name), isExcel = /\.xlsx?$/i.test(item.name);
+        const icon = document.createElement('span'); icon.className = `ag-row-icon ${isPdf ? 'ag-icon-pdf' : isExcel ? 'ag-icon-excel' : 'ag-icon-file'}`; icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = `<svg viewBox="0 0 48 56" aria-hidden="true"><path class="ag-doc-sheet" d="M7 2h23l11 11v39a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path class="ag-doc-fold" d="M30 2v11h11"/><text x="23" y="38" text-anchor="middle">${isPdf ? 'PDF' : isExcel ? 'X' : '•'}</text></svg>`;
         const info = document.createElement('div'); info.className = 'ag-file-info'; const name = document.createElement('strong'); name.textContent = item.name; const detail = document.createElement('span'); detail.textContent = `${types.find(t => t.id === item.type)?.title || 'Belge'} · ${Math.max(1, Math.ceil(item.size/1024))} KB`; info.append(name,detail);
-        const actions = document.createElement('div'); actions.className = 'ag-actions'; const d = button('İndir', () => download(item)), del = button('Sil', () => remove(item)); d.setAttribute('aria-label', `${item.name} indir`); del.setAttribute('aria-label', `${item.name} sil`); actions.append(d); if (item.hasOriginal) actions.append(button('Ham dosya', () => download(item, true))); actions.append(del); row.append(icon,info,actions); list.append(row);
+        const actions = document.createElement('div'); actions.className = 'ag-actions';
+        const d = iconAction('download', `${item.name} indir`, () => download(item));
+        const original = iconAction('original', item.hasOriginal ? `${item.name} ham dosyayı indir` : 'Ham dosya yok', () => download(item, true)); original.disabled = !item.hasOriginal;
+        const del = iconAction('delete', `${item.name} sil`, () => remove(item));
+        actions.append(d, original, del); row.append(icon,info,actions); list.append(row);
       });
     } catch { if (current === generation) { list.textContent = 'Arşiv açılamadı.'; say('Tarayıcı depolama alanına erişilemiyor.', true); } }
   }
