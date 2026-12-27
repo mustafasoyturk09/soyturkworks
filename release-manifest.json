@@ -15,11 +15,11 @@
     },
     {
       "file": "app/arge.css",
-      "sha256": "27d51183711b2ae76daee336120233c9b4d143940e8704021f30859ac1fb6bc0"
+      "sha256": "c38a52dcd086efffad1603a88da067340968340ab8130eecadaebc5d40a479b9"
     },
     {
       "file": "app/arge.js",
-      "sha256": "369cd306ffeae750bf15cad816a3e3801c4341a0123a582dcdbf6d6ff80af49c"
+      "sha256": "721b0f4b1d595510107a778d0fa1144b0dfe66647f37f3814fd353d9991cfd74"
     },
     {
       "file": "app/branding.css",
