@@ -567,7 +567,7 @@
           cover.append(image,label,folderYear);
           const preview = document.createElement('span'); preview.className = 'ag-folder-preview'; preview.setAttribute('aria-hidden', 'true');
           const insideCover = document.createElement('span'); insideCover.className = 'ag-folder-inside-cover';
-          const front = document.createElement('span'); front.className = 'ag-folder-preview-front'; front.append(image.cloneNode());
+          const front = document.createElement('span'); front.className = 'ag-folder-preview-front'; front.append(cover.cloneNode(true));
           const flap = document.createElement('span'); flap.className = 'ag-folder-flap'; flap.append(front, insideCover);
           const rings = document.createElement('span'); rings.className = 'ag-folder-rings';
           const pages = document.createElement('span'); pages.className = 'ag-folder-pages';
