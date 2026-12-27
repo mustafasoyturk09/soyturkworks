@@ -564,7 +564,9 @@
           const label = document.createElement('span'); label.className = 'ag-folder-label'; label.textContent = months[value-1].toLocaleUpperCase('tr-TR');
           const cover = document.createElement('span'); cover.className = 'ag-folder-cover';
           const folderYear = document.createElement('span'); folderYear.className = 'ag-folder-year'; folderYear.textContent = String(archiveSelectedYear);
-          cover.append(image,label,folderYear);
+          const brand = document.createElement('span'); brand.className = 'ag-folder-brand'; brand.setAttribute('aria-hidden', 'true');
+          brand.innerHTML = '<svg viewBox="0 0 100 30" aria-hidden="true"><text x="50" y="21" text-anchor="middle" textLength="94" lengthAdjust="spacingAndGlyphs">SOYTÜRK</text></svg>';
+          cover.append(image,brand,label,folderYear);
           const preview = document.createElement('span'); preview.className = 'ag-folder-preview'; preview.setAttribute('aria-hidden', 'true');
           const insideCover = document.createElement('span'); insideCover.className = 'ag-folder-inside-cover';
           const front = document.createElement('span'); front.className = 'ag-folder-preview-front'; front.append(cover.cloneNode(true));
