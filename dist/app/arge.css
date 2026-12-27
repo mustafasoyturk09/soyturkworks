@@ -288,10 +288,11 @@ body .ag-folder-preview-front .ag-folder-label {position:absolute;left:6%;top:23
 body .ag-folder-preview-front .ag-folder-year {position:absolute;left:5%;top:15.5%;width:21%;overflow:hidden;color:#fff;text-align:left;font:800 clamp(10px,1.1vw,15px)/1 Arial,sans-serif;text-shadow:0 1px 3px #001633,0 0 4px #70caff}
 body .ag-folder-pages,body .ag-folder-rings {opacity:0;transition:opacity .18s .7s}
 body .ag-folder-preview.is-open::before,body .ag-folder-preview.is-open .ag-folder-pages,body .ag-folder-preview.is-open .ag-folder-rings {opacity:1}
-body .ag-folder-pages {left:53%;right:3%;top:5%;bottom:5%;padding:20px 18px 16px 37px;border:5px solid #d9e8f2aa;border-left:14px solid #c1d5e3cc;background:linear-gradient(115deg,#ffffffb8 0%,#ffffff1a 34%,#d6e9f267 52%,#ffffff25 75%),#f6f9fc;box-shadow:3px 3px 0 #b7cbd8,6px 6px 0 #e5eff5,9px 9px 0 #aabfce,0 10px 20px #0008}
-body .ag-folder-pages::before {content:'';position:absolute;left:-11px;top:5%;bottom:5%;width:7px;background:radial-gradient(circle,#718b9d 0 2px,transparent 2.5px) center top/7px 24px repeat-y;opacity:.65}
-body .ag-folder-pages::after {content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent 5%,#ffffff55 17%,transparent 29%,transparent 68%,#ffffff3b 78%,transparent 86%);box-shadow:inset 0 0 12px #b0cbd773}
-body .ag-folder-rings {left:48%;width:4.5%;top:25%;bottom:24%;filter:drop-shadow(1px 3px 3px #0008)}
+/* Delikli şeffaf poşetin şeridi mekanizmanın altında kalır. */
+body .ag-folder-pages {left:49.5%;right:3%;top:5%;bottom:5%;padding:20px 18px 16px clamp(42px,5vw,60px);border:3px solid #dcebf0b8;border-radius:3px;background:linear-gradient(105deg,#d4e4eaa6 0%,#edf5f877 12%,#f9fcfd 12.5%,#f9fcfd 96%,#d6e7edb3 100%);box-shadow:3px 3px 0 #afc7d1a6,6px 6px 0 #d8e8ecad,9px 9px 0 #94aebca6,0 10px 20px #0008,inset 0 0 0 1px #ffffffb8}
+body .ag-folder-pages::before {content:'';position:absolute;left:0;top:0;bottom:0;width:clamp(28px,3.6vw,42px);border-right:1px solid #a9c3cdbb;background:radial-gradient(ellipse 3px 5px at center,#819baaa6 0 75%,#edf7f9c9 80% 100%,transparent 105%) center 8px/100% 30px repeat-y,linear-gradient(90deg,#d5e7edcc,#f5fafbcc 45%,#c5dbe3a8);box-shadow:inset 2px 0 3px #fff9}
+body .ag-folder-pages::after {content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(108deg,transparent 15%,#ffffff23 24%,transparent 31%,transparent 75%,#ffffff20 82%,transparent 90%);box-shadow:inset 0 0 8px #a9cbd455}
+body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow(1px 3px 3px #0008)}
 #page-arge .ag-folder:focus-visible {outline:2px solid #8ed8ff;outline-offset:5px;border-radius:5px}
 @media (prefers-reduced-motion:reduce) {body .ag-folder-preview-list-inner.is-scrolling {animation:none} #page-arge .ag-folder,#page-arge .ag-folder-cover,body .ag-folder-preview,body .ag-folder-flap {transition:none}}
 #page-arge .ag-folder-toolbar {display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:24px 0 12px}
