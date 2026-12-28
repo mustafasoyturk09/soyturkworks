@@ -217,14 +217,6 @@
   const bulk = $('#ag-bulk'), bulkInput = $('#ag-bulk-input'), loose = $('#ag-loose'), looseDialog = $('#ag-loose-dialog');
   // One reversible timeline keeps the pile and every sheet in sync, even on a quick exit.
   const stormSheets = [...bulk.querySelectorAll('.ag-storm-sheet')];
-  // The photograph exposes only part of the top page; reuse that printed texture
-  // on full sheet silhouettes as they unfold from the top of the pile.
-  const paperShapes = [
-    'polygon(3% 2%,94% 0,100% 9%,97% 96%,88% 100%,2% 97%,0 10%)',
-    'polygon(1% 5%,90% 1%,99% 4%,97% 91%,92% 99%,4% 96%,0 88%)',
-    'polygon(5% 0,97% 3%,100% 92%,93% 97%,89% 100%,1% 96%,3% 14%)',
-    'polygon(2% 3%,92% 0,97% 6%,100% 95%,95% 100%,5% 97%,0 93%)'
-  ];
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let stormAnimations = [], stormActive = false, stormHover = false, stormDrag = false;
   function setStorm(active) {
@@ -234,7 +226,6 @@
     if (!stormAnimations.length && active) {
       const w = bulk.clientWidth, h = bulk.clientHeight, duration = 4800;
       const pile = bulk.querySelector('.ag-paper-art i');
-      const pileImage = getComputedStyle(pile).backgroundImage;
       const bounds = bulk.getBoundingClientRect();
       const full = 'polygon(0 0,100% 0,100% 100%,0 100%)';
       const thinned = 'polygon(0 29%,100% 29%,100% 100%,0 100%)';
@@ -250,9 +241,8 @@
         const available = direction < 0 ? bounds.left + w / 2 : window.innerWidth - bounds.right + w / 2;
         const distance = direction * Math.max(w * .5, (available - 90) * (.12 + (i % 6) * .105));
         const radius = Math.min(w * (.40 + (i % 3) * .12), available * .30);
-        sheet.style.backgroundImage = pileImage;
-        sheet.style.clipPath = paperShapes[i % paperShapes.length];
-        sheet.style.setProperty('--paper-position', `${58 + (i % 3) * 2}% ${4 + (i % 2) * 2}%`);
+        // Each cell contains one complete sheet, matched to the pile's paper tones.
+        sheet.style.backgroundPosition = `${(i % 3) * 50}% ${Math.floor((i % 6) / 3) * 100}%`;
         const delay = i * .024;
         const frames = [];
         for (let step = 0; step <= 32; step++) {
