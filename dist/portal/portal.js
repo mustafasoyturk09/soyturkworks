@@ -55,7 +55,7 @@
     const spinner=document.createElement('i');spinner.setAttribute('aria-hidden','true');
     const copy=document.createElement('div'),name=document.createElement('strong'),detail=document.createElement('span');
     name.textContent=company.name;detail.textContent='Çalışma alanı açılıyor…';copy.append(name,detail);veil.append(spinner,copy);document.body.append(veil);
-    requestAnimationFrame(()=>requestAnimationFrame(()=>location.assign('/workspace/'+company.id+'/')));
+    location.assign('/workspace/'+company.id+'/');
   }
   function companyCard(company) {
     const card=document.createElement('article');card.className='company-card'+(!company.active?' is-inactive':'');card.style.setProperty('--accent',company.color);

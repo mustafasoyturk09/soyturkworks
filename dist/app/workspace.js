@@ -39,6 +39,20 @@
   };
   const session={getItem:key=>nativeSession.getItem(prefix+key),setItem:(key,value)=>nativeSession.setItem(prefix+key,String(value)),removeItem:key=>window.sessionStorage.removeItem(prefix+key)};
   window.SWWorkspace=Object.freeze({companyId,companyName:names[companyId],storage,session,filterCompanyValue,databaseName:name=>prefix+name,allows:id=>id===companyId,names,offline:!window.SW_CONTEXT});
+  let cachedCompanies=null,sessionRequest=null;
+  function refreshSession(){
+    if(sessionRequest)return sessionRequest;
+    sessionRequest=fetch('/api/session',{cache:'no-store',credentials:'same-origin'}).then(async response=>{
+      if(!response.ok)throw Error('Oturum doğrulanamadı');
+      const data=await response.json();
+      if(!data.account){cachedCompanies=null;location.replace('/login');return data;}
+      if(!Array.isArray(data.companies))throw Error('Firma listesi alınamadı');
+      cachedCompanies=data.companies;
+      if(!cachedCompanies.some(c=>c.id===companyId&&c.active&&!c.deleted))location.replace('/companies');
+      return data;
+    }).finally(()=>{sessionRequest=null;});
+    return sessionRequest;
+  }
   async function logout(){const response=await fetch('/api/logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});if(response.ok)location.href='/login';else alert('Çıkış tamamlanamadı. Yeniden deneyin.');}
   function boot(){
     document.body.dataset.workspace=companyId;
@@ -76,7 +90,7 @@
     if(!['PUSULA','KIB'].includes(companyId)){
       const page=document.getElementById('page-yevmiye');if(page){const note=document.createElement('div');note.className='sw-configuration-note';note.setAttribute('role','status');note.textContent=names[companyId]+' için doğrulanmış hesap planı henüz tanımlı değil. Başka firmanın kodları kullanılmaz. Hesap kodları tanımlanmadan muhasebe çıktısı oluşturulamaz.';page.querySelector('header')?.after(note);}
     }
-    if(window.SW_CONTEXT){let verifying=false;const check=async()=>{if(verifying||document.hidden)return;verifying=true;try{const r=await fetch('/api/session',{cache:'no-store'});if(r.ok){const session=await r.json();if(!session.account)location.replace('/login');else if(!session.companies.some(c=>c.id===companyId&&c.active&&!c.deleted))location.replace('/companies');}}catch{}finally{verifying=false;}};document.addEventListener('visibilitychange',check);window.addEventListener('pageshow',check);setInterval(check,120000);}
+    if(window.SW_CONTEXT){const check=()=>{if(!document.hidden)refreshSession().catch(()=>{});};document.addEventListener('visibilitychange',check);window.addEventListener('pageshow',check);setInterval(check,120000);check();}
   }
   async function openCompanyPicker(){
     let dialog=document.getElementById('swCompanyPicker');
@@ -88,17 +102,18 @@
       dialog.append(heading,list,close);document.body.append(dialog);
       dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
     }
-    const list=dialog.querySelector('.sw-company-options');list.textContent='Firmalar yükleniyor…';dialog.showModal();
-    try{
-      const response=await fetch('/api/session',{cache:'no-store',credentials:'same-origin'});
-      if(!response.ok)throw Error();
-      const session=await response.json();
-      const companies=(session.companies||[]).filter(c=>c.id!==companyId&&c.active&&!c.deleted&&Object.hasOwn(names,c.id));
+    const list=dialog.querySelector('.sw-company-options');
+    const render=items=>{
+      const companies=items.filter(c=>c.id!==companyId&&c.active&&!c.deleted&&Object.hasOwn(names,c.id));
       list.replaceChildren();
       if(!companies.length){list.textContent='Geçiş yapılabilecek başka firma bulunamadı.';return;}
       const legalNames={PUSULA:'PUSULA KURUMSAL İŞ ÇÖZ.YAZ.DAN. VE TİC. A.Ş.',KIB:'KENDİNE İYİ BAK TEKNOLOJİ A.Ş.',COMED:'COMED YAZILIM VE DANIŞMANLIK A.Ş.',DIJITAL_GARAJ:'DİJİTAL GARAJ TEKNOLOJİ ÇÖZÜMLERİ A.Ş.',KIB_DIJITAL:'KİB DİJİTAL SAĞLIK TEKNOLOJİLERİ A.Ş.'};
       for(const company of companies){const link=document.createElement('a');link.href='/workspace/'+encodeURIComponent(company.id)+'/';link.textContent=legalNames[company.id];link.dataset.company=company.id;list.append(link);}
-    }catch{list.textContent='Firmalar yüklenemedi. Lütfen tekrar deneyin.';}
+    };
+    if(cachedCompanies)render(cachedCompanies);else list.textContent='Firmalar yükleniyor…';
+    if(!dialog.open)dialog.showModal();
+    try{const data=await refreshSession();if(dialog.open&&Array.isArray(data.companies))render(data.companies);}
+    catch{if(!cachedCompanies&&dialog.open)list.textContent='Firmalar yüklenemedi. Lütfen tekrar deneyin.';}
   }
   function legacyDialog(){
     let dialog=document.getElementById('swLegacyDialog');if(dialog){dialog.showModal();return;}
