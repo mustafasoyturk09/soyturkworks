@@ -90,15 +90,16 @@ test('personel sayısına göre toplam taşınır, renkler kişiye ve tutara ba�
   const service=[{first:'FATİH',last:'SARIYILDIZ',amount:200},{first:'ÜMİT',last:'KALKAN',amount:0},{first:'HABİBE MÜYESSER',last:'DİNÇER',amount:100}];
   const adamay={titles:['PARGEM18'],people:[{name:'FATİH SARIYILDIZ',values:[1]},{name:'ÜMİT KALKAN',values:[0]},{name:'HABİBE MÜYESSER ÇAKIROĞLU',values:[1]},{name:'FATİH ÇİFTCİ',values:[1]},{name:'GÜNGÖR YILMAZ',values:[1]}]};
   const sgdp=[{first:'GÜNGÖR',last:'YILMAZ',amount:80}];
-  const plan=SWArgeAdamAy.planDistribution(book,2026,10,service,adamay,XLSX,sgdp);
+  const payroll={FATIHCIFTCI:628056.75,GUNGORYILMAZ:103547.02};
+  const plan=SWArgeAdamAy.planDistribution(book,2026,10,service,adamay,XLSX,sgdp,payroll);
   assert.deepEqual(Array.from(plan.warnings),[]);assert.equal(plan.incentive,29.625);
   assert.throws(()=>SWArgeAdamAy.planDistribution(book,2026,10,service,adamay,XLSX,[]),/SGDP/);
   const output=await SWArgeAdamAy.writeDistribution(new Blob([bytes]),plan,context.JSZip,DOMParser,XMLSerializer);
   const result=new ExcelJS.Workbook(); await result.xlsx.load(await output.arrayBuffer());const s=result.getWorksheet('Dağıtım');
-  assert.equal(s.getCell('B3').value,'ÇİFTCİ');assert.equal(s.getCell('A3').font.color.argb,'FFFF0000');
+  assert.equal(s.getCell('B3').value,'ÇİFTCİ');assert.equal(s.getCell('A3').font.color.argb,'FF000000');
   assert.equal(s.getCell('B4').value,'SARIYILDIZ');assert.equal(s.getCell('A4').font.color.argb,'FF000000');
   assert.equal(s.getCell('A6').value,'HABİBE MÜYESSER');assert.equal(s.getCell('B6').value,'DİNÇER');assert.equal(s.getCell('C6').value,100);
-  assert.equal(s.getCell('C3').value,null);assert.equal(s.getCell('D3').value.formula,'C3*1');assert.equal(s.getCell('C5').value,80);assert.equal(s.getCell('D5').value.result,80);
+  assert.equal(s.getCell('C3').value,628056.75);assert.equal(s.getCell('D3').value.formula,'C3*1');assert.equal(s.getCell('C5').value,103547.02);assert.equal(s.getCell('D5').value.result,103547.02);
   assert.equal(s.getCell('A8').value,null);
   assert.equal(s.getCell('D4').font.color.argb,'FF000000');assert.equal(s.getCell('D4').font.bold,true);
   assert.equal(s.getCell('C7').value,'TOPLAM ADAM/AY');assert.equal(s.getCell('A8').value,null);
@@ -133,4 +134,13 @@ test('Adam/Ay olmadan kişi sayısı ve çizgiler düzenlenirken hücreler ve di
   assert.equal(s.getCell('B9').value,41);assert.equal(s.getCell('D3').value.formula,'C3');assert.equal(s.getCell('D4').value,50);
   assert.equal(s.getCell('D3').border.top.style,'thick');assert.equal(s.getCell('D3').border.bottom.style,'thin');assert.equal(s.getCell('D4').border.top.style,'thin');assert.equal(s.getCell('D4').border.bottom.style,'thick');assert.equal(s.getCell('D4').border.left.style,'thick');assert.equal(s.getCell('L3').value,77);
   assert.throws(()=>SWArgeAdamAy.planCountAndBorders(book,2026,11,41,XLSX),/sonu|kişi sayısı/);
+});
+
+
+test('tahakkuk listesinden dönem ve özel kişi tutarları doğrulanır', () => {
+  const rows=[['Adı','Soyadı','Mesai Kazançları Toplamı (Brüt)','Ödemeler Toplamı','Dönem Ayı','Dönem Yılı'],['Güngör','Yılmaz',103547.02,110000,'Ekim',2026],['Fatih','Çiftci',100,1256113.5,'Ekim',2026]];
+  const book=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(rows),'Tahakkuk');
+  const result=SWArgeAdamAy.extractPayroll(book,2026,10,XLSX);
+  assert.equal(result.GUNGORYILMAZ,103547.02); assert.equal(result.FATIHCIFTCI,628056.75);
+  assert.throws(()=>SWArgeAdamAy.extractPayroll(book,2026,11,XLSX),/dönem/);
 });

@@ -51,7 +51,37 @@
       return {...person, candidates};
     });
   }
-  function planDistribution(book, year, month, service, adamay, XLSX, sgdp) {
+  function extractPayroll(book, year, month, XLSX) {
+    const wanted = new Set(['GUNGORYILMAZ','FATIHCIFTCI']), result = {};
+    const headers = ['ADI','SOYADI','MESAIKAZANCLARITOPLAMIBRUT','ODEMELERTOPLAMI','DONEMAYI','DONEMYILI'];
+    for (const name of book.SheetNames) {
+      const sheet=book.Sheets[name], range=XLSX.utils.decode_range(sheet['!ref'] || 'A1:A1');
+      for (let r=0; r<=Math.min(range.e.r,30); r++) {
+        const columns={};
+        for (let c=range.s.c;c<=range.e.c;c++) { const key=personKey((sheet[XLSX.utils.encode_cell({r,c})]||{}).v); if(headers.includes(key)) { if(columns[key]!==undefined) throw Error('Tahakkuk listesinde tekrarlanan sütun var.'); columns[key]=c; } }
+        if (!headers.every(key=>columns[key]!==undefined)) continue;
+        for (let row=r+1;row<=range.e.r;row++) {
+          const get=key=>(sheet[XLSX.utils.encode_cell({r:row,c:columns[key]})]||{}).v;
+          const key=personKey(String(get('ADI')||'')+String(get('SOYADI')||''));
+          if (!wanted.has(key)) continue;
+          if (result[key]) throw Error('Tahakkuk listesinde personel birden fazla kez bulunuyor.');
+          const period=personKey(get('DONEMAYI'));
+          if (Number(get('DONEMYILI'))!==Number(year) || (period!==personKey(months[month-1]) && Number(period)!==month)) throw Error('Tahakkuk listesindeki personelin dönemi seçilen dönemle uyuşmuyor.');
+          const gross=get('MESAIKAZANCLARITOPLAMIBRUT'), payments=get('ODEMELERTOPLAMI');
+          const amount=key==='GUNGORYILMAZ' ? gross : payments;
+          if (typeof amount!=='number' || !Number.isFinite(amount) || amount<0) throw Error('Tahakkuk listesindeki personel tutarı okunamadı.');
+          result[key]=key==='FATIHCIFTCI' ? Math.round(amount*50)/100 : amount;
+        }
+        return result;
+      }
+    }
+    throw Error('Tahakkuk listesinde gerekli sütunlar bulunamadı.');
+  }
+  function planDistribution(book, year, month, service, adamay, XLSX, sgdp, payroll) {
+    const serviceKeys=service.map(person=>personKey(person.first+person.last));
+    if(new Set(serviceKeys).size!==serviceKeys.length) throw Error('5746 hizmet listesinde aynı ad ve soyad birden fazla kez bulunuyor.');
+    const zeroPeople = new Set(service.filter(person=>person.amount===0).map(person=>personKey(person.first+person.last)));
+
     service = service.filter(person => person.amount > 0);
     if (!service.length) throw Error('5746 hizmet listesinde sıfırdan büyük tutarlı personel bulunamadı.');
     const address = (r,c) => XLSX.utils.encode_cell({r:r-1,c});
@@ -107,6 +137,7 @@
       protectedPeople.push({first,last,oldRow:row});
     }
     if(protectedPeople.length!==2 || new Set(protectedPeople.map(p=>personKey(p.first))).size!==2) throw Error('Fatih Çiftci ve Güngör Yılmaz için mevcut Bağ-Kur satırları bulunamadı.');
+    for(let i=protectedPeople.length-1;i>=0;i--) if(zeroPeople.has(personKey(protectedPeople[i].first+protectedPeople[i].last))) protectedPeople.splice(i,1);
     for(const row of available) {
       const first=get(sheet,row,c).v, last=get(sheet,row,c+1).v;
       if(Boolean(first)!==Boolean(last)) throw Error(`${row}. satırda eksik personel adı var.`);
@@ -114,12 +145,14 @@
     }
     if (sgdp) {
       const gungor = sgdp.filter(person => personKey(person.first+person.last)==='GUNGORYILMAZ');
-      if (gungor.length!==1 || !(gungor[0].amount>0)) throw Error('SGDP hizmet listesinde Güngör Yılmaz için sıfırdan büyük tutar bulunamadı.');
+      if (protectedPeople.some(p=>personKey(p.first+p.last)==='GUNGORYILMAZ') && (gungor.length!==1 || !(gungor[0].amount>0))) throw Error('SGDP hizmet listesinde Güngör Yılmaz için sıfırdan büyük tutar bulunamadı.');
       const protectedMatches=matchPeople(protectedPeople,adamay);
       for (const person of protectedPeople) {
         person.project=protectedMatches.find(item=>personKey(item.first+item.last)===personKey(person.first+person.last)).project;
         if (!person.project || person.project.values.some(v=>v!=null && (v<0 || v>1)) || Math.abs(person.project.values.reduce((n,v)=>n+(v||0),0)-1)>0.000001) throw Error(`${person.first} ${person.last} için Adam/Ay proje oranları bulunamadı veya toplamı 1 değil.`);
-        person.amount=personKey(person.first+person.last)==='GUNGORYILMAZ' ? gungor[0].amount : null;
+        const key=personKey(person.first+person.last);
+        if (!payroll || !Object.hasOwn(payroll,key)) throw Error(`${person.first} ${person.last} için dönem tahakkuk listesinde tutar bulunamadı.`);
+        person.amount=payroll[key];
       }
     }
     const count=service.length+protectedPeople.length, newTotal=header+1+count;
@@ -423,5 +456,5 @@
     sheet.views = [{state:'frozen',ySplit:2}];
     return wb.xlsx.writeBuffer();
   }
-  global.SWArgeAdamAy = {extract, make, extractServicePeople, matchPeople, planDistribution, writeDistribution, extractDeclarationCount, planEmployeeCount, planCountAndBorders};
+  global.SWArgeAdamAy = {extract, make, extractServicePeople, extractPayroll, matchPeople, planDistribution, writeDistribution, extractDeclarationCount, planEmployeeCount, planCountAndBorders};
 })(typeof window === 'undefined' ? globalThis : window);
