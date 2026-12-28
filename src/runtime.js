@@ -13,6 +13,9 @@
   document.addEventListener('click',e=>{if(!ready&&e.target.closest('input[type=file],button,[data-page]')){e.preventDefault();e.stopImmediatePropagation();notify(resourceFailed?'Bir uygulama dosyası yüklenemedi. Bağlantını kontrol ederek yeniden dene.':'Uygulama dosyaları yükleniyor; lütfen bekle.',resourceFailed);}},true);
   document.addEventListener('drop',e=>{if(!ready){e.preventDefault();e.stopImmediatePropagation();notify('Uygulama yüklenirken dosya alınamaz; yükleme tamamlanınca tekrar sürükle.');}},true);
   window.addEventListener('error',e=>{
+    // The browser defers ResizeObserver notifications to a later frame; this
+    // warning does not mean that file processing failed.
+    if(e.message==='ResizeObserver loop completed with undelivered notifications.' || e.message==='ResizeObserver loop limit exceeded') return;
     const tag=e.target&&e.target.tagName;
     if(tag==='SCRIPT'||tag==='LINK'){
       // Cloudflare may inject optional, third-party analytics. Only required

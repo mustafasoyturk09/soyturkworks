@@ -18,6 +18,7 @@ window._kdShowFatalError = function(msg){
   }catch(e){ /* banner bile gosterilemiyorsa yapacak bir sey yok */ }
 };
 window.addEventListener('error', function(e){
+  if(e && (e.message === 'ResizeObserver loop completed with undelivered notifications.' || e.message === 'ResizeObserver loop limit exceeded')) return;
   window._kdShowFatalError((e && e.message) ? e.message : 'bilinmeyen hata');
 });
 window.addEventListener('unhandledrejection', function(e){

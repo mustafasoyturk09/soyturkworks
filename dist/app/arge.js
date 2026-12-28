@@ -326,19 +326,24 @@
     return extraTypes.other;
   }
   let bulkInProgress=false;
+  const bulkQueue=[];
   async function addBulk(files) {
-    if (bulkInProgress) { say('Dosyaların yerleştirilmesi sürüyor.',true); return; }
     if (!validYear() || !Number(month.value)) { say('Önce çalışılacak yılı ve ayı seç.', true); return; }
-    const selectedYear=validYear(), selectedMonth=Number(month.value);
+    const chosen=Array.from(files || []);
+    if (!chosen.length) return;
+    bulkQueue.push({files:chosen, selectedYear:validYear(), selectedMonth:Number(month.value), generation:clearGeneration});
+    if (bulkInProgress) { say('Dosyalar sıraya alındı.'); return; }
     bulkInProgress=true; if (autoRunning) autoPending=true;
-    try { for (const file of Array.from(files || [])) {
-      if (selectedYear!==validYear() || selectedMonth!==Number(month.value)) { say('Dönem değiştiği için kalan dosyalar yüklenmedi.',true); break; }
+    try { while (bulkQueue.length) {
+      const {files:batch, selectedYear, selectedMonth, generation}=bulkQueue.shift();
+      for (const file of batch) {
+      if (generation!==clearGeneration || selectedYear!==validYear() || selectedMonth!==Number(month.value)) { say('Dönem değiştiği veya temizlendiği için kalan dosyalar yüklenmedi.',true); break; }
       let type;
       try { type=await classifyFile(file); } catch { type=extraTypes.other; }
-      if (selectedYear!==validYear() || selectedMonth!==Number(month.value)) { say('Dönem değiştiği için kalan dosyalar yüklenmedi.',true); break; }
+      if (generation!==clearGeneration || selectedYear!==validYear() || selectedMonth!==Number(month.value)) { say('Dönem değiştiği veya temizlendiği için kalan dosyalar yüklenmedi.',true); break; }
       const saved=await addFiles(type,[file]);
-      if (saved===false && type.id!=='other' && selectedYear===validYear() && selectedMonth===Number(month.value)) await addFiles(extraTypes.other,[file]);
-    } } finally { bulkInProgress=false; scheduleAuto(); }
+      if (saved===false && type.id!=='other' && generation===clearGeneration && selectedYear===validYear() && selectedMonth===Number(month.value)) await addFiles(extraTypes.other,[file]);
+    } } } finally { bulkInProgress=false; scheduleAuto(); }
   }
   bulkInput.addEventListener('change', () => { const files=Array.from(bulkInput.files); bulkInput.value=''; addBulk(files); });
   bulk.addEventListener('dragover', event => {event.preventDefault();stormDrag=true;setStorm(true);});
