@@ -401,3 +401,19 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 #page-arge .ag-loose-dialog[open] .ag-loose-paper {animation:ag-document-enter 240ms both;animation-delay:calc(var(--ag-order, 0) * 24ms)}
 @keyframes ag-document-enter {from {opacity:0;transform:translateX(-24px)} to {opacity:1;transform:translateX(0)}}
 @media (prefers-reduced-motion:reduce) {#page-arge .ag-loose-dialog[open] .ag-loose-paper {animation:none}}
+
+/* Keep the payroll sheet wide and group the three supporting PDFs below it. */
+#page-arge .ag-drop[data-type="dagilim"] {order:0}
+#page-arge .ag-drop[data-type="adamay"] {order:1}
+#page-arge .ag-drop[data-type="payroll"] {order:2}
+#page-arge .ag-drop[data-type="tahakkuk"] {order:3}
+#page-arge .ag-drop[data-type="5746"] {order:4}
+#page-arge .ag-drop[data-type="sgdp"] {order:5}
+@media (min-width:901px) {
+  #page-arge .ag-grid {grid-template-columns:repeat(12,minmax(0,1fr))}
+  #page-arge .ag-drop[data-type="adamay"] {grid-column:span 3}
+  #page-arge .ag-drop[data-type="payroll"] {grid-column:span 9}
+  #page-arge .ag-drop[data-type="tahakkuk"],
+  #page-arge .ag-drop[data-type="5746"],
+  #page-arge .ag-drop[data-type="sgdp"] {grid-column:span 4}
+}
