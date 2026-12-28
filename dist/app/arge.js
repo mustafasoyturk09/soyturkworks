@@ -236,25 +236,44 @@
       stormAnimations[0].onfinish = () => {
         if (!stormActive) { stormAnimations.forEach(animation => animation.cancel()); stormAnimations = []; }
       };
+      const area = bulk.closest('.ag-upload').getBoundingClientRect();
+      // Irregular landing positions: some nearby, others further away and lower down.
+      const landings = [
+        [-.76,.28,-29,1], [.43,.53,22,0], [-.31,.75,68,0], [.88,.19,-19,1],
+        [-.64,.57,41,1], [.20,.32,-56,0], [-.93,.83,14,1], [.71,.69,57,0],
+        [-.14,.47,-12,1], [.37,.91,32,0], [-.51,.96,-35,0], [.85,.89,-67,1]
+      ];
+      // Clip to the edge of each page; the surrounding image is never shown.
+      const outlines = [
+        'polygon(20% 8%,87% 7%,89% 12%,89% 91%,85% 94%,19% 94%,17% 90%,17% 12%)',
+        'polygon(20% 8%,83% 8%,83% 89%,78% 94%,16% 94%,16% 13%)',
+        'polygon(15% 8%,81% 8%,84% 13%,84% 94%,16% 94%,12% 89%,12% 13%)',
+        'polygon(19% 7%,87% 7%,88% 92%,84% 96%,18% 96%,16% 91%,16% 13%)',
+        'polygon(14% 7%,85% 7%,87% 12%,87% 92%,84% 96%,13% 96%,11% 91%,11% 12%)',
+        'polygon(12% 7%,81% 7%,84% 12%,84% 92%,81% 96%,11% 96%,9% 91%,9% 12%)'
+      ];
       stormSheets.forEach((sheet, i) => {
-        const direction = i % 2 ? 1 : -1;
-        const available = direction < 0 ? bounds.left + w / 2 : window.innerWidth - bounds.right + w / 2;
-        const distance = direction * Math.max(w * .5, (available - 90) * (.12 + (i % 6) * .105));
-        const radius = Math.min(w * (.40 + (i % 3) * .12), available * .30);
-        // Each cell contains one complete sheet, matched to the pile's paper tones.
+        const [side, depth, angle, circles] = landings[i];
+        const half = sheet.getBoundingClientRect().width / 2;
+        const center = bounds.left + w / 2;
+        const available = side < 0 ? center - area.left - half : area.right - center - half;
+        const distance = side * Math.max(0, available - 12);
+        const maxY = Math.max(h * .35, area.bottom - bounds.top - sheet.offsetHeight - 16);
+        const targetY = Math.min(maxY, h * (.52 + depth * 1.9));
+        const radius = Math.min(w * .34, Math.max(0, available) * .14);
         sheet.style.backgroundPosition = `${(i % 3) * 50}% ${Math.floor((i % 6) / 3) * 100}%`;
-        const delay = i * .024;
+        sheet.style.clipPath = outlines[i % 6];
+        const delay = i * .018;
         const frames = [];
         for (let step = 0; step <= 32; step++) {
-          const t = step / 32, p = Math.max(0, Math.min(1, (t - delay) / (.76 - delay)));
+          const t = step / 32, p = Math.max(0, Math.min(1, (t - delay) / (.82 - delay)));
           const envelope = Math.sin(Math.PI * p);
-          const phase = p * Math.PI * (4 + (i % 2) * 2);
-          const x = distance * p + direction * radius * Math.sin(phase) * envelope;
-          const y = h * ((.72 + (i % 4) * .07) * p - .45 * Math.sin(Math.PI * p)) + h * .20 * Math.cos(phase) * envelope;
-          const turn = direction * (p * (540 + (i % 3) * 180) + 25 * Math.sin(phase));
-          const unfold = Math.min(1, .38 + p * 9);
+          const phase = p * Math.PI * (circles ? 4 : 2) + i * .43;
+          const x = distance * p + (circles ? radius * Math.sin(phase) * envelope : w * .09 * Math.sin(phase) * envelope);
+          const y = targetY * p - h * (circles ? .46 : .20) * envelope + (circles ? h * .13 * Math.cos(phase) * envelope : 0);
+          const turn = angle * p + (circles ? 360 * (i % 2 ? -1 : 1) * p : 28 * Math.sin(phase) * envelope);
           frames.push({offset:t, opacity:p === 0 ? 0 : Math.min(1, p * 18),
-            transform:`translate(${x}px,${y}px) rotate(${turn}deg) rotateX(${48 * Math.sin(phase)}deg) rotateY(${38 * Math.sin(phase + i) * envelope}deg) scaleY(${unfold})`});
+            transform:`translate(${x}px,${y}px) rotate(${turn}deg) rotateX(${32 * Math.sin(phase) * envelope}deg) rotateY(${26 * Math.sin(phase + i) * envelope}deg)`});
         }
         stormAnimations.push(sheet.animate(frames, {duration, fill:'both', easing:'linear'}));
       });
