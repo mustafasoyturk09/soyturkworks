@@ -353,6 +353,26 @@
     if(!calc){calc=workbook.createElementNS(workbook.documentElement.namespaceURI,'calcPr');workbook.documentElement.appendChild(calc);}
     calc.setAttribute('calcMode','auto');calc.setAttribute('fullCalcOnLoad','1');calc.setAttribute('forceFullCalc','1');
     const serializer=new Serializer();
+    // Değişen formüllerin eski hesaplama sırası artık geçerli değildir.
+    // Zinciri ve paket referanslarını kaldır; Excel açılışta yeniden oluştursun.
+    const chainPaths=new Set(['xl/calcChain.xml']);
+    for(const rel of Array.from(relations.getElementsByTagNameNS('*','Relationship'))) {
+      if(!(rel.getAttribute('Type')||'').endsWith('/calcChain')) continue;
+      const target=rel.getAttribute('Target')||'', parts=(target.startsWith('/')?target.slice(1):'xl/'+target).split('/'), resolved=[];
+      for(const part of parts) {if(part==='..') resolved.pop(); else if(part && part!=='.') resolved.push(part);}
+      if(resolved.length) chainPaths.add(resolved.join('/'));
+      rel.parentNode.removeChild(rel);
+    }
+    for(const chainPath of chainPaths) zip.remove(chainPath);
+    const contentTypesFile=zip.file('[Content_Types].xml');
+    if(contentTypesFile) {
+      const contentTypes=parse(await contentTypesFile.async('string'));
+      for(const entry of Array.from(contentTypes.getElementsByTagNameNS('*','Override'))) {
+        if(chainPaths.has((entry.getAttribute('PartName')||'').replace(/^\//,''))) entry.parentNode.removeChild(entry);
+      }
+      zip.file('[Content_Types].xml',serializer.serializeToString(contentTypes));
+    }
+    zip.file('xl/_rels/workbook.xml.rels',serializer.serializeToString(relations));
     // Yalnızca işlenen ayın personel hücrelerindeki eski açıklamaları kaldır.
     const relPath=path.replace(/([^/]+)$/, '_rels/$1.rels'), relFile=zip.file(relPath);
     if(relFile && plan.commentRange) {

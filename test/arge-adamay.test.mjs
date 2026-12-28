@@ -60,6 +60,28 @@ test('soyadı değişikliği olası isimleri kesin eşleşme saymadan gösterir'
   assert.equal(result[0].candidates[0].name,'ÖRNEK İKİ ADLI ESKİ');
 });
 
+test('değişen dağıtımda eski hesaplama zinciri kaldırılır ve formüller korunur', async () => {
+  const source=new ExcelJS.Workbook(), sheet=source.addWorksheet('Dağıtım');
+  sheet.getCell('A1').value=2;
+  sheet.getCell('B1').value={formula:'A1*2',result:4};
+  const zip=await context.JSZip.loadAsync(await source.xlsx.writeBuffer());
+  const rels=await zip.file('xl/_rels/workbook.xml.rels').async('string');
+  zip.file('xl/_rels/workbook.xml.rels',rels.replace('</Relationships>','<Relationship Id="rIdCalcChain" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/calcChain" Target="calcChain.xml"/></Relationships>'));
+  const types=await zip.file('[Content_Types].xml').async('string');
+  zip.file('[Content_Types].xml',types.replace('</Types>','<Override PartName="/xl/calcChain.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.calcChain+xml"/></Types>'));
+  zip.file('xl/calcChain.xml','<?xml version="1.0"?><calcChain xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><c r="B1" i="1"/></calcChain>');
+  const input=await zip.generateAsync({type:'arraybuffer'});
+  const output=await SWArgeAdamAy.writeDistribution(new Blob([input]),{sheetName:'Dağıtım',changes:new Map([['A1',{value:3}]])},context.JSZip,DOMParser,XMLSerializer);
+  const result=await context.JSZip.loadAsync(await output.arrayBuffer());
+  assert.equal(result.file('xl/calcChain.xml'),null);
+  assert.doesNotMatch(await result.file('xl/_rels/workbook.xml.rels').async('string'),/calcChain/);
+  assert.doesNotMatch(await result.file('[Content_Types].xml').async('string'),/calcChain/);
+  assert.match(await result.file('xl/workbook.xml').async('string'),/fullCalcOnLoad="1"/);
+  const read=new ExcelJS.Workbook(); await read.xlsx.load(await output.arrayBuffer());
+  assert.equal(read.getWorksheet('Dağıtım').getCell('A1').value,3);
+  assert.equal(read.getWorksheet('Dağıtım').getCell('B1').value.formula,'A1*2');
+});
+
 test('dağıtım Excel biçimini, diğer ayı ve korunan satırı korur', async () => {
   const source=new ExcelJS.Workbook(), sheet=source.addWorksheet('Dağıtım');
   for(const [cell,value] of Object.entries({A1:'EKİM/2026 DÖNEMİ',I1:'KASIM/2026',A2:'ADI',B2:'SOYADI',C2:'MESAİ KAZANÇLARI',D2:'PARGEM18 - Proje',A3:'ÖRNEK İKİ',B3:'YENİ',A4:'GÜNGÖR',B4:'YILMAZ',C4:100,A5:'AYRILAN',B5:'KİŞİ',C5:20,D5:20,A6:'FATİH',B6:'ÇİFTCİ',C6:50,C8:'TOPLAM ADAM/AY',C10:'TOPLAM',I3:'DOKUNMA'})) sheet.getCell(cell).value=value;
