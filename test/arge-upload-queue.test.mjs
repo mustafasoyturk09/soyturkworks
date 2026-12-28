@@ -28,3 +28,24 @@ test('queued files are not added to a different period', async () => {
  const pending=context.addBulk([{name:'first'}]);await context.addBulk([{name:'second'}]);context.month.value='11';release();await pending;
  assert.deepEqual(saved,[]);
 });
+
+test('bulk upload identifies Excel and PDF documents from their contents', async () => {
+ const source=readFileSync('src/arge.js','utf8');
+ const code=source.slice(source.indexOf('  const normalized ='),source.indexOf('  let bulkInProgress=false;'));
+ const ids=['dagilim','adamay','payroll','5746','sgdp','tahakkuk'];
+ const context={types:ids.map(id=>({id})),extraTypes:{other:{id:'other'},muhsgk:{id:'muhsgk'}},window:{
+  XLSX:{read(bytes){return {SheetNames:['Sheet'],Sheets:{Sheet:bytes}};},utils:{sheet_to_csv(sheet){return sheet;}}},
+  pdfjsLib:{getDocument({data}){return {promise:Promise.resolve({numPages:1,async getPage(){return {async getTextContent(){return {items:[{str:data}]};}};},async destroy(){}})};}}
+ }};
+ vm.createContext(context);vm.runInContext(code,context);
+ const file=(name,content)=>({name,async arrayBuffer(){return content;}});
+ for (const [name,content,id] of [
+  ['ucret.xlsx','Mesai\nKazançları Toplamı,Ödemeler\nToplamı','payroll'],
+  ['dagilim.xlsx','KAZANÇ,TOPLAM ADAM/AY','dagilim'],
+  ['proje.xlsx','PROJE,ADAM AY','adamay'],
+  ['bir.pdf','SİGORTALI HİZMET LİSTESİ KANUN 5746','5746'],
+  ['iki.pdf','SGDP SİGORTALI HİZMET LİSTESİ','sgdp'],
+  ['uc.pdf','SİGORTALI HİZMET LİSTESİ BELGE ÇEŞİDİ : 02 KANUN 00000','sgdp'],
+  ['5510-tahakkuk.pdf','TAHAKKUK FİŞİ 5510 5746','tahakkuk']
+ ]) assert.equal((await context.classifyFile(file(name,content))).id,id,name);
+});

@@ -167,11 +167,11 @@
   const updatedDagilim = new Map();
   const updatedAdamay = new Map();
   async function currentBlob(item, data) {
-    if (item.derivedFrom) return data.blob;
     if (item.type === 'dagilim') {
-      if (!updatedDagilim.has(item.id)) updatedDagilim.set(item.id, formatSalaryCells(data.blob).catch(error => { say(`Maaş biçimi uygulanamadı: ${error.message || 'Dosya biçimi desteklenmiyor.'} Orijinal dosya gösteriliyor.`, true); return data.blob; }));
+      if (!updatedDagilim.has(item.id)) updatedDagilim.set(item.id, formatSalaryCells(data.blob).catch(error => { updatedDagilim.delete(item.id); throw error; }));
       return updatedDagilim.get(item.id);
     }
+    if (item.derivedFrom) return data.blob;
     if (item.type !== 'adamay' || !data.originalBlob || data.formatVersion === 2) return data.blob;
     if (!updatedAdamay.has(item.id)) {
       const promise = prepareAdamay(data.originalBlob, item.year, item.month).catch(error => { updatedAdamay.delete(item.id); throw error; });
@@ -299,7 +299,7 @@
   $('#ag-loose-close').addEventListener('click', () => looseDialog.close());
   $('#ag-loose-cancel').addEventListener('click', () => looseDialog.close());
   looseDialog.addEventListener('click', event => { if (event.target === looseDialog) looseDialog.close(); });
-  const normalized = value => String(value || '').toLocaleUpperCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/İ/g,'I');
+  const normalized = value => String(value || '').toLocaleUpperCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/İ/g,'I').replace(/\s+/g, ' ');
   async function classifyFile(file) {
     const name = normalized(file.name);
     if (/\.pdf$/i.test(file.name)) {
@@ -311,10 +311,9 @@
         const content=normalized(pages.join(' '));
         if (/MUHSGK|MUHTASAR VE PRIM HIZMET BEYANNAMESI/.test(name+' '+content) && /BEYANNAME/.test(content)) return extraTypes.muhsgk;
         const service=/HIZMET LISTESI/.test(name+' '+content), accrual=/TAHAKKUK/.test(name+' '+content);
-        if (/5510/.test(name) || (accrual && /SGDP/.test(name))) return extraTypes.other;
-        if (service && /SGDP/.test(name+' '+content)) return types.find(t=>t.id==='sgdp');
+        if (service && (/SGDP/.test(name+' '+content) || /BELGE\s+CESIDI\s*:?\s*0?2\b/.test(content))) return types.find(t=>t.id==='sgdp');
         if (service && /5746/.test(name+' '+content)) return types.find(t=>t.id==='5746');
-        if (accrual && /5746/.test(name+' '+content)) return types.find(t=>t.id==='tahakkuk');
+        if (accrual && !/SGDP/.test(name) && /5746/.test(name+' '+content)) return types.find(t=>t.id==='tahakkuk');
       } finally { await pdf.destroy(); }
     } else if (/\.xlsx?$|\.xlsm$/i.test(file.name)) {
       const book=window.XLSX.read(await file.arrayBuffer(),{type:'array',sheetRows:100});
