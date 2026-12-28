@@ -13,7 +13,7 @@
   root.innerHTML = `<div class="ag-shell">
     <header class="ag-hero"><div><h1>Ar-Ge Dağılımları</h1></div></header>
     <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><h2 id="ag-period-title">Çalışma dönemini seç</h2></div><div class="ag-selects"><label><input id="ag-year" aria-label="Yıl" type="number" min="2000" max="2100" inputmode="numeric"></label><input id="ag-month" type="hidden" value=""><button type="button" class="ag-clear ef-trash" id="ag-clear" aria-label="Çalışma ekranını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Temizle</span></button></div><div class="ag-months" role="group" aria-label="Çalışılacak ay"></div></section>
-    <section class="ag-upload" aria-label="Dönem belgeleri"><button class="ag-bulk" id="ag-bulk" type="button" aria-label="Dönem belgelerini aç veya dosyaları buraya bırak"><span class="ag-paper-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span></button><dialog class="ag-loose-dialog" id="ag-loose-dialog" aria-labelledby="ag-loose-title"><div class="ag-dialog-head"><h2 id="ag-loose-title">Dönem belgeleri</h2><div class="ag-dialog-actions"><label class="ag-bulk-button">Dosya ekle<input id="ag-bulk-input" type="file" multiple hidden></label><button type="button" id="ag-loose-close" aria-label="Kapat">×</button></div></div><div id="ag-loose" class="ag-loose"></div></dialog><div class="ag-grid" id="ag-grid"></div></section>
+    <section class="ag-upload" aria-label="Dönem belgeleri"><button class="ag-bulk" id="ag-bulk" type="button" aria-label="Dönem belgelerini aç veya dosyaları buraya bırak"><span class="ag-paper-art" aria-hidden="true"><i></i>${Array.from({length:12}, (_, i) => `<b class="ag-storm-sheet ag-storm-sheet-${i % 4}"></b>`).join('')}</span></button><dialog class="ag-loose-dialog" id="ag-loose-dialog" aria-labelledby="ag-loose-title"><div class="ag-dialog-head"><h2 id="ag-loose-title">Dönem belgeleri</h2><div class="ag-dialog-actions"><label class="ag-bulk-button">Dosya ekle<input id="ag-bulk-input" type="file" multiple hidden></label><button type="button" id="ag-loose-close" aria-label="Kapat">×</button></div></div><div id="ag-loose" class="ag-loose"></div></dialog><div class="ag-grid" id="ag-grid"></div></section>
     </div>
     <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div class="ag-archive-heading"><h2 id="ag-archive-title">Yıllık Belge Arşivi</h2><span class="ag-count" id="ag-count"></span></div><div class="ag-archive-tools"><label class="ag-year-select"><select id="ag-archive-year" aria-label="Arşiv yılı"></select></label><button type="button" class="ag-clear ef-trash" id="ag-archive-clear" aria-label="Tüm arşivi temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Tümünü temizle</span></button></div></div><div id="ag-list"></div></section>
     <div class="ag-status" id="ag-status" role="status" aria-live="polite" hidden></div>
@@ -215,6 +215,50 @@
     other: {id:'other', title:'Diğer belge', ext:/./, badge:'DOSYA'}
   };
   const bulk = $('#ag-bulk'), bulkInput = $('#ag-bulk-input'), loose = $('#ag-loose'), looseDialog = $('#ag-loose-dialog');
+  // One reversible timeline keeps the pile and every sheet in sync, even on a quick exit.
+  const stormSheets = [...bulk.querySelectorAll('.ag-storm-sheet')];
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let stormAnimations = [], stormActive = false, stormHover = false, stormDrag = false;
+  function setStorm(active) {
+    if (active === stormActive) return;
+    stormActive = active;
+    if (reducedMotion.matches) return;
+    if (!stormAnimations.length && active) {
+      const w = bulk.clientWidth, h = bulk.clientHeight, duration = 4800;
+      const pile = bulk.querySelector('.ag-paper-art i');
+      const full = 'polygon(0 0,100% 0,100% 100%,0 100%)';
+      const thinned = 'polygon(0 29%,100% 29%,100% 100%,0 100%)';
+      stormAnimations.push(pile.animate([
+        {clipPath:full, offset:0}, {clipPath:full, offset:.08},
+        {clipPath:thinned, offset:.58}, {clipPath:thinned, offset:1}
+      ], {duration, fill:'both', easing:'linear'}));
+      stormAnimations[0].onfinish = () => {
+        if (!stormActive) { stormAnimations.forEach(animation => animation.cancel()); stormAnimations = []; }
+      };
+      stormSheets.forEach((sheet, i) => {
+        const direction = i % 2 ? 1 : -1;
+        const distance = direction * w * (.30 + (i % 4) * .085);
+        const radius = w * (.12 + (i % 3) * .045);
+        const delay = i * .024;
+        const frames = [];
+        for (let step = 0; step <= 32; step++) {
+          const t = step / 32, p = Math.max(0, Math.min(1, (t - delay) / (.76 - delay)));
+          const envelope = Math.sin(Math.PI * p);
+          const phase = p * Math.PI * (4 + (i % 2) * 2);
+          const x = distance * p + direction * radius * Math.sin(phase) * envelope;
+          const y = h * (.76 * p - .30 * Math.sin(Math.PI * p)) + h * .07 * Math.cos(phase) * envelope;
+          const turn = direction * (p * (530 + (i % 3) * 90) + 25 * Math.sin(phase));
+          frames.push({offset:t, opacity:p === 0 ? 0 : Math.min(1, p * 18),
+            transform:`translate(${x}px,${y}px) rotate(${turn}deg) rotateX(${50 * Math.sin(phase)}deg) rotateY(${35 * Math.cos(phase) * envelope}deg)`});
+        }
+        stormAnimations.push(sheet.animate(frames, {duration, fill:'both', easing:'linear'}));
+      });
+    } else {
+      stormAnimations.forEach(animation => { animation.updatePlaybackRate(active ? 1 : -1); animation.play(); });
+    }
+  }
+  bulk.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') { stormHover = true; setStorm(true); } });
+  bulk.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') { stormHover = false; setStorm(stormDrag); } });
   bulk.addEventListener('click', () => { if (!looseDialog.open) looseDialog.showModal(); });
   $('#ag-loose-close').addEventListener('click', () => looseDialog.close());
   looseDialog.addEventListener('click', event => { if (event.target === looseDialog) looseDialog.close(); });
@@ -259,9 +303,9 @@
     } } finally { bulkInProgress=false; scheduleAuto(); }
   }
   bulkInput.addEventListener('change', () => { const files=Array.from(bulkInput.files); bulkInput.value=''; addBulk(files); });
-  bulk.addEventListener('dragover', event => {event.preventDefault();bulk.classList.add('ag-bulk-over');});
-  bulk.addEventListener('dragleave', event => {if(!bulk.contains(event.relatedTarget)) bulk.classList.remove('ag-bulk-over');});
-  bulk.addEventListener('drop', event => {event.preventDefault();bulk.classList.remove('ag-bulk-over');addBulk(event.dataTransfer.files);});
+  bulk.addEventListener('dragover', event => {event.preventDefault();stormDrag=true;setStorm(true);});
+  bulk.addEventListener('dragleave', event => {if(!bulk.contains(event.relatedTarget)) {stormDrag=false;setStorm(stormHover);}});
+  bulk.addEventListener('drop', event => {event.preventDefault();stormDrag=false;setStorm(stormHover);addBulk(event.dataTransfer.files);});
   function renderLoose(records) {
     loose.replaceChildren();
     const items=records.filter(item=>item.month===Number(month.value) && activePreviews.has(item.id)).sort((a,b)=>b.created-a.created);
