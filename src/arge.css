@@ -419,6 +419,6 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 }
 
 /* Belge başlığı ve PDF sayfaları kullanılabilir alana hizalanır. */
-#page-arge #ag-loose-open {display:block;margin:-8px auto 24px}
+#page-arge #ag-loose-open {display:block;margin:0 0 12px}
 #page-arge .ag-pdf-viewport {background:#fff}
 #page-arge .ag-pdf-page {box-shadow:none}
