@@ -13,7 +13,7 @@
   root.innerHTML = `<div class="ag-shell">
     <header class="ag-hero"><div><h1>Ar-Ge Dağılımları</h1></div></header>
     <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><h2 id="ag-period-title">Çalışma dönemini seç</h2></div><div class="ag-selects"><label><input id="ag-year" aria-label="Yıl" type="number" min="2000" max="2100" inputmode="numeric"></label><input id="ag-month" type="hidden" value=""><button type="button" class="ag-clear ef-trash" id="ag-clear" aria-label="Çalışma ekranını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Temizle</span></button></div><div class="ag-months" role="group" aria-label="Çalışılacak ay"></div></section>
-    <section class="ag-upload" aria-label="Dönem belgeleri"><div class="ag-bulk" id="ag-bulk"><div class="ag-paper-art" aria-hidden="true"><i></i><i></i><i></i><span>＋</span></div><div class="ag-bulk-copy"><h2>Belgelerini buraya bırak</h2><p>Dosyalar uygun alanlara yerleştirilir.</p><label class="ag-bulk-button">Dosya seç<input id="ag-bulk-input" type="file" multiple hidden></label></div></div><div id="ag-loose" class="ag-loose" aria-label="Diğer belgeler"></div><div class="ag-grid" id="ag-grid"></div></section>
+    <section class="ag-upload" aria-label="Dönem belgeleri"><button class="ag-bulk" id="ag-bulk" type="button" aria-label="Dönem belgelerini aç veya dosyaları buraya bırak"><span class="ag-paper-art" aria-hidden="true"><i></i><i></i><i></i></span></button><dialog class="ag-loose-dialog" id="ag-loose-dialog" aria-labelledby="ag-loose-title"><div class="ag-dialog-head"><h2 id="ag-loose-title">Dönem belgeleri</h2><div class="ag-dialog-actions"><label class="ag-bulk-button">Dosya ekle<input id="ag-bulk-input" type="file" multiple hidden></label><button type="button" id="ag-loose-close" aria-label="Kapat">×</button></div></div><div id="ag-loose" class="ag-loose"></div></dialog><div class="ag-grid" id="ag-grid"></div></section>
     </div>
     <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div class="ag-archive-heading"><h2 id="ag-archive-title">Yıllık Belge Arşivi</h2><span class="ag-count" id="ag-count"></span></div><div class="ag-archive-tools"><label class="ag-year-select"><select id="ag-archive-year" aria-label="Arşiv yılı"></select></label><button type="button" class="ag-clear ef-trash" id="ag-archive-clear" aria-label="Tüm arşivi temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Tümünü temizle</span></button></div></div><div id="ag-list"></div></section>
     <div class="ag-status" id="ag-status" role="status" aria-live="polite" hidden></div>
@@ -214,7 +214,10 @@
     muhsgk: {id:'muhsgk', title:'MuhSGK beyannamesi', ext:/\.pdf$/i, badge:'PDF'},
     other: {id:'other', title:'Diğer belge', ext:/./, badge:'DOSYA'}
   };
-  const bulk = $('#ag-bulk'), bulkInput = $('#ag-bulk-input'), loose = $('#ag-loose');
+  const bulk = $('#ag-bulk'), bulkInput = $('#ag-bulk-input'), loose = $('#ag-loose'), looseDialog = $('#ag-loose-dialog');
+  bulk.addEventListener('click', () => { if (!looseDialog.open) looseDialog.showModal(); });
+  $('#ag-loose-close').addEventListener('click', () => looseDialog.close());
+  looseDialog.addEventListener('click', event => { if (event.target === looseDialog) looseDialog.close(); });
   const normalized = value => String(value || '').toLocaleUpperCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/İ/g,'I');
   async function classifyFile(file) {
     const name = normalized(file.name);
@@ -261,20 +264,26 @@
   bulk.addEventListener('drop', event => {event.preventDefault();bulk.classList.remove('ag-bulk-over');addBulk(event.dataTransfer.files);});
   function renderLoose(records) {
     loose.replaceChildren();
-    const items=records.filter(item=>item.month===Number(month.value) && activePreviews.has(item.id) && (item.type==='other'||item.type==='muhsgk')).sort((a,b)=>b.created-a.created);
-    if (!items.length) { loose.hidden=true; return; }
-    loose.hidden=false;
-    const heading=document.createElement('h3');heading.textContent='Diğer belgeler';loose.append(heading);
-    const stack=document.createElement('div');stack.className='ag-loose-list';
-    items.forEach(item=>{
-      const card=document.createElement('div');card.className='ag-loose-paper';
-      const kind=document.createElement('span');kind.textContent=item.type==='muhsgk'?'MUHSGK':(/\.pdf$/i.test(item.name)?'PDF':'DOSYA');
-      const name=document.createElement('strong');name.textContent=item.name;name.title=item.name;
-      const actions=document.createElement('div');
-      const get=button('İndir',()=>download(item)),del=button('Sil',()=>remove(item));
-      get.setAttribute('aria-label',item.name+' indir');del.setAttribute('aria-label',item.name+' sil');
-      actions.append(get,del);card.append(kind,name,actions);stack.append(card);
-    });loose.append(stack);
+    const items=records.filter(item=>item.month===Number(month.value) && activePreviews.has(item.id)).sort((a,b)=>b.created-a.created);
+    if (!items.length) {
+      const empty=document.createElement('p');empty.className='ag-loose-empty';empty.textContent='Bu dönemde henüz belge yok.';loose.append(empty);return;
+    }
+    const groups=[['Excel',item=>/\.(xlsx?|xlsm|xlsb|csv)$/i.test(item.name)],['PDF',item=>/\.pdf$/i.test(item.name)],['Diğer',item=>!/\.(xlsx?|xlsm|xlsb|csv|pdf)$/i.test(item.name)]];
+    groups.forEach(([title,matches])=>{
+      const files=items.filter(matches);if(!files.length)return;
+      const section=document.createElement('section');section.className='ag-loose-group';
+      const heading=document.createElement('h3');heading.textContent=title;section.append(heading);
+      const list=document.createElement('div');list.className='ag-loose-list';
+      files.forEach(item=>{
+        const card=document.createElement('div');card.className='ag-loose-paper';
+        const kind=document.createElement('span');kind.className='ag-loose-kind '+(title==='Excel'?'is-excel':title==='PDF'?'is-pdf':'is-other');kind.textContent=title==='Excel'?'X':title==='PDF'?'PDF':'•';kind.setAttribute('aria-hidden','true');
+        const name=document.createElement('strong');name.textContent=item.name;name.title=item.name;
+        const actions=document.createElement('div');actions.className='ag-loose-actions';
+        const get=button('İndir',()=>download(item)),del=button('Sil',()=>remove(item));
+        get.setAttribute('aria-label',item.name+' indir');del.setAttribute('aria-label',item.name+' sil');
+        actions.append(get,del);card.append(kind,name,actions);list.append(card);
+      });section.append(list);loose.append(section);
+    });
   }
   let autoRunning=false, autoPending=false;
   function scheduleAuto() {
