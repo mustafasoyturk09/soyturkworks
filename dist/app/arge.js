@@ -638,6 +638,22 @@
     toolbar.append(hand, minus, value, plus); area.append(toolbar); apply();
     return { fit(value) { previewZoom = Math.max(minimum, Math.min(200, value)); apply(); } };
   }
+  function observePdfWidth(area, viewport, onResize) {
+    if (typeof ResizeObserver !== 'function') return () => {};
+    let width = area.clientWidth, frame = 0, active = true;
+    const observer = new ResizeObserver(() => {
+      const nextWidth = area.clientWidth;
+      if (!nextWidth || nextWidth === width) return;
+      width = nextWidth;
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (active && area.isConnected && viewport.clientWidth) onResize();
+      });
+    });
+    observer.observe(area);
+    return () => { active = false; observer.disconnect(); if (frame) cancelAnimationFrame(frame); };
+  }
   async function previewPdf(blob, area) {
     if (!window.pdfjsLib) await import('./pdf-loader.mjs');
     if (!area.isConnected) return;
@@ -662,12 +678,8 @@
       zoom = value; clearTimeout(zoomTimer);
       zoomTimer = setTimeout(() => pages.querySelectorAll('[data-rendered]').forEach(element => renderPage(element, true)), 180);
     }, fitWidth());
-    let previousWidth = viewport.clientWidth;
-    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
-      if (viewport.clientWidth && viewport.clientWidth !== previousWidth) { previousWidth = viewport.clientWidth; zoomControl.fit(fitWidth()); }
-    }) : null;
-    resize?.observe(viewport);
-    previewCleanups.push(() => { clearTimeout(zoomTimer); resize?.disconnect(); });
+    const stopResize = observePdfWidth(area, viewport, () => zoomControl.fit(fitWidth()));
+    previewCleanups.push(() => { clearTimeout(zoomTimer); stopResize(); });
     const renderPage = async (element, redraw = false) => {
       if (closed || (element.dataset.rendered && !redraw)) return;
       const revision = (Number(element.dataset.revision) || 0) + 1; element.dataset.revision = revision;
