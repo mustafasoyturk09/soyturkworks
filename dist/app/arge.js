@@ -248,11 +248,11 @@
       stormSheets.forEach((sheet, i) => {
         const direction = i % 2 ? 1 : -1;
         const available = direction < 0 ? bounds.left + w / 2 : window.innerWidth - bounds.right + w / 2;
-        const distance = direction * Math.max(w * .42, (available - 65) * (.22 + (i % 6) * .105));
+        const distance = direction * Math.max(w * .5, (available - 90) * (.12 + (i % 6) * .105));
         const radius = Math.min(w * (.40 + (i % 3) * .12), available * .30);
         sheet.style.backgroundImage = pileImage;
         sheet.style.clipPath = paperShapes[i % paperShapes.length];
-        sheet.style.setProperty('--paper-position', `${48 + (i % 4) * 3}% ${10 + (i % 3) * 3}%`);
+        sheet.style.setProperty('--paper-position', `${58 + (i % 3) * 2}% ${4 + (i % 2) * 2}%`);
         const delay = i * .024;
         const frames = [];
         for (let step = 0; step <= 32; step++) {
@@ -261,10 +261,10 @@
           const phase = p * Math.PI * (4 + (i % 2) * 2);
           const x = distance * p + direction * radius * Math.sin(phase) * envelope;
           const y = h * ((.72 + (i % 4) * .07) * p - .45 * Math.sin(Math.PI * p)) + h * .20 * Math.cos(phase) * envelope;
-          const turn = direction * (p * (530 + (i % 3) * 90) + 25 * Math.sin(phase));
-          const unfold = Math.min(1, .16 + p * 5);
+          const turn = direction * (p * (540 + (i % 3) * 180) + 25 * Math.sin(phase));
+          const unfold = Math.min(1, .38 + p * 9);
           frames.push({offset:t, opacity:p === 0 ? 0 : Math.min(1, p * 18),
-            transform:`translate(${x}px,${y}px) rotate(${turn}deg) rotateX(${62 * Math.sin(phase)}deg) rotateY(${42 * Math.cos(phase) * envelope}deg) scaleY(${unfold})`});
+            transform:`translate(${x}px,${y}px) rotate(${turn}deg) rotateX(${48 * Math.sin(phase)}deg) rotateY(${38 * Math.sin(phase + i) * envelope}deg) scaleY(${unfold})`});
         }
         stormAnimations.push(sheet.animate(frames, {duration, fill:'both', easing:'linear'}));
       });
