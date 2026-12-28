@@ -604,8 +604,8 @@
       const notice = document.createElement('p'); notice.className = 'ag-excel-limit'; notice.textContent = `Ön izlemede ilk ${maxRows} satır ve ${maxCols} sütun gösteriliyor; dosyanın tamamını indirebilirsin.`; viewport.append(notice);
     }
   }
-  function addZoom(area, viewport, kind = 'Excel', onZoom) {
-    let previewZoom = 50;
+  function addZoom(area, viewport, kind = 'Excel', onZoom, initialZoom = 50) {
+    let previewZoom = initialZoom;
     const minimum = kind === 'PDF' ? 20 : 50;
     const toolbar = document.createElement('div'); toolbar.className = 'ag-zoom';
     let dragging = null;
@@ -636,6 +636,7 @@
     const plus = button('+', () => { previewZoom = Math.min(200, previewZoom + 10); apply(); }); plus.setAttribute('aria-label', `${kind} ön izlemesini yakınlaştır`);
     minus.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5M7 10h6"/></svg>'; plus.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5M7 10h6M10 7v6"/></svg>';
     toolbar.append(hand, minus, value, plus); area.append(toolbar); apply();
+    return { fit(value) { previewZoom = Math.max(minimum, Math.min(200, value)); apply(); } };
   }
   async function previewPdf(blob, area) {
     if (!window.pdfjsLib) await import('./pdf-loader.mjs');
@@ -655,11 +656,18 @@
     viewport.setAttribute('aria-label', 'PDF ön izlemesi; yatay ve dikey kaydırılabilir');
     const pages = document.createElement('div'); pages.className = 'ag-pdf-pages'; viewport.append(pages);
     let zoom = 0.5, zoomTimer;
-    area.replaceChildren(viewport); addZoom(area, viewport, 'PDF', value => {
+    area.replaceChildren(viewport);
+    const fitWidth = () => Math.max(20, Math.min(200, Math.floor(viewport.clientWidth / initial.width * 100)));
+    const zoomControl = addZoom(area, viewport, 'PDF', value => {
       zoom = value; clearTimeout(zoomTimer);
       zoomTimer = setTimeout(() => pages.querySelectorAll('[data-rendered]').forEach(element => renderPage(element, true)), 180);
-    });
-    previewCleanups.push(() => clearTimeout(zoomTimer));
+    }, fitWidth());
+    let previousWidth = viewport.clientWidth;
+    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+      if (viewport.clientWidth && viewport.clientWidth !== previousWidth) { previousWidth = viewport.clientWidth; zoomControl.fit(fitWidth()); }
+    }) : null;
+    resize?.observe(viewport);
+    previewCleanups.push(() => { clearTimeout(zoomTimer); resize?.disconnect(); });
     const renderPage = async (element, redraw = false) => {
       if (closed || (element.dataset.rendered && !redraw)) return;
       const revision = (Number(element.dataset.revision) || 0) + 1; element.dataset.revision = revision;
