@@ -10,6 +10,7 @@
     { id: 'sgdp', title: 'SGDP hizmet listesi', detail: 'Güngör Yılmaz kazanç bilgisi', accept: '.pdf', ext: /\.pdf$/i, badge: 'PDF' },
     { id: 'tahakkuk', title: '5746 tahakkuk fişi', detail: 'Teşvik tutarı kontrol belgesi', accept: '.pdf', ext: /\.pdf$/i, badge: 'PDF' }
   ];
+  const distributionSignature = (inputs, declaration) => inputs.every(Boolean) ? 'arge-229|' + inputs.map(item => item.id).join('|') + '|' + (declaration?.id || '') : null;
   const months = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
   root.innerHTML = `<div class="ag-shell">
     <header class="ag-hero"><div><h1>Ar-Ge Dağılımları</h1></div></header>
@@ -431,7 +432,7 @@
         if(generation===clearGeneration && selectedYear===validYear() && selectedMonth===Number(month.value)) say('Tam dağılım için beklenen belgeler: '+names.filter((name,index)=>!input[index]).join(', ')+'.',true);
         return;
       }
-      const signature='arge-229|'+input.map(item=>item.id).join('|')+'|'+(declaration?.id || '');
+      const signature=distributionSignature(input,declaration);
       if(current.some(item=>item.derivedFrom===signature)) return;
       say('Dönem belgeleri karşılaştırılıyor ve dağılım hazırlanıyor…');
       const files=await Promise.all(input.map(item=>new Promise((resolve,reject)=>{const req=db.transaction('files').objectStore('files').get(item.id);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);})));
@@ -724,8 +725,9 @@
   function renderPreviews(records) {
     clearPreviews();
     const currentRecords = records.filter(item => item.month === Number(month.value) && activePreviews.has(item.id)).sort((a, b) => b.created - a.created);
-    const inputs=['dagilim','adamay','5746','tahakkuk','sgdp'].map(type=>currentRecords.find(item=>item.type===type && !item.derivedFrom));
-    const signature=inputs.every(Boolean) ? 'arge-227|'+inputs.map(item=>item.id).join('|') : null;
+    const inputs=['dagilim','adamay','5746','tahakkuk','sgdp','payroll'].map(type=>currentRecords.find(item=>item.type===type && !item.derivedFrom));
+    const declaration=currentRecords.find(item=>item.type==='muhsgk');
+    const signature=distributionSignature(inputs,declaration);
     grid.querySelectorAll('.ag-drop').forEach(frame => {
       frame.classList.remove('ag-loaded'); frame.querySelector('.ag-frame-actions')?.remove();
       const item = frame.dataset.type === 'dagilim' ? (currentRecords.find(record => record.derivedFrom === signature && signature) || inputs[0]) : currentRecords.find(record => record.type === frame.dataset.type && !record.derivedFrom);
