@@ -103,8 +103,12 @@
       dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
     }
     const list=dialog.querySelector('.sw-company-options');
+    let renderedCompanies;
     const render=items=>{
       const companies=items.filter(c=>c.id!==companyId&&c.active&&!c.deleted&&Object.hasOwn(names,c.id));
+      const signature=JSON.stringify(companies.map(company=>company.id));
+      if(signature===renderedCompanies)return;
+      renderedCompanies=signature;
       list.replaceChildren();
       if(!companies.length){list.textContent='Geçiş yapılabilecek başka firma bulunamadı.';return;}
       const legalNames={PUSULA:'PUSULA KURUMSAL İŞ ÇÖZ.YAZ.DAN. VE TİC. A.Ş.',KIB:'KENDİNE İYİ BAK TEKNOLOJİ A.Ş.',COMED:'COMED YAZILIM VE DANIŞMANLIK A.Ş.',DIJITAL_GARAJ:'DİJİTAL GARAJ TEKNOLOJİ ÇÖZÜMLERİ A.Ş.',KIB_DIJITAL:'KİB DİJİTAL SAĞLIK TEKNOLOJİLERİ A.Ş.'};
