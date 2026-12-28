@@ -258,7 +258,7 @@
         const center = bounds.left + w / 2;
         const available = side < 0 ? center - area.left - half : area.right - center - half;
         const distance = side * Math.max(0, available - 12);
-        const maxY = Math.max(0, Math.min(h * 2.65, area.bottom - bounds.top - sheet.offsetHeight - h * .1 - 16));
+        const maxY = Math.max(0, Math.min(h * 1.75, area.bottom - bounds.top - sheet.offsetHeight - h * .1 - 16));
         const minY = Math.min(h * .35, maxY);
         const targetY = minY + depth * (maxY - minY);
         const radius = Math.min(w * .34, Math.max(0, available) * .14);
@@ -279,7 +279,7 @@
         stormAnimations.push(sheet.animate(frames, {duration, fill:'both', easing:'linear'}));
       });
     } else {
-      stormAnimations.forEach(animation => { animation.updatePlaybackRate(active ? 1 : -1); animation.play(); });
+      stormAnimations.forEach(animation => { animation.updatePlaybackRate(active ? 1 : -2); animation.play(); });
     }
   }
   bulk.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') { stormHover = true; setStorm(true); } });
