@@ -217,6 +217,21 @@
   const bulk = $('#ag-bulk'), bulkInput = $('#ag-bulk-input'), loose = $('#ag-loose'), looseDialog = $('#ag-loose-dialog');
   // One reversible timeline keeps the pile and every sheet in sync, even on a quick exit.
   const stormSheets = [...bulk.querySelectorAll('.ag-storm-sheet')];
+  // Each mask follows a different visible piece of the original pile photograph.
+  const paperPieces = [
+    ['polygon(43% 18%,61% 5%,70% 17%,67% 19%,52% 21%)','57% 14%'],
+    ['polygon(21% 9%,35% 16%,45% 16%,48% 12%,44% 20%,31% 20%,22% 17%)','35% 16%'],
+    ['polygon(38% 18%,49% 15%,56% 6%,54% 14%,49% 20%,38% 21%)','47% 17%'],
+    ['polygon(22% 19%,42% 20%,58% 19%,70% 17%,75% 20%,59% 22%,38% 23%,22% 21%)','48% 21%'],
+    ['polygon(18% 23%,34% 23%,53% 23%,68% 21%,73% 22%,70% 24%,51% 25%,32% 25%,18% 25%)','46% 24%'],
+    ['polygon(16% 27%,33% 26%,54% 26%,67% 25%,79% 28%,77% 30%,60% 28%,41% 29%,20% 29%)','48% 28%'],
+    ['polygon(17% 30%,32% 29%,49% 30%,69% 30%,80% 32%,82% 34%,64% 32%,41% 32%,19% 32%)','49% 31%'],
+    ['polygon(22% 34%,40% 34%,56% 35%,77% 34%,83% 36%,76% 38%,58% 37%,39% 36%,23% 37%)','52% 36%'],
+    ['polygon(14% 39%,29% 38%,43% 39%,58% 40%,72% 39%,81% 41%,77% 43%,58% 42%,40% 41%,18% 42%)','47% 41%'],
+    ['polygon(29% 36%,44% 38%,58% 38%,72% 37%,76% 39%,67% 41%,53% 39%,44% 41%,30% 39%)','52% 39%'],
+    ['polygon(15% 44%,29% 43%,47% 44%,65% 44%,79% 42%,84% 44%,77% 46%,57% 46%,36% 45%,18% 46%)','49% 45%'],
+    ['polygon(12% 48%,28% 47%,48% 48%,70% 47%,82% 46%,86% 48%,76% 50%,54% 50%,33% 49%,14% 50%)','49% 49%']
+  ];
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let stormAnimations = [], stormActive = false, stormHover = false, stormDrag = false;
   function setStorm(active) {
@@ -226,6 +241,8 @@
     if (!stormAnimations.length && active) {
       const w = bulk.clientWidth, h = bulk.clientHeight, duration = 4800;
       const pile = bulk.querySelector('.ag-paper-art i');
+      const pileImage = getComputedStyle(pile).backgroundImage;
+      const bounds = bulk.getBoundingClientRect();
       const full = 'polygon(0 0,100% 0,100% 100%,0 100%)';
       const thinned = 'polygon(0 29%,100% 29%,100% 100%,0 100%)';
       stormAnimations.push(pile.animate([
@@ -237,8 +254,12 @@
       };
       stormSheets.forEach((sheet, i) => {
         const direction = i % 2 ? 1 : -1;
-        const distance = direction * w * (.30 + (i % 4) * .085);
-        const radius = w * (.12 + (i % 3) * .045);
+        const available = direction < 0 ? bounds.left + w / 2 : window.innerWidth - bounds.right + w / 2;
+        const distance = direction * Math.max(w * .45, (available - 55) * (.28 + (i % 6) * .13));
+        const radius = Math.min(w * (.40 + (i % 3) * .12), available * .30);
+        sheet.style.backgroundImage = pileImage;
+        sheet.style.clipPath = paperPieces[i][0];
+        sheet.style.transformOrigin = paperPieces[i][1];
         const delay = i * .024;
         const frames = [];
         for (let step = 0; step <= 32; step++) {
@@ -246,7 +267,7 @@
           const envelope = Math.sin(Math.PI * p);
           const phase = p * Math.PI * (4 + (i % 2) * 2);
           const x = distance * p + direction * radius * Math.sin(phase) * envelope;
-          const y = h * (.76 * p - .30 * Math.sin(Math.PI * p)) + h * .07 * Math.cos(phase) * envelope;
+          const y = h * ((.72 + (i % 4) * .07) * p - .45 * Math.sin(Math.PI * p)) + h * .20 * Math.cos(phase) * envelope;
           const turn = direction * (p * (530 + (i % 3) * 90) + 25 * Math.sin(phase));
           frames.push({offset:t, opacity:p === 0 ? 0 : Math.min(1, p * 18),
             transform:`translate(${x}px,${y}px) rotate(${turn}deg) rotateX(${50 * Math.sin(phase)}deg) rotateY(${35 * Math.cos(phase) * envelope}deg)`});
