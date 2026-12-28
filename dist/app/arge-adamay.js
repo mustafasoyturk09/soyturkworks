@@ -187,6 +187,35 @@
     for (const row of rows) for (const {col} of columns) changes.get(address(row,col)).borderKind = row===rows[0] ? 'top' : row===rows[rows.length-1] ? 'bottom' : 'middle';
     return {sheetName:name,changes,incentive,warnings,header,commentRange:{firstRow:header+1,lastRow:summary-1,firstCol:c,lastCol:c+2+columns.length}};
   }
+  function extractDeclarationCount(items, year, month) {
+    const list=items.filter(item=>item && Array.isArray(item.transform) && String(item.str || '').trim());
+    const text=item=>normalize(item.str);
+    const xy=item=>item.transform;
+    const yearItems=list.filter(item=>text(item)===String(year));
+    if (!yearItems.some(y=>list.some(m=>text(m)===normalize(months[month-1]) && Math.abs(xy(m)[4]-xy(y)[4])<20 && Math.abs(xy(m)[5]-xy(y)[5])<30))) throw Error('MuhSGK beyanname dönemi seçilen ay ve yılla eşleşmiyor.');
+    const headers=list.filter(item=>text(item)==='TOPLAM' && list.some(other=>text(other)==='ÇALIŞAN' && Math.abs(xy(other)[4]-xy(item)[4])<12 && xy(item)[5]-xy(other)[5]>0 && xy(item)[5]-xy(other)[5]<15) && list.some(other=>text(other)==='SAYISI' && Math.abs(xy(other)[4]-xy(item)[4])<12 && xy(item)[5]-xy(other)[5]>10 && xy(item)[5]-xy(other)[5]<30));
+    const rows=list.filter(item=>/^1\.\s*AY\s*-\s*DİĞER/.test(text(item)));
+    const values=[];
+    for (const header of headers) for (const row of rows) {
+      if(xy(row)[5]>=xy(header)[5] || xy(header)[5]-xy(row)[5]>100) continue;
+      const center=xy(header)[4]+(header.width||0)/2;
+      for (const item of list) if(/^\d+$/.test(text(item)) && Math.abs(xy(item)[5]-xy(row)[5])<12 && Math.abs(xy(item)[4]+(item.width||0)/2-center)<18) values.push(Number(item.str));
+    }
+    if(values.length!==1 || !Number.isSafeInteger(values[0])) throw Error('MuhSGK toplam çalışan sayısı güvenle okunamadı.');
+    return values[0];
+  }
+  function planEmployeeCount(book, plan, year, month, count, XLSX) {
+    if(!Number.isSafeInteger(count) || count<0) throw Error('Çalışan sayısı geçersiz.');
+    const sheet=book.Sheets[plan.sheetName], range=XLSX.utils.decode_range(sheet['!ref'] || 'A1:A1'), matches=[];
+    for(let r=1;r<=range.e.r;r++) for(let c=0;c<=range.e.c;c++) {
+      const address=XLSX.utils.encode_cell({r,c}), label=normalize(sheet[address]?.v);
+      if(label!=='TOPLAM KİŞİ SAYISI') continue;
+      const previous=normalize(sheet[XLSX.utils.encode_cell({r:r-1,c})]?.v);
+      if(previous.includes(normalize(months[month-1])+' '+year)) matches.push(XLSX.utils.encode_cell({r,c:c+1}));
+    }
+    if(matches.length!==1 || plan.changes.has(matches[0])) throw Error('Seçilen ayın toplam kişi sayısı hücresi tek olarak bulunamadı.');
+    plan.changes.set(matches[0],{value:count});
+  }
   async function writeDistribution(blob, plan, JSZip, Parser, Serializer) {
     const zip=await JSZip.loadAsync(await blob.arrayBuffer());
     const parse=text=>new Parser().parseFromString(text,'application/xml');
@@ -367,5 +396,5 @@
     sheet.views = [{state:'frozen',ySplit:2}];
     return wb.xlsx.writeBuffer();
   }
-  global.SWArgeAdamAy = {extract, make, extractServicePeople, matchPeople, planDistribution, writeDistribution};
+  global.SWArgeAdamAy = {extract, make, extractServicePeople, matchPeople, planDistribution, writeDistribution, extractDeclarationCount, planEmployeeCount};
 })(typeof window === 'undefined' ? globalThis : window);

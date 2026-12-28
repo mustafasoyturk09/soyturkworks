@@ -367,3 +367,19 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 #page-arge .ag-months button[aria-pressed="true"]:hover {animation:ag-month-glow 1.8s ease-in-out infinite alternate,ag-month-shake .55s ease-in-out infinite}
 @keyframes ag-month-shake {0%,80%,100% {transform:translateX(0)} 84%,92% {transform:translateX(-1px)} 88%,96% {transform:translateX(1px)}}
 @media (prefers-reduced-motion:reduce) {#page-arge .ag-months button:hover,#page-arge .ag-months button[aria-pressed="true"]:hover {animation:none}}
+
+/* Toplu belge alanı ve dönemle ilişkili diğer dosyalar. */
+#page-arge .ag-bulk {display:flex;align-items:center;justify-content:center;gap:32px;min-height:150px;margin-bottom:20px;padding:22px;border:1px dashed #6889b7;border-radius:16px;background:radial-gradient(ellipse at 35% 50%,#28527a66,transparent 60%),#101f33;transition:border-color .2s,box-shadow .2s,background .2s}
+#page-arge .ag-bulk.ag-bulk-over {border-color:#55d9d0;box-shadow:0 0 25px #40c9da55,inset 0 0 30px #40c9da16;background-color:#152e45}
+#page-arge .ag-paper-art {position:relative;flex:0 0 105px;height:100px}
+#page-arge .ag-paper-art i {position:absolute;width:68px;height:86px;left:18px;top:7px;border:1px solid #bdd0e0;border-radius:5px;background:repeating-linear-gradient(to bottom,#eef5fa 0 11px,#c9d9e8 12px,#eef5fa 13px);box-shadow:0 7px 16px #0006;transform:rotate(-16deg)}
+#page-arge .ag-paper-art i:nth-child(2) {transform:rotate(12deg);background-color:#dce8f4}
+#page-arge .ag-paper-art i:nth-child(3) {transform:rotate(-3deg)}
+#page-arge .ag-paper-art span {position:absolute;right:0;bottom:0;display:grid;place-items:center;width:31px;height:31px;border-radius:50%;background:#1b9a9e;color:white;font-size:24px;box-shadow:0 0 16px #49dcdb99}
+#page-arge .ag-bulk-copy h2 {margin:0;color:#e6efff;font-size:19px}#page-arge .ag-bulk-copy p {margin:7px 0 13px;color:#a9bdd5}
+#page-arge .ag-bulk-button {display:inline-block;cursor:pointer;padding:8px 15px;border:1px solid #5b9ed1;border-radius:8px;background:#204369;color:#fff;font-weight:600}
+#page-arge .ag-loose {margin:0 0 20px}#page-arge .ag-loose[hidden] {display:none}#page-arge .ag-loose h3 {font-size:14px;color:#c4d5e9;margin:0 0 12px}
+#page-arge .ag-loose-list {display:flex;flex-wrap:wrap;gap:12px;padding:4px}
+#page-arge .ag-loose-paper {display:flex;flex-direction:column;gap:9px;width:185px;min-height:112px;padding:12px;border:1px solid #cfdeeb;border-radius:5px;background:linear-gradient(135deg,#f9fcff,#dce8f1);color:#172f4d;box-shadow:3px 4px 0 #a0b5c6,6px 8px 14px #0006;transform:rotate(-1deg)}
+#page-arge .ag-loose-paper:nth-child(even) {transform:rotate(1deg)}#page-arge .ag-loose-paper span {color:#6a4f91;font-size:10px;font-weight:800}#page-arge .ag-loose-paper strong {font-size:12px;overflow-wrap:anywhere;flex:1}#page-arge .ag-loose-paper div {display:flex;gap:7px}#page-arge .ag-loose-paper button {border:1px solid #aabed1;border-radius:5px;background:#edf4fa;color:#263f5d;padding:4px 8px;cursor:pointer}
+@media(max-width:600px) {#page-arge .ag-bulk {gap:15px;padding:18px 12px}#page-arge .ag-paper-art {flex-basis:75px;transform:scale(.8)}#page-arge .ag-bulk-copy h2 {font-size:16px}#page-arge .ag-loose-paper {width:calc(50% - 8px);min-width:0}}

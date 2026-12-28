@@ -107,3 +107,16 @@ test('personel sayısına göre toplam taşınır, renkler kişiye ve tutara ba�
   assert.equal(s.getCell('D4').border.top.style,'thin');assert.equal(s.getCell('D4').border.bottom.style,'thin');assert.equal(s.getCell('D4').border.left.style,'thick');assert.equal(s.getCell('D4').border.right.style,'thick');
   assert.equal(s.getCell('D3').border.top.style,'thick');assert.equal(s.getCell('D6').border.bottom.style,'thick');
 });
+
+test('MuhSGK çalışan sayısı doğru sütundan okunur ve seçilen ayın hücresine yazılır', () => {
+  const item=(str,x,y,width=20)=>({str,transform:[1,0,0,1,x,y],width});
+  const items=[item('2026',465,844),item('Ekim',465,830),item('Toplam',105,213,30),item('Çalışan',104,203,31),item('Sayısı',107,193,25),item('1. Ay - Diğer',32,171,50),item('41',115,167,10),item('0',165,167,5),item('72',215,167,10)];
+  const count=SWArgeAdamAy.extractDeclarationCount(items,2026,10);
+  assert.equal(count,41);
+  assert.throws(()=>SWArgeAdamAy.extractDeclarationCount(items,2026,11),/dönemi/);
+  const sheet=XLSX.utils.aoa_to_sheet([['EKİM 2026 DÖNEMİ A.Ş.'],['TOPLAM KİŞİ SAYISI',12],['KASIM 2026 DÖNEMİ A.Ş.'],['TOPLAM KİŞİ SAYISI',14]]);
+  const plan={sheetName:'Dağılım',changes:new Map()};
+  SWArgeAdamAy.planEmployeeCount({Sheets:{'Dağılım':sheet}},plan,2026,10,count,XLSX);
+  assert.equal(plan.changes.get('B2').value,41);
+  assert.equal(plan.changes.has('B4'),false);
+});
