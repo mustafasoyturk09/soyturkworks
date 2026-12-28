@@ -239,9 +239,9 @@
       const area = bulk.closest('.ag-upload').getBoundingClientRect();
       // Irregular landing positions: some nearby, others further away and lower down.
       const landings = [
-        [-.76,.28,-29,1], [.43,.53,22,0], [-.31,.75,68,0], [.88,.19,-19,1],
-        [-.64,.57,41,1], [.20,.32,-56,0], [-.93,.83,14,1], [.71,.69,57,0],
-        [-.14,.47,-12,1], [.37,.91,32,0], [-.51,.96,-35,0], [.85,.89,-67,1]
+        [-.78,.24,-24,1], [.43,.67,102,0], [-.35,.86,157,0], [.91,.11,-42,1],
+        [-.60,.57,74,1], [.20,.30,-61,0], [-.94,.92,168,1], [.72,.49,48,0],
+        [-.18,.43,-108,1], [.38,.97,24,0], [-.51,.09,-151,0], [.91,.79,-76,1]
       ];
       // Clip to the edge of each page; the surrounding image is never shown.
       const outlines = [
@@ -258,8 +258,9 @@
         const center = bounds.left + w / 2;
         const available = side < 0 ? center - area.left - half : area.right - center - half;
         const distance = side * Math.max(0, available - 12);
-        const maxY = Math.max(h * .35, area.bottom - bounds.top - sheet.offsetHeight - 16);
-        const targetY = Math.min(maxY, h * (.52 + depth * 1.9));
+        const maxY = Math.max(0, Math.min(h * 2.65, area.bottom - bounds.top - sheet.offsetHeight - h * .1 - 16));
+        const minY = Math.min(h * .35, maxY);
+        const targetY = minY + depth * (maxY - minY);
         const radius = Math.min(w * .34, Math.max(0, available) * .14);
         sheet.style.backgroundPosition = `${(i % 3) * 50}% ${Math.floor((i % 6) / 3) * 100}%`;
         sheet.style.clipPath = outlines[i % 6];
