@@ -719,10 +719,10 @@
       if (current !== generation) return;
       renderPreviews(records); renderLoose(records); archived.sort((a,b) => b.month-a.month || b.created-a.created);
       $('#ag-count').textContent = `${archived.length} dosya`;
-      if (!archived.length) { const empty = document.createElement('div'); empty.className = 'ag-empty'; empty.textContent = 'Bu yıl için henüz belge yüklenmedi.'; list.append(empty); return; }
       if (openArchiveMonth === null) {
         const folders = document.createElement('div'); folders.className = 'ag-folders';
-        [...new Set(archived.map(item => item.month))].sort((a,b) => a-b).forEach(value => {
+        months.forEach((_, index) => {
+          const value = index + 1;
           const folder = document.createElement('button'); folder.type = 'button'; folder.className = 'ag-folder';
           folder.setAttribute('aria-label', `${months[value-1]} ${archiveSelectedYear} klasörünü aç`);
           folder.title = 'Klasörü aç';
