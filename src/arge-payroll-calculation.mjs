@@ -1,0 +1,129 @@
+// Tüm para değerleri kuruş cinsinden tam sayıdır; belge okuma ve eşleştirme ayrı yapılır.
+export function calculatePayrollVoucher(input) {
+  const fail = message => { throw new Error(message); };
+  const money = (value, name) => {
+    if (!Number.isSafeInteger(value) || value < 0) fail(`${name} geçerli bir kuruş tutarı olmalı.`);
+    return value;
+  };
+  const add = (values, name) => {
+    const result = values.reduce((sum, value) => sum + money(value, name), 0);
+    if (!Number.isSafeInteger(result)) fail(`${name} toplamı çok büyük.`);
+    return result;
+  };
+  if (!Number.isInteger(input?.year) || input.year < 2000 || input.year > 2100 || !Number.isInteger(input.month) || input.month < 1 || input.month > 12) fail('Geçerli bir dönem seçilmeli.');
+  if (!Array.isArray(input.projects) || !input.projects.length) fail('Proje dağılımları bulunamadı.');
+  if (!Array.isArray(input.personnel) || !input.personnel.length) fail('Personel listesi bulunamadı.');
+  const rows = [], codes = new Set(), projectCodes = new Set();
+  const row = (code, side, amount, description) => rows.push({ code, side, amount: money(amount, code), description });
+  for (const person of input.personnel) {
+    const name = String(person.name || '').trim(), code = String(person.code || '').trim();
+    if (!name || !/^335(?:\.\d+)+$/.test(code)) fail('Her personel için ad ve geçerli 335 hesap kodu gerekli.');
+    if (codes.has(code)) fail('Bir 335 hesap kodu birden fazla personele atanamaz.');
+    codes.add(code); row(code, 'credit', person.net, name);
+  }
+  for (const project of input.projects) {
+    const code = String(project.code || '').trim();
+    if (!/^750\.\d+$/.test(code) || projectCodes.has(code)) fail('Proje hesap kodları geçerli ve benzersiz olmalı.');
+    projectCodes.add(code);
+    row(`${code}.001`, 'debit', project.wages, 'Proje ücretleri');
+    row(`${code}.004`, 'debit', project.employerPremium, 'İşveren payı');
+    row(`${code}.010`, 'credit', project.incentive, '5746 SGK teşviki');
+  }
+  const remainingWages = money(input.totalWages, 'Ödemeler toplamı') - add(input.projects.map(p => p.wages), 'Proje ücretleri');
+  const remainingPremium = money(input.totalEmployerPremium, 'SGK işveren primi') - add(input.projects.map(p => p.employerPremium), 'Proje işveren payı');
+  const incomeTax = money(input.incomeTax, 'Gelir vergisi') - money(input.researchIncomeTax, 'Ar-Ge gelir vergisi');
+  if (remainingWages < 0 || remainingPremium < 0 || incomeTax < 0) fail('Dağıtılan tutarlar kaynak toplamını aşıyor.');
+  const incentive5510 = add([input.sgk5510.incentive5510, input.sgk5746.incentive5510], '5510 teşviki');
+  row('361.01.001', 'debit', incentive5510, '5510 teşviki');
+  row('361.01.001', 'debit', input.sgk5746.incentive5746, '5746 teşviki');
+  row('770.02.001', 'debit', remainingWages, 'Genel yönetim ücretleri');
+  row('770.02.003', 'debit', remainingPremium, 'Genel yönetim işveren primi');
+  row('360.02.001', 'credit', incomeTax, 'Gelir vergisi');
+  row('360.02.002', 'credit', input.stampTax, 'Damga vergisi');
+  row('361.01.001', 'credit', add([input.sgk5510.premium, input.sgk5746.premium], 'SGK primi'), 'Ödenecek SGK primleri');
+  row('361.01.002', 'credit', add([input.sgk5510.unemployment, input.sgk5746.unemployment], 'İşsizlik primi'), 'İşsizlik primi');
+  row('361.01.003', 'credit', input.sgdpPremium, 'SGDP primi');
+  row('369.01.001', 'credit', input.pensionDeduction, 'BES kesintisi');
+  row('602.01.001', 'credit', incentive5510, '5510 teşviki');
+  // Kaynağı henüz tanımlanmamış satırlar ve fiş dengesi tamamlanmadan kesin fiş üretilmez.
+  return { year: input.year, month: input.month, rows, complete: false };
+}
+
+const months = ['OCAK','ŞUBAT','MART','NİSAN','MAYIS','HAZİRAN','TEMMUZ','AĞUSTOS','EYLÜL','EKİM','KASIM','ARALIK'];
+const key = value => String(value ?? '').trim().toLocaleUpperCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]/g,'');
+const cents = (value, label) => {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw Error(`${label} tutarı okunamadı.`);
+  const n = Math.round((value + Number.EPSILON) * 100);
+  if (!Number.isSafeInteger(n)) throw Error(`${label} tutarı çok büyük.`);
+  return n;
+};
+export function readPayroll(book, year, month, XLSX) {
+  const needed = ['ADI','SOYADI','ODEMELERTOPLAMI','SGKISVERENPRIMI','GELIRVERGISIODENECEK','DAMGAVERGISI','BESKESINTITUTARI','NETODEME','ARGEGELIRVERGISI','DONEMAYI','DONEMYILI'];
+  const found=[];
+  for (const name of book.SheetNames) {
+    const sheet=book.Sheets[name], range=XLSX.utils.decode_range(sheet['!ref'] || 'A1:A1');
+    for(let r=range.s.r;r<=Math.min(range.e.r,30);r++) {
+      const cols={}; for(let c=range.s.c;c<=range.e.c;c++) {const k=key(sheet[XLSX.utils.encode_cell({r,c})]?.v);if(needed.includes(k)){if(k in cols) throw Error('Tahakkuk listesinde tekrarlanan sütun var.');cols[k]=c;}}
+      if(needed.every(k=>k in cols)) found.push({sheet,range,r,cols});
+    }
+  }
+  if(found.length!==1) throw Error('Personel tahakkuk listesinin sütunları tek olarak bulunamadı.');
+  const {sheet,range,r,cols}=found[0], people=[], names=new Set();
+  const totals={totalWages:0,totalEmployerPremium:0,incomeTax:0,stampTax:0,pensionDeduction:0,researchIncomeTax:0};
+  const fields={totalWages:'ODEMELERTOPLAMI',totalEmployerPremium:'SGKISVERENPRIMI',incomeTax:'GELIRVERGISIODENECEK',stampTax:'DAMGAVERGISI',pensionDeduction:'BESKESINTITUTARI',researchIncomeTax:'ARGEGELIRVERGISI'};
+  for(let row=r+1;row<=range.e.r;row++) {
+    const get=k=>sheet[XLSX.utils.encode_cell({r:row,c:cols[k]})]?.v;
+    const first=String(get('ADI')??'').trim(),last=String(get('SOYADI')??'').trim();
+    if(!first&&!last) continue;
+    if(!first||!last) throw Error('Tahakkuk listesinde eksik personel adı var.');
+    const id=key(first+' '+last);if(names.has(id)) throw Error('Tahakkuk listesinde aynı adlı personel birden fazla kez var.');names.add(id);
+    const period=key(get('DONEMAYI'));if(Number(get('DONEMYILI'))!==year || (period!==key(months[month-1]) && Number(period)!==month)) throw Error('Personel tahakkuk listesindeki dönem seçilen dönemle uyuşmuyor.');
+    people.push({name:first+' '+last,net:cents(get('NETODEME'),'Net ödeme')});
+    for(const [field,col] of Object.entries(fields)) totals[field]+=cents(get(col),col);
+  }
+  if(!people.length) throw Error('Tahakkuk listesinde personel bulunamadı.');
+  return {...totals,personnel:people};
+}
+export function readProjects(book,year,month,XLSX) {
+  const matches=[];const wanted=key(months[month-1]+year);
+  for(const name of book.SheetNames){const sheet=book.Sheets[name],range=XLSX.utils.decode_range(sheet['!ref']||'A1:A1');
+    for(let r=range.s.r;r<=Math.min(range.e.r,100);r++)for(let c=range.s.c;c<=range.e.c;c++){
+      const value=key(sheet[XLSX.utils.encode_cell({r,c})]?.v);if(value.startsWith(wanted+'DONEMI') && key(sheet[XLSX.utils.encode_cell({r:r+1,c})]?.v)==='ADI' && key(sheet[XLSX.utils.encode_cell({r:r+1,c:c+1})]?.v)==='SOYADI')matches.push({sheet,range,r,c});
+    }}
+  if(matches.length!==1) throw Error('Dağılım dosyasında seçilen dönem tek olarak bulunamadı.');
+  const {sheet,range,r,c}=matches[0];const get=(row,col)=>sheet[XLSX.utils.encode_cell({r:row,c:col})]?.v;
+  let end=c+1;while(end<=range.e.c&&!key(get(r,end)).includes('DONEMI'))end++;
+  const cols=[];for(let col=c;col<end;col++){const code=String(get(r,col)??'').trim();if(/^750\.\d+$/.test(code))cols.push({col,code});}
+  if(!cols.length||new Set(cols.map(x=>x.code)).size!==cols.length)throw Error('Proje hesap başlıkları bulunamadı veya tekrarlanıyor.');
+  const rowFor=label=>{const rows=[];for(let row=r+1;row<=range.e.r;row++)for(let col=c;col<end;col++)if(key(get(row,col))===label)rows.push(row);if(rows.length!==1)throw Error('Dağılım satırı tek olarak bulunamadı: '+label);return rows[0];};
+  const wage=rowFor('TOPLAM'),premium=rowFor('5746SGKISVERENPAYI'),incentive=rowFor('7505746SGKTESVIKIH S'.replace(/ /g,''));
+  return cols.map(({col,code})=>({code,wages:cents(get(wage,col),code),employerPremium:cents(get(premium,col),code),incentive:cents(get(incentive,col),code)}));
+}
+export function readSgk(pages,kind) {
+  const norm=s=>key(s);const values=(pattern,required=true)=>{const result=[];
+    for(const items of pages)for(const item of items){if(!pattern.test(norm(item.str)))continue;const same=items.filter(x=>Array.isArray(x.transform)&&x.transform[4]>item.transform[4]&&Math.abs(x.transform[5]-item.transform[5])<3&&/^\d{1,3}(?:\.\d{3})*,\d{2}$|^\d+,\d{2}$/.test(String(x.str||'').trim()));if(same.length===1)result.push(Number(same[0].str.replace(/\./g,'').replace(',','.')));}
+    if(!required&&!result.length)return 0;if(result.length!==1)throw Error('SGK belgesindeki tutar tek olarak okunamadı.');return cents(result[0],'SGK');};
+  const text=pages.flat().map(x=>norm(x.str)).join(' ');
+  if(kind==='5510' && /0?5746SAYILIKANUNDANDOGANPRIMINDIRIMI/.test(text)) throw Error('5510 yerine 5746 tahakkuk fişi seçilmiş.');
+  if(kind==='sgdp' && /0?(5510|5746)SAYILIKANUNDANDOGANPRIMINDIRIMI/.test(text)) throw Error('SGDP yerine başka bir SGK tahakkuk fişi seçilmiş.');
+  const premium=values(/^TOPLAMPRIM$/),unemployment=values(/^ISSIZLIKTUTARI$/);
+  const incentive5510=kind==='sgdp'?0:values(/^0?5510SAYILIKANUNDANDOGANPRIMINDIRIMI/);
+  const incentive5746=kind==='5746'?values(/^0?5746SAYILIKANUNDANDOGANPRIMINDIRIMI/):0;
+  return {premium,unemployment,incentive5510,incentive5746};
+}
+
+// Bu çıktı yalnızca inceleme taslağıdır; kaynağı belirlenmeyen .009 satırları eklenmez.
+export function createPayrollDraftXml(result) {
+  if(!result || !Number.isInteger(result.year) || !Number.isInteger(result.month) || result.month<1 || result.month>12 || !Array.isArray(result.rows)) throw Error('Geçerli fiş taslağı gerekli.');
+  const escape=value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+  const tag=(name,value)=>`<${name}>${escape(value)}</${name}>`;
+  const date=`${String(new Date(Date.UTC(result.year,result.month,0)).getUTCDate()).padStart(2,'0')}.${String(result.month).padStart(2,'0')}.${result.year}`;
+  const amount=value=>{if(!Number.isSafeInteger(value)||value<0)throw Error('Fişte geçersiz tutar var.');return (value/100).toFixed(2);};
+  let debit=0,credit=0;
+  const rows=result.rows.map((row,index)=>{
+    if(!/^\d{3}(?:\.\d+)+$/.test(row.code)||!['debit','credit'].includes(row.side))throw Error('Fişte geçersiz hesap satırı var.');
+    if(row.side==='debit')debit+=row.amount;else credit+=row.amount;
+    return '<TRANSACTION>'+tag('GL_CODE',row.code)+tag('PARENT_GLCODE',row.code.split('.')[0])+tag(row.side==='debit'?'DEBIT':'CREDIT',amount(row.amount))+tag('LINENO',index+1)+tag('DESCRIPTION',row.description)+tag('TC_XRATE',1)+tag('TC_AMOUNT',amount(row.amount))+tag('QUANTITY',0)+tag('MONTH',result.month)+tag('YEAR',result.year)+tag('DOC_DATE',date)+'</TRANSACTION>';
+  }).join('');
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<GL_VOUCHERS><GL_VOUCHER>'+tag('TYPE',4)+tag('DATE',date)+tag('NOTES1',`${result.month}/${result.year} Ücret Tahakkuku Taslağı`)+tag('TOTAL_DEBIT',amount(debit))+tag('TOTAL_CREDIT',amount(credit))+'<TRANSACTIONS>'+rows+'</TRANSACTIONS>'+tag('DOC_DATE',date)+'</GL_VOUCHER></GL_VOUCHERS>';
+}
