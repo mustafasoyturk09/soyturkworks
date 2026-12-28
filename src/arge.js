@@ -13,7 +13,7 @@
   root.innerHTML = `<div class="ag-shell">
     <header class="ag-hero"><div><h1>Ar-Ge Dağılımları</h1></div></header>
     <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><h2 id="ag-period-title">Çalışma dönemini seç</h2></div><div class="ag-selects"><label><input id="ag-year" aria-label="Yıl" type="number" min="2000" max="2100" inputmode="numeric"></label><input id="ag-month" type="hidden" value=""><button type="button" class="ag-clear ef-trash" id="ag-clear" aria-label="Çalışma ekranını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Temizle</span></button></div><div class="ag-months" role="group" aria-label="Çalışılacak ay"></div></section>
-    <section class="ag-upload" aria-label="Dönem belgeleri"><button class="ag-bulk" id="ag-bulk" type="button" aria-label="Dönem belgelerini aç veya dosyaları buraya bırak"><span class="ag-paper-art" aria-hidden="true"><i></i>${Array.from({length:12}, (_, i) => `<b class="ag-storm-sheet ag-storm-sheet-${i % 4}"></b>`).join('')}</span></button><dialog class="ag-loose-dialog" id="ag-loose-dialog" aria-labelledby="ag-loose-title"><div class="ag-dialog-head"><h2 id="ag-loose-title">Dönem belgeleri</h2><div class="ag-dialog-actions"><label class="ag-bulk-button">Dosya ekle<input id="ag-bulk-input" type="file" multiple hidden></label><button type="button" id="ag-loose-close" aria-label="Kapat">×</button></div></div><div id="ag-loose" class="ag-loose"></div></dialog><div class="ag-grid" id="ag-grid"></div></section>
+    <section class="ag-upload" aria-label="Dönem belgeleri"><button class="ag-bulk" id="ag-bulk" type="button" aria-label="Dönem belgelerini aç veya dosyaları buraya bırak"><span class="ag-paper-art" aria-hidden="true"><i></i>${Array.from({length:12}, (_, i) => `<b class="ag-storm-sheet ag-storm-sheet-${i % 4}"></b>`).join('')}</span></button><dialog class="ag-loose-dialog" id="ag-loose-dialog" aria-labelledby="ag-loose-title"><div class="ag-dialog-head"><h2 id="ag-loose-title">Dönem belgeleri</h2><div class="ag-dialog-actions"><label class="ag-bulk-button">Dosya ekle<input id="ag-bulk-input" type="file" multiple hidden></label><button type="button" id="ag-loose-close" aria-label="Kapat">×</button></div></div><div id="ag-loose" class="ag-loose"></div><div class="ag-dialog-footer"><button type="button" id="ag-loose-cancel">Vazgeç</button></div></dialog><div class="ag-grid" id="ag-grid"></div></section>
     </div>
     <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div class="ag-archive-heading"><h2 id="ag-archive-title">Yıllık Belge Arşivi</h2><span class="ag-count" id="ag-count"></span></div><div class="ag-archive-tools"><label class="ag-year-select"><select id="ag-archive-year" aria-label="Arşiv yılı"></select></label><button type="button" class="ag-clear ef-trash" id="ag-archive-clear" aria-label="Tüm arşivi temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Tümünü temizle</span></button></div></div><div id="ag-list"></div></section>
     <div class="ag-status" id="ag-status" role="status" aria-live="polite" hidden></div>
@@ -284,8 +284,13 @@
   }
   bulk.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') { stormHover = true; setStorm(true); } });
   bulk.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') { stormHover = false; setStorm(stormDrag); } });
-  bulk.addEventListener('click', () => { if (!looseDialog.open) looseDialog.showModal(); });
+  function openLoose() { if (!looseDialog.open) looseDialog.showModal(); }
+  let bulkPointerType = '';
+  bulk.addEventListener('pointerdown', event => { bulkPointerType = event.pointerType; });
+  bulk.addEventListener('dblclick', openLoose);
+  bulk.addEventListener('click', event => { if (event.detail === 0 || bulkPointerType === 'touch' || bulkPointerType === 'pen') openLoose(); });
   $('#ag-loose-close').addEventListener('click', () => looseDialog.close());
+  $('#ag-loose-cancel').addEventListener('click', () => looseDialog.close());
   looseDialog.addEventListener('click', event => { if (event.target === looseDialog) looseDialog.close(); });
   const normalized = value => String(value || '').toLocaleUpperCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/İ/g,'I');
   async function classifyFile(file) {
@@ -343,8 +348,8 @@
       const section=document.createElement('section');section.className='ag-loose-group';
       const heading=document.createElement('h3');heading.textContent=title;section.append(heading);
       const list=document.createElement('div');list.className='ag-loose-list';
-      files.forEach(item=>{
-        const card=document.createElement('div');card.className='ag-loose-paper';
+      files.forEach((item,index)=>{
+        const card=document.createElement('div');card.className='ag-loose-paper';card.style.setProperty('--ag-order', String(Math.min(index, 8)));
         const kind=document.createElement('span');kind.className='ag-loose-kind '+(title==='Excel'?'is-excel':title==='PDF'?'is-pdf':'is-other');kind.textContent=title==='Excel'?'X':title==='PDF'?'PDF':'•';kind.setAttribute('aria-hidden','true');
         const name=document.createElement('strong');name.textContent=item.name;name.title=item.name;
         const actions=document.createElement('div');actions.className='ag-loose-actions';
@@ -383,6 +388,27 @@
     if(found.length!==1) throw Error('5746 teşvik tutarı tahakkuk fişinde tek olarak bulunamadı.');
     return found[0];
   }
+  async function prepareCountOnly(db, current, distribution, declaration, selectedYear, selectedMonth, generation) {
+    const signature='arge-count-1|'+distribution.id+'|'+declaration.id;
+    if(current.some(item=>item.derivedFrom===signature)) return;
+    if(/\.xls$/i.test(distribution.name)) throw Error('Dağılım dosyasını .xlsx veya .xlsm olarak yükle.');
+    const getFile=item=>new Promise((resolve,reject)=>{const req=db.transaction('files').objectStore('files').get(item.id);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+    const [source,decl]=await Promise.all([getFile(distribution),getFile(declaration)]);
+    if(!source?.blob || !decl?.blob) throw Error('Dağılım veya MuhSGK dosyası bulunamadı.');
+    if(!window.pdfjsLib) await import('./pdf-loader.mjs');
+    const pdf=await window.pdfjsLib.getDocument({data:await decl.blob.arrayBuffer(),isEvalSupported:false}).promise;
+    let count;
+    try { count=window.SWArgeAdamAy.extractDeclarationCount((await (await pdf.getPage(1)).getTextContent()).items,selectedYear,selectedMonth); }
+    finally { await pdf.destroy(); }
+    const book=window.XLSX.read(await source.blob.arrayBuffer(),{type:'array',cellStyles:true,cellFormula:true});
+    const plan=window.SWArgeAdamAy.planCountAndBorders(book,selectedYear,selectedMonth,count,window.XLSX);
+    const output=await window.SWArgeAdamAy.writeDistribution(source.blob,plan,window.JSZip,DOMParser,XMLSerializer);
+    if(generation!==clearGeneration || selectedYear!==validYear() || selectedMonth!==Number(month.value) || autoPending) return;
+    const id=crypto.randomUUID(), extension=/\.xlsm$/i.test(distribution.name)?'xlsm':'xlsx';
+    const name=`${distribution.name.replace(/\.[^.]+$/,'')} - ${months[selectedMonth-1]} ${selectedYear} kişi sayısı.${extension}`;
+    await new Promise((resolve,reject)=>{const tx=db.transaction(['files','metadata'],'readwrite');tx.objectStore('metadata').add({id,year:selectedYear,month:selectedMonth,type:'dagilim',name,size:output.size,created:Date.now(),derivedFrom:signature});tx.objectStore('files').add({id,blob:output});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
+    activePreviews.add(id);await refresh();
+  }
   async function processDistribution() {
     if (bulkInProgress) return;
     const selectedYear=validYear(), selectedMonth=Number(month.value), generation=clearGeneration;
@@ -392,8 +418,13 @@
       const records=await new Promise((resolve,reject)=>{const req=db.transaction('metadata').objectStore('metadata').index('year').getAll(selectedYear);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
       const current=records.filter(item=>item.month===selectedMonth && activePreviews.has(item.id)).sort((a,b)=>b.created-a.created);
       const input=['dagilim','adamay','5746','tahakkuk','sgdp'].map(type=>current.find(item=>item.type===type && !item.derivedFrom));
-      if(input.some(item=>!item)) { const names=['Dağılım Excel’i','Adam/Ay','5746 hizmet listesi','5746 tahakkuk fişi','SGDP hizmet listesi']; say('Otomatik işlem için beklenen belgeler: '+names.filter((name,index)=>!input[index]).join(', ')+'.'); return; }
       const declaration=current.find(item=>item.type==='muhsgk');
+      if(input.some(item=>!item)) {
+        const names=['Dağılım Excel’i','Adam/Ay','5746 hizmet listesi','5746 tahakkuk fişi','SGDP hizmet listesi'];
+        if(input[0] && declaration) await prepareCountOnly(db,current,input[0],declaration,selectedYear,selectedMonth,generation);
+        if(generation===clearGeneration && selectedYear===validYear() && selectedMonth===Number(month.value)) say('Tam dağılım için beklenen belgeler: '+names.filter((name,index)=>!input[index]).join(', ')+'.',true);
+        return;
+      }
       const signature='arge-228|'+input.map(item=>item.id).join('|')+'|'+(declaration?.id || '');
       if(current.some(item=>item.derivedFrom===signature)) return;
       say('Dönem belgeleri karşılaştırılıyor ve dağılım hazırlanıyor…');

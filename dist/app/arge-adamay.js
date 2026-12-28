@@ -216,6 +216,32 @@
     if(matches.length!==1 || plan.changes.has(matches[0])) throw Error('Seçilen ayın toplam kişi sayısı hücresi tek olarak bulunamadı.');
     plan.changes.set(matches[0],{value:count});
   }
+  function planCountAndBorders(book, year, month, count, XLSX) {
+    const matches=[];
+    const wanted=normalize(months[month-1])+'/'+year;
+    for (const name of book.SheetNames) {
+      const sheet=book.Sheets[name], range=XLSX.utils.decode_range(sheet['!ref'] || 'A1:A1');
+      for(let r=1;r<=Math.min(range.e.r,99);r++) for(let c=0;c<=Math.min(range.e.c,150);c++) {
+        const cell=(row,col)=>sheet[XLSX.utils.encode_cell({r:row,c:col})] || {};
+        if(normalize(cell(r,c).v)!=='ADI' || normalize(cell(r,c+1).v)!=='SOYADI' || !normalize(cell(r,c+2).v).includes('KAZANÇ') || !normalize(cell(r-1,c).v).includes(wanted)) continue;
+        let end=r+1;
+        while(end<=range.e.r && !normalize(cell(end,c+2).v).includes('TOPLAM ADAM/AY')) end++;
+        if(end>range.e.r || end===r+1) throw Error('Personel tablosunun sonu bulunamadı.');
+        let last=c+3;
+        while(last<=Math.min(range.e.c,c+30) && /PARGEM\s*\d+|\b\d{7}\b/.test(normalize(cell(r,last).v))) last++;
+        if(last===c+3) throw Error('Proje sütunları bulunamadı.');
+        matches.push({name,sheet,r,c,end,last});
+      }
+    }
+    if(matches.length!==1) throw Error('Seçilen dönemin personel tablosu tek olarak bulunamadı.');
+    const {name,r,c,end,last}=matches[0], plan={sheetName:name,header:r+1,changes:new Map()};
+    planEmployeeCount(book,plan,year,month,count,XLSX);
+    for(let row=r+1;row<end;row++) for(let col=c+3;col<last;col++) {
+      const address=XLSX.utils.encode_cell({r:row,c:col});
+      plan.changes.set(address,{styleSource:address,borderKind:row===r+1?'top':row===end-1?'bottom':'middle',styleOnly:true});
+    }
+    return plan;
+  }
   async function writeDistribution(blob, plan, JSZip, Parser, Serializer) {
     const zip=await JSZip.loadAsync(await blob.arrayBuffer());
     const parse=text=>new Parser().parseFromString(text,'application/xml');
@@ -279,9 +305,10 @@
         const next=Array.from(row.childNodes).find(el=>el.nodeType===1 && el.localName==='c' && colNumber((el.getAttribute('r').match(/^[A-Z]+/)||[''])[0])>colNumber(match[1]));
         row.insertBefore(cell,next||null);cellMap.set(address,cell);
       }
+      if(change.styleSource!==undefined) {const style=change.styleSource ? styled(change.styleSource,change.font,change.borderKind) : '0'; if(style==='0') cell.removeAttribute('s'); else cell.setAttribute('s',style);}
+      if(change.styleOnly) continue;
       while(cell.firstChild) cell.removeChild(cell.firstChild);
       cell.removeAttribute('t');
-      if(change.styleSource!==undefined) {const style=change.styleSource ? styled(change.styleSource,change.font,change.borderKind) : '0'; if(style==='0') cell.removeAttribute('s'); else cell.setAttribute('s',style);}
       if(typeof change.value==='string') {cell.setAttribute('t','inlineStr');const inline=doc.createElementNS(ns,'is'), text=doc.createElementNS(ns,'t');text.appendChild(doc.createTextNode(change.value));inline.appendChild(text);cell.appendChild(inline);}
       else if(change.value!=null) {
         if(!Number.isFinite(change.value)) throw Error('Hesaplanan tutar geçersiz.');
@@ -396,5 +423,5 @@
     sheet.views = [{state:'frozen',ySplit:2}];
     return wb.xlsx.writeBuffer();
   }
-  global.SWArgeAdamAy = {extract, make, extractServicePeople, matchPeople, planDistribution, writeDistribution, extractDeclarationCount, planEmployeeCount};
+  global.SWArgeAdamAy = {extract, make, extractServicePeople, matchPeople, planDistribution, writeDistribution, extractDeclarationCount, planEmployeeCount, planCountAndBorders};
 })(typeof window === 'undefined' ? globalThis : window);

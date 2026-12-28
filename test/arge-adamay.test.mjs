@@ -120,3 +120,17 @@ test('MuhSGK çalışan sayısı doğru sütundan okunur ve seçilen ayın hücr
   assert.equal(plan.changes.get('B2').value,41);
   assert.equal(plan.changes.has('B4'),false);
 });
+
+test('Adam/Ay olmadan kişi sayısı ve çizgiler düzenlenirken hücreler ve diğer ay korunur', async () => {
+  const source=new ExcelJS.Workbook(), sheet=source.addWorksheet('Dağıtım');
+  for(const [cell,value] of Object.entries({A1:'EKİM/2026',A2:'ADI',B2:'SOYADI',C2:'MESAİ KAZANÇLARI',D2:'PARGEM18',A3:'ÖRNEK',B3:'KİŞİ',C3:100,A4:'DİĞER',B4:'KİŞİ',C4:50,C5:'TOPLAM ADAM/AY',A8:'EKİM 2026 DÖNEMİ A.Ş.',A9:'TOPLAM KİŞİ SAYISI',I1:'KASIM/2026',I2:'ADI',J2:'SOYADI',K2:'MESAİ KAZANÇLARI',L2:'PARGEM18',L3:77})) sheet.getCell(cell).value=value;
+  sheet.getCell('D3').value={formula:'C3',result:100};sheet.getCell('D4').value=50;
+  for(const address of ['D3','D4']) sheet.getCell(address).border={left:{style:'thick'},right:{style:'thick'},top:{style:'thick'},bottom:{style:'thick'}};
+  const bytes=await source.xlsx.writeBuffer(), book=XLSX.read(bytes,{type:'buffer'});
+  const plan=SWArgeAdamAy.planCountAndBorders(book,2026,10,41,XLSX);
+  const output=await SWArgeAdamAy.writeDistribution(new Blob([bytes]),plan,context.JSZip,DOMParser,XMLSerializer);
+  const result=new ExcelJS.Workbook();await result.xlsx.load(await output.arrayBuffer());const s=result.getWorksheet('Dağıtım');
+  assert.equal(s.getCell('B9').value,41);assert.equal(s.getCell('D3').value.formula,'C3');assert.equal(s.getCell('D4').value,50);
+  assert.equal(s.getCell('D3').border.top.style,'thick');assert.equal(s.getCell('D3').border.bottom.style,'thin');assert.equal(s.getCell('D4').border.top.style,'thin');assert.equal(s.getCell('D4').border.bottom.style,'thick');assert.equal(s.getCell('D4').border.left.style,'thick');assert.equal(s.getCell('L3').value,77);
+  assert.throws(()=>SWArgeAdamAy.planCountAndBorders(book,2026,11,41,XLSX),/sonu|kişi sayısı/);
+});
