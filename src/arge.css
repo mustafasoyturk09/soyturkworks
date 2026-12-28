@@ -422,3 +422,10 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 #page-arge #ag-loose-open {display:block;margin:0 0 12px}
 #page-arge .ag-pdf-viewport {background:#fff}
 #page-arge .ag-pdf-page {box-shadow:none}
+
+/* Ücret tahakkuku alanı */
+#page-arge .ag-payroll {position:relative;overflow:hidden;margin-top:20px;padding:25px 28px;border:1px solid #35465d;border-radius:14px;background:#0d1a2a;color:#e7edf7}
+#page-arge .ag-payroll::before {content:"";position:absolute;inset:0 auto 0 0;width:4px;background:linear-gradient(#e6bd69,#79baf3)}
+#page-arge .ag-payroll h2 {margin:0;font-size:1.25rem}
+#page-arge .ag-payroll p {max-width:60ch;margin:14px 0 0;color:#b8c7da;line-height:1.6}
+@media(max-width:600px) {#page-arge .ag-payroll {padding:20px}}
