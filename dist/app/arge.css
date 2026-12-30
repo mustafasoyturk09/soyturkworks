@@ -452,3 +452,42 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 .ag-pay-project-list{display:grid;gap:8px}.ag-pay-project-list label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}.ag-pay-project-list span{overflow-wrap:anywhere}.ag-pay-project-list input{width:125px;flex:0 0 125px;min-width:0;padding:9px;border:1px solid #8797aa;border-radius:7px;background:var(--input-bg,#fff);color:var(--text,#202833);font:inherit}
 .ag-pay-personnel label{padding:8px 10px;border:1px solid rgba(79,113,148,.22);border-radius:9px}.ag-pay-table-wrap{border:1px solid rgba(79,113,148,.3);border-radius:10px}.ag-pay-table thead{background:rgba(35,108,167,.1)}
 @media(max-width:480px){.ag-pay-project-list label{align-items:stretch;flex-direction:column;gap:5px}.ag-pay-project-list input{width:100%;flex:auto;box-sizing:border-box}}
+
+/* Ücret tahakkuku çalışma alanı */
+#page-arge .ag-shell:has(.ag-payroll:not([hidden])) > .ag-hero {display:none}
+#page-arge .ag-payroll:not([hidden]) {display:block;max-width:none;margin:0;padding:0;overflow:visible;background:transparent;border:0;box-shadow:none;color:#e7eef8}
+#page-arge .ag-payroll::before {content:none}
+#page-arge .ag-payroll .ag-pay-intro {display:flex;align-items:center;justify-content:space-between;gap:24px;padding:30px 34px;border:1px solid #30465e;border-radius:18px;background:linear-gradient(115deg,#102337,#142f43 65%,#173c48);box-shadow:0 12px 32px #020b192e}
+#page-arge .ag-pay-eyebrow,#page-arge .ag-pay-kicker {display:block;font-size:11px;font-weight:800;letter-spacing:.13em;color:#75c9c5}
+#page-arge .ag-pay-intro h2 {margin:9px 0 0;color:#f5f8fc;font-size:clamp(25px,2.5vw,34px);letter-spacing:-.025em}
+#page-arge .ag-payroll .ag-pay-intro p {max-width:65ch;margin:10px 0 0;color:#b4c8d9;font-size:14px;line-height:1.6}
+#page-arge .ag-pay-intro-icon {display:grid;place-items:center;flex:0 0 68px;width:68px;height:68px;border:1px solid #72bebc50;border-radius:18px;background:#7fc8c015;color:#9bddda}
+#page-arge .ag-pay-intro-icon svg {width:36px;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+#page-arge .ag-pay-workflow {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin:16px 0;border:1px solid #263b50;border-radius:14px;overflow:hidden;background:#263b50}
+#page-arge .ag-pay-workflow > div {display:grid;grid-template-columns:36px 1fr;column-gap:12px;align-content:center;min-width:0;padding:16px 18px;background:#102032}
+#page-arge .ag-pay-workflow span {grid-row:span 2;display:grid;place-items:center;align-self:center;width:34px;height:34px;border:1px solid #365a6b;border-radius:10px;color:#8ed0cd;font-size:11px;font-weight:800}
+#page-arge .ag-pay-workflow strong {color:#e1ebf4;font-size:13px}
+#page-arge .ag-pay-workflow small {margin-top:4px;color:#91a5b9;font-size:12px}
+#page-arge .ag-pay-content {padding:28px 30px;border:1px solid #2b4056;border-radius:16px;background:#0f1e2f;box-shadow:0 12px 32px #020b1924}
+#page-arge .ag-pay-section-head h3 {margin:7px 0 0;color:#f0f5fa;font-size:20px}
+#page-arge .ag-payroll .ag-pay-section-head p {max-width:none;margin:7px 0 0;color:#a5b7c9;font-size:13px}
+#page-arge .ag-pay-period {display:grid;grid-template-columns:minmax(120px,160px) minmax(160px,220px) minmax(220px,1fr);align-items:end;gap:16px;margin:22px 0;padding:20px;border:1px solid #2b4259;border-radius:12px;background:#14273a}
+#page-arge .ag-pay-period label {display:grid;gap:8px;color:#c9d7e5;font-size:12px;font-weight:700}
+#page-arge .ag-pay-period input,#page-arge .ag-pay-period select {box-sizing:border-box;width:100%;height:44px;padding:0 12px;border:1px solid #465e76;border-radius:8px;background:#0c1b2a;color:#f3f7fb;font-size:15px}
+#page-arge .ag-pay-period input:focus,#page-arge .ag-pay-period select:focus {outline:2px solid #5cc4be;outline-offset:2px}
+#page-arge .ag-pay-period-note {display:flex;align-items:center;gap:10px;align-self:center;margin-left:12px;color:#a9bdce}
+#page-arge .ag-pay-period-note > span {display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border:1px solid #467a82;border-radius:50%;color:#89d3cc;font-weight:700}
+#page-arge .ag-pay-period-note strong,#page-arge .ag-pay-period-note small {display:block;font-size:12px}
+#page-arge .ag-pay-period-note strong {color:#c8d9e6}#page-arge .ag-pay-period-note small {margin-top:4px;line-height:1.4}
+#page-arge .ag-pay-files {grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+#page-arge .ag-pay-file {padding:16px;min-height:115px;border:1px solid #334b61;border-radius:11px;background:#13263a;color:#edf4fa}
+#page-arge .ag-pay-file.is-ready {border-color:#3f7775;background:#132e39}
+#page-arge .ag-pay-file strong {font-size:13px;line-height:1.4}#page-arge .ag-pay-file > span:not(.ag-pay-file-button) {color:#a9bacb;font-size:12px;line-height:1.4}
+#page-arge .ag-pay-file-button {margin-top:auto;padding:7px 10px;border:1px solid #47677f;background:#1b3850;color:#d7edf7;font-size:12px;font-weight:700}
+#page-arge .ag-pay-actions {align-items:center;gap:15px;margin:22px 0 0;padding-top:20px;border-top:1px solid #2a4054}
+#page-arge .ag-pay-actions button {display:inline-flex;align-items:center;gap:24px;padding:12px 17px;border:1px solid #3d9d9b;border-radius:9px;background:#257b7d;color:white;font-size:14px;font-weight:700}
+#page-arge .ag-pay-actions button:hover {background:#2c9090}#page-arge #ag-pay-status {color:#b3c4d4;font-size:13px;line-height:1.5}
+#page-arge #ag-pay-people:not(:empty),#page-arge #ag-pay-result:not(:empty) {margin-top:26px;padding-top:22px;border-top:1px solid #2a4054}
+#page-arge .ag-payroll h3 {color:#eaf1f8}#page-arge .ag-payroll p {color:#afc1d2}
+@media(max-width:800px){#page-arge .ag-pay-workflow {grid-template-columns:repeat(2,minmax(0,1fr))}#page-arge .ag-pay-period {grid-template-columns:repeat(2,minmax(0,1fr))}#page-arge .ag-pay-period-note {grid-column:1/-1;margin:0}}
+@media(max-width:480px){#page-arge .ag-payroll .ag-pay-intro {padding:23px 20px}#page-arge .ag-pay-intro-icon {display:none}#page-arge .ag-pay-workflow > div {padding:12px 10px;column-gap:8px;grid-template-columns:30px 1fr}#page-arge .ag-pay-workflow span {width:28px;height:28px}#page-arge .ag-pay-workflow strong {font-size:12px}#page-arge .ag-pay-workflow small {font-size:11px}#page-arge .ag-pay-content {padding:22px 17px}#page-arge .ag-pay-period {padding:14px;gap:12px}#page-arge .ag-pay-actions {align-items:flex-start;flex-direction:column}}
