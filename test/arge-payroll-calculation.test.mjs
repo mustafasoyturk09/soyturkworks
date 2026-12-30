@@ -43,3 +43,35 @@ test('SGK belgesinden ilgili tutarları okur ve yanlış belge türünü reddede
   assert.throws(()=>readSgk([page],'sgdp'), /başka/);
   assert.throws(()=>readSgk([[...page,...line('TOPLAM PRİM','2,00',60)]],'5746'), /tek olarak/);
 });
+
+test('vergi istisnasını personelin proje oranlarına göre dağıtır ve eşleşmeleri doğrular', async () => {
+  const { allocateResearchTax } = await import('../src/arge-payroll-calculation.mjs');
+  const projects = [{code:'750.15', title:'9230039 - Proje A'}, {code:'750.19', title:'PARGEM17 - Proje B'}];
+  const payroll = {personnel:[{name:'Örnek Kişi', stamp:502.857, income:13506.615, excelRow:3}, {name:'Diğer Kişi', stamp:0, income:0, excelRow:4}]};
+  const adamay = {titles:['PARGEM17', '9230039'], people:[{name:'Örnek Kişi',values:[0.5,0.5]}]};
+  const result=allocateResearchTax(payroll,projects,adamay);
+  assert.deepEqual(result.projects.map(p=>p.taxRelief),[700474,700474]);
+  assert.deepEqual(result.lines.map(l=>l.values),[[0.5,0.5],[0,0]]);
+  adamay.people[0].values=[1,1];
+  assert.throws(()=>allocateResearchTax(payroll,projects,adamay),/geçersiz/);
+  adamay.people=[];
+  assert.throws(()=>allocateResearchTax(payroll,projects,adamay),/eşleşmedi/);
+});
+
+test('genel borç fazlasını sınır ve hesap bakiyesi uygunsa 770 ücretinden düşer', () => {
+  const input=example();input.projects[0].taxRelief=100;
+  const result=calculatePayrollVoucher(input), a=result.adjustment;
+  assert.ok(a.difference>0 && a.applied);
+  assert.equal(a.before-a.deducted,a.after);
+  assert.equal(result.rows.find(r=>r.code==='750.15.009').amount,100);
+  assert.equal(result.rows.find(r=>r.code==='770.02.001').amount,a.after);
+  assert.equal(result.rows.reduce((sum,r)=>sum+(r.side==='debit'?r.amount:-r.amount),0),0);
+  input.personnel[0].net=100000;
+  const credit=calculatePayrollVoucher(input);
+  assert.ok(credit.adjustment.difference<0);
+  assert.equal(credit.adjustment.deducted,0);
+  input.personnel[0].net=20000; input.totalWages=30000000;
+  const large=calculatePayrollVoucher(input);
+  assert.ok(large.adjustment.difference>20000000);
+  assert.equal(large.adjustment.deducted,0);
+});

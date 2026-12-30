@@ -27,6 +27,7 @@ export function calculatePayrollVoucher(input) {
     projectCodes.add(code);
     row(`${code}.001`, 'debit', project.wages, 'Proje ücretleri');
     row(`${code}.004`, 'debit', project.employerPremium, 'İşveren payı');
+    if (project.taxRelief !== undefined) row(`${code}.009`, 'credit', project.taxRelief, 'Ar-Ge vergi istisnası');
     row(`${code}.010`, 'credit', project.incentive, '5746 SGK teşviki');
   }
   const remainingWages = money(input.totalWages, 'Ödemeler toplamı') - add(input.projects.map(p => p.wages), 'Proje ücretleri');
@@ -45,8 +46,17 @@ export function calculatePayrollVoucher(input) {
   row('361.01.003', 'credit', input.sgdpPremium, 'SGDP primi');
   row('369.01.001', 'credit', input.pensionDeduction, 'BES kesintisi');
   row('602.01.001', 'credit', incentive5510, '5510 teşviki');
-  // Kaynağı henüz tanımlanmamış satırlar ve fiş dengesi tamamlanmadan kesin fiş üretilmez.
-  return { year: input.year, month: input.month, rows, complete: false };
+  let adjustment = null;
+  if (input.projects.every(project => project.taxRelief !== undefined)) {
+    const debit = add(rows.filter(r => r.side === 'debit').map(r => r.amount), 'Borç');
+    const credit = add(rows.filter(r => r.side === 'credit').map(r => r.amount), 'Alacak');
+    const difference = debit - credit;
+    const wageRow = rows.find(r => r.code === '770.02.001' && r.side === 'debit');
+    const applied = difference > 0 && difference <= 20000000 && difference <= wageRow.amount;
+    adjustment = { before: wageRow.amount, difference, deducted: applied ? difference : 0, after: applied ? wageRow.amount - difference : wageRow.amount, applied };
+    if (applied) wageRow.amount = adjustment.after;
+  }
+  return { year: input.year, month: input.month, rows, adjustment, complete: false };
 }
 
 const months = ['OCAK','ŞUBAT','MART','NİSAN','MAYIS','HAZİRAN','TEMMUZ','AĞUSTOS','EYLÜL','EKİM','KASIM','ARALIK'];
@@ -58,7 +68,7 @@ const cents = (value, label) => {
   return n;
 };
 export function readPayroll(book, year, month, XLSX) {
-  const needed = ['ADI','SOYADI','ODEMELERTOPLAMI','SGKISVERENPRIMI','GELIRVERGISIODENECEK','DAMGAVERGISI','BESKESINTITUTARI','NETODEME','ARGEGELIRVERGISI','DONEMAYI','DONEMYILI'];
+  const needed = ['ADI','SOYADI','ODEMELERTOPLAMI','SGKISVERENPRIMI','GELIRVERGISIODENECEK','DAMGAVERGISI','BESKESINTITUTARI','NETODEME','ARGEGELIRVERGISI','ARGEDAMGAVERGISIISTISNASI','DONEMAYI','DONEMYILI'];
   const found=[];
   for (const name of book.SheetNames) {
     const sheet=book.Sheets[name], range=XLSX.utils.decode_range(sheet['!ref'] || 'A1:A1');
@@ -78,11 +88,13 @@ export function readPayroll(book, year, month, XLSX) {
     if(!first||!last) throw Error('Tahakkuk listesinde eksik personel adı var.');
     const id=key(first+' '+last);if(names.has(id)) throw Error('Tahakkuk listesinde aynı adlı personel birden fazla kez var.');names.add(id);
     const period=key(get('DONEMAYI'));if(Number(get('DONEMYILI'))!==year || (period!==key(months[month-1]) && Number(period)!==month)) throw Error('Personel tahakkuk listesindeki dönem seçilen dönemle uyuşmuyor.');
-    people.push({name:first+' '+last,net:cents(get('NETODEME'),'Net ödeme')});
+    const stamp = get('ARGEDAMGAVERGISIISTISNASI'), income = get('ARGEGELIRVERGISI');
+    if ([stamp,income].some(v => typeof v !== 'number' || !Number.isFinite(v) || v < 0)) throw Error('Ar-Ge vergi tutarı okunamadı.');
+    people.push({name:first+' '+last,net:cents(get('NETODEME'),'Net ödeme'),stamp,income,excelRow:row+1});
     for(const [field,col] of Object.entries(fields)) totals[field]+=cents(get(col),col);
   }
   if(!people.length) throw Error('Tahakkuk listesinde personel bulunamadı.');
-  return {...totals,personnel:people};
+  return {...totals,personnel:people, sheetName:book.SheetNames.find(name => book.Sheets[name] === sheet), headerRow:r+1, stampColumn:cols.ARGEDAMGAVERGISIISTISNASI+1, incomeColumn:cols.ARGEGELIRVERGISI+1};
 }
 export function readProjects(book,year,month,XLSX) {
   const matches=[];const wanted=key(months[month-1]+year);
@@ -97,8 +109,33 @@ export function readProjects(book,year,month,XLSX) {
   if(!cols.length||new Set(cols.map(x=>x.code)).size!==cols.length)throw Error('Proje hesap başlıkları bulunamadı veya tekrarlanıyor.');
   const rowFor=label=>{const rows=[];for(let row=r+1;row<=range.e.r;row++)for(let col=c;col<end;col++)if(key(get(row,col))===label)rows.push(row);if(rows.length!==1)throw Error('Dağılım satırı tek olarak bulunamadı: '+label);return rows[0];};
   const wage=rowFor('TOPLAM'),premium=rowFor('5746SGKISVERENPAYI'),incentive=rowFor('7505746SGKTESVIKIH S'.replace(/ /g,''));
-  return cols.map(({col,code})=>({code,wages:cents(get(wage,col),code),employerPremium:cents(get(premium,col),code),incentive:cents(get(incentive,col),code)}));
+  return cols.map(({col,code})=>({code,title:String(get(r+1,col) || ''),wages:cents(get(wage,col),code),employerPremium:cents(get(premium,col),code),incentive:cents(get(incentive,col),code)}));
 }
+// Proje ve personel eşleşmesi belirsizse vergi dağılımı üretilmez.
+export function allocateResearchTax(payroll, projects, adamay) {
+  const projectId = value => (String(value || '').toLocaleUpperCase('tr-TR').match(/PARGEM\s*\d+|\b\d{7}\b/) || [''])[0].replace(/\s/g,'');
+  const indexes = projects.map(project => {
+    const id = projectId(project.title);
+    const matches = adamay.titles.map((title,i) => projectId(title) === id && id ? i : -1).filter(i => i >= 0);
+    if (matches.length !== 1) throw Error('Proje başlığı Adam/Ay dosyasında tek olarak eşleşmedi: '+project.code);
+    return matches[0];
+  });
+  if (new Set(indexes).size !== indexes.length || indexes.length !== adamay.titles.length) throw Error('Proje başlıkları arasında eksik veya tekrarlı eşleşme var.');
+  const people = new Map();
+  for (const person of adamay.people) { const id=key(person.name); if (people.has(id)) throw Error('Adam/Ay dosyasında aynı adlı personel birden fazla kez var.'); people.set(id,person); }
+  const lines = [], totals = projects.map(()=>0);
+  for (const person of payroll.personnel) {
+    const id=key(person.name), aliases={HABIBEMUYESSERDINCER:'HABIBEMUYESSERCAKIROGLU',HABIBEMUYESSERCAKIROGLU:'HABIBEMUYESSERDINCER'}, match=people.get(id) || people.get(aliases[id]);
+    if (!match) { if (person.stamp || person.income) throw Error('Ar-Ge vergisi bulunan personel Adam/Ay dosyasında eşleşmedi: '+person.name); lines.push({row:person.excelRow, values:projects.map(()=>0), stamp:0, income:0}); continue; }
+    const values=indexes.map(index => match.values[index] || 0);
+    if (values.some(value => value !== 0 && value !== 0.5 && value !== 1) || values.reduce((a,b)=>a+b,0)>1) throw Error('Adam/Ay dağılımı geçersiz: '+person.name);
+    if ((person.stamp || person.income) && values.every(value => !value)) throw Error('Ar-Ge vergisi bulunan personelin proje dağılımı yok: '+person.name);
+    values.forEach((ratio,i)=>{totals[i]+=(person.stamp+person.income)*ratio;});
+    lines.push({row:person.excelRow, values, stamp:person.stamp, income:person.income});
+  }
+  return { projects:projects.map((project,i)=>({...project,taxRelief:cents(totals[i],project.code)})), lines };
+}
+
 export function readSgk(pages,kind) {
   const norm=s=>key(s);const values=(pattern,required=true)=>{const result=[];
     for(const items of pages)for(const item of items){if(!pattern.test(norm(item.str)))continue;const same=items.filter(x=>Array.isArray(x.transform)&&x.transform[4]>item.transform[4]&&Math.abs(x.transform[5]-item.transform[5])<3&&/^\d{1,3}(?:\.\d{3})*,\d{2}$|^\d+,\d{2}$/.test(String(x.str||'').trim()));if(same.length===1)result.push(Number(same[0].str.replace(/\./g,'').replace(',','.')));}
@@ -112,7 +149,7 @@ export function readSgk(pages,kind) {
   return {premium,unemployment,incentive5510,incentive5746};
 }
 
-// Bu çıktı yalnızca inceleme taslağıdır; kaynağı belirlenmeyen .009 satırları eklenmez.
+// Bu çıktı yalnızca inceleme taslağıdır; kesin muhasebe fişi değildir.
 export function createPayrollDraftXml(result) {
   if(!result || !Number.isInteger(result.year) || !Number.isInteger(result.month) || result.month<1 || result.month>12 || !Array.isArray(result.rows)) throw Error('Geçerli fiş taslağı gerekli.');
   const escape=value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
