@@ -466,7 +466,7 @@
         } finally { await pdf.destroy(); }
       }
       const difference=Math.abs(plan.incentive-tax);
-      if(difference>0.05) throw Error(`Hesaplanan teşvik tahakkuktan ${difference.toFixed(2)} TL farklı; kaynakları kontrol et.`);
+      if(Math.abs(Math.round(plan.incentive*100)-Math.round(tax*100))>5) throw Error(`Hesaplanan teşvik tahakkuktan ${difference.toFixed(2)} TL farklı; kaynakları kontrol et.`);
       if(/\.xls$/i.test(input[0].name)) throw Error('Dağılım dosyasını .xlsx veya .xlsm olarak kaydedip yeniden yükle.');
       const output=await window.SWArgeAdamAy.writeDistribution(original,plan,window.JSZip,DOMParser,XMLSerializer);
       if(generation!==clearGeneration || selectedYear!==validYear() || selectedMonth!==Number(month.value) || autoPending) return;
@@ -969,7 +969,7 @@
       const getRecord=id=>id==='dagilim'&&processed?processed:current.find(x=>x.type===id);
       const chosen=payrollFiles.map(([id,title])=>{const item=getRecord(id);if(!item)throw Error(title+' eksik.');return item;});
       const blobs=await Promise.all(chosen.map(item=>new Promise((resolve,reject)=>{const req=db.transaction('files').objectStore('files').get(item.id);req.onsuccess=()=>req.result?.blob?resolve(req.result.blob):reject(Error('Belge bulunamadı.'));req.onerror=()=>reject(req.error);})));
-      const core=await import('./arge-payroll-calculation.mjs?v=2');
+      const core=await import('./arge-payroll-calculation.mjs?v=3');
       const books=await Promise.all(blobs.slice(0,3).map(async blob=>window.XLSX.read(await blob.arrayBuffer(),{type:'array',cellStyles:true})));
       const payroll=core.readPayroll(books[1],selectedYear,selectedMonth,window.XLSX),projects=core.readProjects(books[0],selectedYear,selectedMonth,window.XLSX);
       const adamay=window.SWArgeAdamAy.extract(books[2],selectedMonth,window.XLSX);
@@ -978,15 +978,23 @@
       const sgk5510=core.readSgk(pages[0],'5510'),sgk5746=core.readSgk(pages[1],'5746'),sgdp=core.readSgk(pages[2],'sgdp');
       if(revision!==payRevision||selectedYear!==validYear()||selectedMonth!==Number(month.value))return;
       payInput={...payroll,projects:allocation.projects,year:selectedYear,month:selectedMonth,sgk5510,sgk5746,sgdpPremium:sgdp.premium};
+      const projectPanel=document.createElement('section');projectPanel.className='ag-pay-projects';
+      const projectHeading=document.createElement('h3');projectHeading.textContent='Proje muhasebe kodları';
+      const projectNote=document.createElement('p');projectNote.textContent='Kodlar dağılım Excel’inden okunur. Gerekiyorsa bu dönem için düzeltin; tüm proje hesaplarına ve tahakkuk Excel’ine uygulanır.';
+      const projectList=document.createElement('div');projectList.className='ag-pay-project-list';
+      for(const project of allocation.projects){const label=document.createElement('label'),name=document.createElement('span'),input=document.createElement('input');name.textContent=project.title;input.value=project.code;input.placeholder='750.15';input.autocomplete='off';input.setAttribute('aria-label',project.title+' muhasebe kodu');input.addEventListener('input',()=>payResult.replaceChildren());project.codeInput=input;label.append(name,input);projectList.append(label);}
+      projectPanel.append(projectHeading,projectNote,projectList);
+      const effectiveProjects=()=>{const seen=new Set();return allocation.projects.map(project=>{const code=project.codeInput.value.trim();if(!/^750\.\d+$/.test(code)||seen.has(code))throw Error('Proje kodlarını 750.15 biçiminde ve birbirinden farklı girin.');seen.add(code);return {...project,code};});};
       let codes={};try{codes=JSON.parse(window.SWWorkspace.storage.getItem('arge_payroll_codes_v1')||'{}');if(!codes||typeof codes!=='object'||Array.isArray(codes))codes={};}catch{codes={};}
       const downloadTax=document.createElement('button');downloadTax.type='button';downloadTax.textContent='Dağıtılmış tahakkuk Excel’ini indir';
       downloadTax.addEventListener('click',async()=>{try{
+        const effective=effectiveProjects();
         if (!/\.xlsx$/i.test(chosen[1].name)) throw Error('Tahakkuk çıktısı için .xlsx dosyası kullanın.');
         const workbook=new window.ExcelJS.Workbook();await workbook.xlsx.load(await blobs[1].arrayBuffer());
         const sheet=workbook.getWorksheet(payroll.sheetName);if(!sheet)throw Error('Tahakkuk sayfası bulunamadı.');
         const head=sheet.getRow(payroll.headerRow-1), header=sheet.getRow(payroll.headerRow), existing=new Map();
         head.eachCell((cell,col)=>{const code=String(cell.value || '').trim();if(/^750\.\d+$/.test(code)){if(existing.has(code))throw Error('Tahakkuk listesinde proje kodu tekrarlanıyor: '+code);existing.set(code,col);}});
-        const columns=allocation.projects.map(project=>{let col=existing.get(project.code);if(!col)col=sheet.columnCount+1;existing.set(project.code,col);head.getCell(col).value=project.code;header.getCell(col).value=project.title;sheet.getColumn(col).width=24;header.getCell(col).alignment={textRotation:90,wrapText:true,vertical:'middle',horizontal:'center'};header.getCell(col).font={bold:true};return col;});
+        const columns=effective.map((project,i)=>{const source=allocation.projects[i];let col=existing.get(source.code);if(col){const oldTitle=String(header.getCell(col).value||'').trim();const normalize=value=>value.toLocaleUpperCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]/g,'');const id=value=>(value.toLocaleUpperCase('tr-TR').match(/PARGEM\s*\d+|\b\d{7}\b/)||[''])[0].replace(/\s/g,'');if(oldTitle && !(id(oldTitle)&&id(oldTitle)===id(project.title)) && normalize(oldTitle)!==normalize(project.title))throw Error('Tahakkuk listesindeki '+source.code+' başka bir projeye ait. Eski sütunu kontrol edin.');}if(existing.has(project.code)&&existing.get(project.code)!==col)throw Error('Tahakkuk listesinde '+project.code+' kodu başka bir sütunda var.');if(!col)col=sheet.columnCount+1;existing.set(project.code,col);head.getCell(col).value=project.code;header.getCell(col).value=project.title;sheet.getColumn(col).width=24;header.getCell(col).alignment={textRotation:90,wrapText:true,vertical:'middle',horizontal:'center'};header.getCell(col).font={bold:true};return col;});
         const border={top:{style:'thin'},left:{style:'thin'},bottom:{style:'thin'},right:{style:'thin'}};
         const stamp=window.XLSX.utils.encode_col(payroll.stampColumn-1),income=window.XLSX.utils.encode_col(payroll.incomeColumn-1);
         for(const line of allocation.lines)columns.forEach((col,i)=>{const cell=sheet.getRow(line.row).getCell(col),ratio=line.values[i];cell.value=ratio?{formula:`(${stamp}${line.row}+${income}${line.row})${ratio===0.5?'/2':''}`,result:(line.stamp+line.income)*ratio}:null;cell.border=border;cell.numFmt='#,##0.00';});
@@ -997,8 +1005,8 @@
       const table=document.createElement('div');table.className='ag-pay-personnel';
       for(const person of payroll.personnel){const label=document.createElement('label');const name=document.createElement('span');name.textContent=person.name;const input=document.createElement('input');input.placeholder='335.01.001';input.value=typeof codes[person.name]==='string'?codes[person.name]:'';input.autocomplete='off';input.setAttribute('aria-label',person.name+' hesap kodu');input.addEventListener('input',()=>{codes[person.name]=input.value.trim();try{window.SWWorkspace.storage.setItem('arge_payroll_codes_v1',JSON.stringify(codes));}catch{payStatus.textContent='Kodlar cihaza kaydedilemedi.';}payResult.replaceChildren();});person.codeInput=input;label.append(name,input);table.append(label);}
       const calculate=document.createElement('button');calculate.type='button';calculate.textContent='Fiş taslağını hazırla';calculate.addEventListener('click',()=>{
-        try{const result=core.calculatePayrollVoucher({...payInput,personnel:payInput.personnel.map(p=>({name:p.name,net:p.net,code:p.codeInput.value.trim()}))});showPayrollResult(result,core);}catch(error){payResult.replaceChildren();payResult.textContent=error.message;}
-      });table.addEventListener('input',()=>{if(payroll.personnel.every(p=>/^335(?:\.\d+)+$/.test(p.codeInput.value.trim())))calculate.click();});payPeople.append(downloadTax,heading,note,table,calculate);payStatus.textContent=payroll.personnel.length+' personel okundu.';if(payroll.personnel.every(p=>/^335(?:\.\d+)+$/.test(p.codeInput.value.trim())))calculate.click();
+        try{const result=core.calculatePayrollVoucher({...payInput,projects:effectiveProjects(),personnel:payInput.personnel.map(p=>({name:p.name,net:p.net,code:p.codeInput.value.trim()}))});showPayrollResult(result,core);}catch(error){payResult.replaceChildren();payResult.textContent=error.message;}
+      });table.addEventListener('input',()=>{if(payroll.personnel.every(p=>/^335(?:\.\d+)+$/.test(p.codeInput.value.trim())))calculate.click();});payPeople.append(projectPanel,downloadTax,heading,note,table,calculate);payStatus.textContent=payroll.personnel.length+' personel okundu.';if(payroll.personnel.every(p=>/^335(?:\.\d+)+$/.test(p.codeInput.value.trim())))calculate.click();
     }catch(error){if(revision===payRevision)payStatus.textContent='Belgeler okunamadı: '+(error.message||'Bilinmeyen hata');}
   });
   function showPayrollResult(result,core){

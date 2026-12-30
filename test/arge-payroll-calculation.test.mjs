@@ -75,3 +75,16 @@ test('genel borç fazlasını sınır ve hesap bakiyesi uygunsa 770 ücretinden 
   assert.ok(large.adjustment.difference>20000000);
   assert.equal(large.adjustment.deducted,0);
 });
+
+test('iki, üç veya beş projeyi isimleriyle eşleştirir; belirsiz projeyi reddeder', async () => {
+  const { allocateResearchTax } = await import('../src/arge-payroll-calculation.mjs');
+  for (const count of [2,3,5]) {
+    const projects=Array.from({length:count},(_,i)=>({code:`750.${i+21}`,title:`Yeni Proje ${String.fromCharCode(65+i)}`}));
+    const adamay={titles:projects.map(p=>p.title).reverse(),people:[{name:'Örnek Kişi',values:Array.from({length:count},(_,i)=>i===0?1:0)}]};
+    const result=allocateResearchTax({personnel:[{name:'Örnek Kişi',stamp:1,income:9,excelRow:3}]},projects,adamay);
+    assert.equal(result.projects.length,count);
+    assert.equal(result.projects[count-1].taxRelief,1000);
+    adamay.titles[0]=adamay.titles[1];
+    assert.throws(()=>allocateResearchTax({personnel:[]},projects,adamay),/eşleşme/);
+  }
+});

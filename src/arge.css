@@ -442,3 +442,13 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 .ag-pay-personnel label span{overflow-wrap:anywhere}.ag-pay-personnel input{width:130px;flex-shrink:0}
 .ag-pay-table-wrap{overflow:auto;max-width:100%}.ag-pay-table{border-collapse:collapse;min-width:540px;width:100%}.ag-pay-table th,.ag-pay-table td{padding:8px;border-bottom:1px solid #8797aa;text-align:left}.ag-pay-table th:nth-child(n+3),.ag-pay-table td:nth-child(n+3){text-align:right;white-space:nowrap}
 @media(max-width:480px){.ag-payroll{padding:12px}.ag-pay-personnel{grid-template-columns:1fr}.ag-pay-personnel input{width:120px}}
+/* Ücret tahakkuku: dosya, proje ve fiş adımlarını okunabilir kartlara ayırır. */
+.ag-payroll{border-radius:18px;padding:clamp(16px,2.5vw,28px);background:var(--card-bg,#fff);box-shadow:0 12px 35px rgba(20,44,72,.09)}
+.ag-pay-period{padding:14px;border-radius:12px;background:rgba(35,108,167,.07)}
+.ag-pay-file{border-color:rgba(79,113,148,.32);background:rgba(35,108,167,.035);transition:border-color .15s,box-shadow .15s}
+.ag-pay-file:hover,.ag-pay-file:focus-within{border-color:#4387c7;box-shadow:0 4px 14px rgba(35,108,167,.13)}
+.ag-pay-projects{margin:20px 0 14px;padding:16px;border:1px solid rgba(67,135,199,.35);border-radius:12px;background:rgba(35,108,167,.05)}
+.ag-pay-projects h3{margin:0 0 6px}.ag-pay-projects p{margin:0 0 12px;line-height:1.5}
+.ag-pay-project-list{display:grid;gap:8px}.ag-pay-project-list label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}.ag-pay-project-list span{overflow-wrap:anywhere}.ag-pay-project-list input{width:125px;flex:0 0 125px;min-width:0;padding:9px;border:1px solid #8797aa;border-radius:7px;background:var(--input-bg,#fff);color:var(--text,#202833);font:inherit}
+.ag-pay-personnel label{padding:8px 10px;border:1px solid rgba(79,113,148,.22);border-radius:9px}.ag-pay-table-wrap{border:1px solid rgba(79,113,148,.3);border-radius:10px}.ag-pay-table thead{background:rgba(35,108,167,.1)}
+@media(max-width:480px){.ag-pay-project-list label{align-items:stretch;flex-direction:column;gap:5px}.ag-pay-project-list input{width:100%;flex:auto;box-sizing:border-box}}

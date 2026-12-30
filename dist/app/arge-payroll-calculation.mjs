@@ -115,8 +115,8 @@ export function readProjects(book,year,month,XLSX) {
 export function allocateResearchTax(payroll, projects, adamay) {
   const projectId = value => (String(value || '').toLocaleUpperCase('tr-TR').match(/PARGEM\s*\d+|\b\d{7}\b/) || [''])[0].replace(/\s/g,'');
   const indexes = projects.map(project => {
-    const id = projectId(project.title);
-    const matches = adamay.titles.map((title,i) => projectId(title) === id && id ? i : -1).filter(i => i >= 0);
+    const id = projectId(project.title), titleKey=key(project.title);
+    const matches = adamay.titles.map((title,i) => (id ? projectId(title) === id : titleKey && key(title) === titleKey) ? i : -1).filter(i => i >= 0);
     if (matches.length !== 1) throw Error('Proje başlığı Adam/Ay dosyasında tek olarak eşleşmedi: '+project.code);
     return matches[0];
   });

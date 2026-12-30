@@ -108,9 +108,11 @@
     const projectId = value => (normalize(value).match(/PARGEM\s*\d+|\b\d{7}\b/) || [''])[0].replace(/\s/g,'');
     const columns=[];
     for(let col=c+3;col<=Math.min(c+30,range.e.c);col++) {
-      const id=projectId(get(sheet,header,col).v);
-      if(!id) break;
-      const index=adamay.titles.findIndex(title=>projectId(title)===id);
+      const heading=String(get(sheet,header,col).v || '').trim(), code=String(get(sheet,header-1,col).v || '').trim();
+      if(!/^750\.\d+$/.test(code) && !projectId(heading)) break;
+      const id=projectId(heading), titleKey=personKey(heading);
+      const matches=adamay.titles.map((title,i)=>(id ? projectId(title)===id : titleKey && personKey(title)===titleKey)?i:-1).filter(i=>i>=0);
+      const index=matches.length===1?matches[0]:-1;
       if(index<0 || columns.some(x=>x.index===index)) throw Error('Proje başlıkları Adam/Ay dosyasıyla eşleşmiyor.');
       columns.push({col,index});
     }
@@ -261,7 +263,7 @@
         while(end<=range.e.r && !normalize(cell(end,c+2).v).includes('TOPLAM ADAM/AY')) end++;
         if(end>range.e.r || end===r+1) throw Error('Personel tablosunun sonu bulunamadı.');
         let last=c+3;
-        while(last<=Math.min(range.e.c,c+30) && /PARGEM\s*\d+|\b\d{7}\b/.test(normalize(cell(r,last).v))) last++;
+        while(last<=Math.min(range.e.c,c+30) && (/^750\.\d+$/.test(String(cell(r-1,last).v || '').trim()) || /PARGEM\s*\d+|\b\d{7}\b/.test(normalize(cell(r,last).v))) && String(cell(r,last).v || '').trim()) last++;
         if(last===c+3) throw Error('Proje sütunları bulunamadı.');
         matches.push({name,sheet,r,c,end,last});
       }
