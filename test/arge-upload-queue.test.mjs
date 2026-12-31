@@ -49,3 +49,32 @@ test('bulk upload identifies Excel and PDF documents from their contents', async
   ['5510-tahakkuk.pdf','TAHAKKUK FİŞİ 5510 5746','tahakkuk']
  ]) assert.equal((await context.classifyFile(file(name,content))).id,id,name);
 });
+
+test('bulk upload distinguishes declaration, receipt and 5510 service list', async () => {
+ const source=readFileSync('src/arge.js','utf8');
+ const code=source.slice(source.indexOf('  const normalized ='),source.indexOf('  let bulkInProgress=false;'));
+ const context={types:['5746','sgdp'].map(id=>({id})),extraTypes:Object.fromEntries(['other','muhsgk','muhsgkThk','service5510'].map(id=>[id,{id}])),window:{pdfjsLib:{getDocument({data}){return {promise:Promise.resolve({numPages:1,async getPage(){return {async getTextContent(){return {items:[{str:data}]};}};},async destroy(){}})};}}}};
+ vm.createContext(context);vm.runInContext(code,context);
+ for(const [name,content,id] of [
+  ['034_MUHSGK.xml_BYN.pdf','MUHTASAR BEYANNAME','muhsgk'],
+  ['034_MUHSGK.xml_THK.pdf','MUHTASAR BEYANNAME TAHAKKUK','muhsgkThk'],
+  ['Ekim SGK Hizmet Listesi-5510.pdf','SİGORTALI HİZMET LİSTESİ 5510','service5510']
+ ]) assert.equal((await context.classifyFile({name,async arrayBuffer(){return content;}})).id,id);
+});
+
+test('missing list updates for active files, partial declarations and selected month', () => {
+ const source=readFileSync('src/arge.js','utf8');
+ const code=source.slice(source.indexOf('  function renderMissing('),source.indexOf('  function renderLoose('));
+ const list={children:[],replaceChildren(){this.children=[];},append(item){this.children.push(item);}};
+ const panel={hidden:true,classList:{toggle(name,value){panel.complete=value;}}};
+ const context={$:selector=>selector==='#ag-missing'?panel:list,month:{value:'10'},validYear:()=>2026,months:['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'],activePreviews:new Set(['a','b']),document:{createElement(){return {};}}};
+ vm.createContext(context);vm.runInContext(code,context);
+ const labels=()=>list.children.map(item=>item.textContent);
+ context.renderMissing([{id:'a',month:10,type:'adamay'},{id:'b',month:10,type:'muhsgk'},{id:'old',month:10,type:'payroll'}]);
+ assert.equal(labels().includes('Ar-Ge Adam/Ay'),false);
+ assert.equal(labels()[0],'Muhtasar Tahakkuk Fişi');
+ assert.equal(labels()[1],'Ekim Tahakkuk Listesi');
+ context.month.value='11';context.renderMissing([]);
+ assert.equal(labels()[0],'Ar-Ge Adam/Ay');assert.ok(labels().includes('Kasım Tahakkuk Listesi'));
+ context.month.value='';context.renderMissing([]);assert.equal(panel.hidden,true);
+});

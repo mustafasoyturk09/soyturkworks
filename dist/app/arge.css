@@ -529,3 +529,16 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 #page-arge .ag-pay-result-actions {justify-content:center}
 @media(max-width:800px){#page-arge .ag-pay-actions {flex-direction:row;flex-wrap:wrap;justify-content:center}#page-arge .ag-pay-content {padding:20px}}
 @media(max-width:480px){#page-arge .ag-payroll .ag-pay-intro {padding:20px 14px}#page-arge .ag-pay-content {padding:18px 14px}#page-arge .ag-pay-actions {align-items:center}#page-arge .ag-pay-actions button {font-size:13px;padding:10px 12px}}
+
+/* Dönem kitaplığındaki eksik belgeler */
+#page-arge .ag-missing {max-width:860px;margin:0 auto 32px;padding:20px 24px;border:1px solid #3f6384;border-radius:16px;background:linear-gradient(135deg,#11273d,#101e30);box-shadow:0 10px 28px #0003}
+#page-arge .ag-missing[hidden] {display:none}
+#page-arge .ag-missing h3 {margin:0 0 14px;text-align:center;color:#eaf5ff;font-size:17px}
+#page-arge .ag-missing ol {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:0;padding:0;list-style:none;counter-reset:ag-missing}
+#page-arge .ag-missing li {display:flex;align-items:center;gap:10px;min-width:0;padding:9px 11px;border:1px solid #36516e;border-radius:9px;background:#142b40;color:#e0edf8;font-size:14px;overflow-wrap:anywhere;counter-increment:ag-missing}
+#page-arge .ag-missing li::before {content:counter(ag-missing);display:grid;place-items:center;flex:0 0 25px;height:25px;border-radius:7px;background:#254e70;color:#a9e3ff;font-weight:700}
+#page-arge .ag-missing.is-complete {border-color:#337e70}
+#page-arge .ag-missing.is-complete ol {display:block}
+#page-arge .ag-missing.is-complete li {justify-content:center;color:#a8f0d6}
+#page-arge .ag-missing.is-complete li::before {content:'✓';background:#20594f;color:#b4fbe3}
+@media(max-width:600px) {#page-arge .ag-missing {padding:16px;margin-bottom:24px}#page-arge .ag-missing ol {grid-template-columns:minmax(0,1fr)}}

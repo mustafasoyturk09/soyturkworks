@@ -15,7 +15,7 @@
   root.innerHTML = `<div class="ag-shell">
     <header class="ag-hero"><div><h1>Ar-Ge Dağılımları</h1></div></header>
     <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><h2 id="ag-period-title">Çalışma dönemini seç</h2></div><div class="ag-selects"><label><input id="ag-year" aria-label="Yıl" type="number" min="2000" max="2100" inputmode="numeric"></label><input id="ag-month" type="hidden" value=""><button type="button" class="ag-clear ef-trash" id="ag-clear" aria-label="Çalışma ekranını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Temizle</span></button></div><div class="ag-months" role="group" aria-label="Çalışılacak ay"></div></section>
-    <section class="ag-upload" aria-label="Dönem belgeleri"><button type="button" id="ag-loose-open" class="ag-bulk-button">Dönem belgeleri</button><button class="ag-bulk" id="ag-bulk" type="button" aria-label="Dosya seç; dönem belgeleri için çift tıkla veya dosyaları buraya bırak"><span class="ag-paper-art" aria-hidden="true"><i></i>${Array.from({length:12}, (_, i) => `<b class="ag-storm-sheet ag-storm-sheet-${i % 4}"></b>`).join('')}</span></button><dialog class="ag-loose-dialog" id="ag-loose-dialog" aria-labelledby="ag-loose-title"><div class="ag-dialog-head"><h2 id="ag-loose-title">Dönem belgeleri</h2><div class="ag-dialog-actions"><label class="ag-bulk-button">Dosya ekle<input id="ag-bulk-input" type="file" multiple hidden></label><button type="button" id="ag-loose-close" aria-label="Kapat">×</button></div></div><div id="ag-loose" class="ag-loose"></div><div class="ag-dialog-footer"><button type="button" id="ag-loose-cancel">Vazgeç</button></div></dialog><div class="ag-grid" id="ag-grid"></div></section>
+    <section class="ag-upload" aria-label="Dönem belgeleri"><button type="button" id="ag-loose-open" class="ag-bulk-button">Dönem belgeleri</button><button class="ag-bulk" id="ag-bulk" type="button" aria-label="Dosya seç; dönem belgeleri için çift tıkla veya dosyaları buraya bırak"><span class="ag-paper-art" aria-hidden="true"><i></i>${Array.from({length:12}, (_, i) => `<b class="ag-storm-sheet ag-storm-sheet-${i % 4}"></b>`).join('')}</span></button><section class="ag-missing" id="ag-missing" aria-live="polite" hidden><h3>Eksik Belgeler</h3><ol id="ag-missing-list"></ol></section><dialog class="ag-loose-dialog" id="ag-loose-dialog" aria-labelledby="ag-loose-title"><div class="ag-dialog-head"><h2 id="ag-loose-title">Dönem belgeleri</h2><div class="ag-dialog-actions"><label class="ag-bulk-button">Dosya ekle<input id="ag-bulk-input" type="file" multiple hidden></label><button type="button" id="ag-loose-close" aria-label="Kapat">×</button></div></div><div id="ag-loose" class="ag-loose"></div><div class="ag-dialog-footer"><button type="button" id="ag-loose-cancel">Vazgeç</button></div></dialog><div class="ag-grid" id="ag-grid"></div></section>
     </div>
     <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div class="ag-archive-heading"><h2 id="ag-archive-title">Yıllık Belge Arşivi</h2><span class="ag-count" id="ag-count"></span></div><div class="ag-archive-tools"><label class="ag-year-select"><select id="ag-archive-year" aria-label="Arşiv yılı"></select></label><button type="button" class="ag-clear ef-trash" id="ag-archive-clear" aria-label="Tüm arşivi temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Tümünü temizle</span></button></div></div><div id="ag-list"></div></section>
     <section class="ag-payroll" hidden aria-labelledby="ag-payroll-title">
@@ -220,6 +220,8 @@
     sgk5510: {id:'sgk5510', title:'5510 SGK tahakkuk fişi', ext:/\.pdf$/i, badge:'PDF'},
     sgkSgdp: {id:'sgkSgdp', title:'SGDP tahakkuk fişi', ext:/\.pdf$/i, badge:'PDF'},
     muhsgk: {id:'muhsgk', title:'MuhSGK beyannamesi', ext:/\.pdf$/i, badge:'PDF'},
+    muhsgkThk: {id:'muhsgkThk', title:'Muhtasar tahakkuk fişi', ext:/\.pdf$/i, badge:'PDF'},
+    service5510: {id:'service5510', title:'5510 SGK hizmet listesi', ext:/\.pdf$/i, badge:'PDF'},
     other: {id:'other', title:'Diğer belge', ext:/./, badge:'DOSYA'}
   };
   const bulk = $('#ag-bulk'), bulkInput = $('#ag-bulk-input'), loose = $('#ag-loose'), looseDialog = $('#ag-loose-dialog');
@@ -315,10 +317,15 @@
         const pages=[];
         for (let i=1;i<=Math.min(pdf.numPages,3);i++) pages.push((await (await pdf.getPage(i)).getTextContent()).items.map(x=>x.str).join(' '));
         const content=normalized(pages.join(' '));
-        if (/MUHSGK|MUHTASAR VE PRIM HIZMET BEYANNAMESI/.test(name+' '+content) && /BEYANNAME/.test(content)) return extraTypes.muhsgk;
+        if (/MUHSGK|MUHTASAR VE PRIM HIZMET/.test(name+' '+content)) {
+          if (/(?:^|[_\s.-])THK(?:[_\s.-]|$)/.test(name)) return extraTypes.muhsgkThk;
+          if (/(?:^|[_\s.-])BYN(?:[_\s.-]|$)/.test(name) || /BEYANNAME/.test(content)) return extraTypes.muhsgk;
+          if (/TAHAKKUK/.test(content)) return extraTypes.muhsgkThk;
+        }
         const service=/HIZMET LISTESI/.test(name+' '+content), accrual=/TAHAKKUK/.test(name+' '+content);
         if (service && (/SGDP/.test(name+' '+content) || /BELGE\s+CESIDI\s*:?\s*0?2\b/.test(content))) return types.find(t=>t.id==='sgdp');
         if (service && /5746/.test(name+' '+content)) return types.find(t=>t.id==='5746');
+        if (service && /5510/.test(name+' '+content)) return extraTypes.service5510;
         if (accrual && /SGDP/.test(name)) return extraTypes.sgkSgdp;
         if (accrual && /5510/.test(name) && !/5746/.test(name+' '+content)) return extraTypes.sgk5510;
         if (accrual && !/SGDP/.test(name) && /5746/.test(name+' '+content)) return types.find(t=>t.id==='tahakkuk');
@@ -356,6 +363,33 @@
   bulk.addEventListener('dragover', event => {event.preventDefault();stormDrag=true;setStorm(true);});
   bulk.addEventListener('dragleave', event => {if(!bulk.contains(event.relatedTarget)) {stormDrag=false;setStorm(stormHover);}});
   bulk.addEventListener('drop', event => {event.preventDefault();stormDrag=false;setStorm(stormHover);addBulk(event.dataTransfer.files);});
+  function renderMissing(records) {
+    const panel = $('#ag-missing'), list = $('#ag-missing-list');
+    list.replaceChildren();
+    const selectedMonth = Number(month.value);
+    panel.hidden = !validYear() || !selectedMonth;
+    if (panel.hidden) return;
+    const present = new Set(records.filter(item => item.month === selectedMonth && activePreviews.has(item.id) && !item.derivedFrom).map(item => item.type));
+    const declaration = !present.has('muhsgk'), declarationReceipt = !present.has('muhsgkThk');
+    const required = [
+      ['adamay', 'Ar-Ge Adam/Ay'],
+      [null, declaration && declarationReceipt ? 'Muhtasar Beyannamesi ve Tahakkuk Fişi' : declaration ? 'Muhtasar Beyannamesi' : declarationReceipt ? 'Muhtasar Tahakkuk Fişi' : ''],
+      ['payroll', `${months[selectedMonth - 1]} Tahakkuk Listesi`],
+      ['dagilim', 'Ar-Ge Dağılım Excel’i'],
+      ['service5510', '5510 SGK Hizmet Listesi'],
+      ['5746', '5746 SGK Hizmet Listesi'],
+      ['sgdp', 'SGDP Hizmet Listesi'],
+      ['sgk5510', '5510 SGK Tahakkuk Fişi'],
+      ['tahakkuk', '5746 SGK Tahakkuk Fişi'],
+      ['sgkSgdp', 'SGDP Tahakkuk Fişi']
+    ];
+    for (const [type, title] of required) {
+      if (!title || (type && present.has(type))) continue;
+      const item = document.createElement('li'); item.textContent = title; list.append(item);
+    }
+    panel.classList.toggle('is-complete', !list.children.length);
+    if (!list.children.length) { const item = document.createElement('li'); item.textContent = 'Tüm Belgeler Tamamlandı'; list.append(item); }
+  }
   function renderLoose(records) {
     loose.replaceChildren();
     const items=records.filter(item=>item.month===Number(month.value) && activePreviews.has(item.id)).sort((a,b)=>b.created-a.created);
@@ -785,13 +819,13 @@
     const selectedYear = validYear(), archiveSelectedYear = Number(archiveYear.value), current = ++generation;
     closeFolderPreview();
     list.replaceChildren(); $('#ag-count').textContent = '';
-    if (!selectedYear) { list.textContent = 'Geçerli bir yıl seç.'; return; }
+    if (!selectedYear) { $('#ag-missing').hidden = true; list.textContent = 'Geçerli bir yıl seç.'; return; }
     try {
       const db = await database();
       const readYear = value => new Promise((resolve,reject) => { const req = db.transaction('metadata').objectStore('metadata').index('year').getAll(value); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
       const records = await readYear(selectedYear); const archived = archiveSelectedYear === selectedYear ? records.slice() : (archiveSelectedYear >= 2000 && archiveSelectedYear <= 2100 ? await readYear(archiveSelectedYear) : []);
       if (current !== generation) return;
-      renderPreviews(records); renderLoose(records); archived.sort((a,b) => b.month-a.month || b.created-a.created);
+      renderPreviews(records); renderLoose(records); renderMissing(records); archived.sort((a,b) => b.month-a.month || b.created-a.created);
       $('#ag-count').textContent = `${archived.length} dosya`;
       if (openArchiveMonth === null) {
         const folders = document.createElement('div'); folders.className = 'ag-folders';
