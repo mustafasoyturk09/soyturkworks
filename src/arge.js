@@ -79,9 +79,18 @@
   }
   function validYear() { const n = Number(year.value); return Number.isInteger(n) && n >= 2000 && n <= 2100 ? n : null; }
   const workFeedback = $('#ag-work-feedback'), distributionFeedback = $('#ag-distribution-feedback');
+  const copyPeriod = document.createElement('button');
+  copyPeriod.type = 'button';
+  copyPeriod.className = 'ag-bulk-button';
+  copyPeriod.hidden = true;
+  distributionFeedback.after(copyPeriod);
   function setFeedback(element, message = '') {
     element.textContent = message;
     element.hidden = !message;
+    if (element === distributionFeedback) {
+      copyPeriod.hidden = true;
+      copyPeriod.onclick = null;
+    }
   }
   function say(message) {
     setFeedback($('.ag-archive').hidden ? workFeedback : $('#ag-archive-feedback'), message);
@@ -478,17 +487,58 @@
     autoRunning=true;
     (async()=>{while(autoPending){autoPending=false;await processDistribution();}})().finally(()=>{autoRunning=false;if(autoPending)scheduleAuto();});
   }
-  async function pdfPages(blob, selectedYear, selectedMonth) {
+  async function readPdfPages(blob, limit = 100) {
     if(!window.pdfjsLib) await import('./pdf-loader.mjs');
     if(!window.pdfjsLib) throw Error('PDF okuyucu henüz hazır değil; sayfayı yenileyip tekrar dene.');
     const pdf=await window.pdfjsLib.getDocument({data:await blob.arrayBuffer(),isEvalSupported:false}).promise;
     try {
       if(pdf.numPages>100) throw Error('PDF sayfa sınırını aşıyor.');
-      const pages=[];for(let i=1;i<=pdf.numPages;i++) pages.push((await (await pdf.getPage(i)).getTextContent()).items);
-      const period=new RegExp(`^${selectedYear}\\s*[/.-]\\s*0?${selectedMonth}$`);
-      if(!pages.some(items=>items.some(item=>period.test(String(item.str||'').trim())))) throw Error('PDF dönemi seçilen ay ve yılla eşleşmiyor.');
+      const pages=[];for(let i=1;i<=Math.min(pdf.numPages, limit);i++) pages.push((await (await pdf.getPage(i)).getTextContent()).items);
       return pages;
     } finally {await pdf.destroy();}
+  }
+  function pdfPeriods(pages) {
+    const periods = new Set();
+    for (const items of pages) for (const item of items) {
+      const date = /^(20\d{2}|2100)\s*[/.-]\s*(0?[1-9]|1[0-2])$/.exec(String(item.str || '').trim());
+      if (date) periods.add(Number(date[1]) * 100 + Number(date[2]));
+    }
+    return periods;
+  }
+  async function pdfPages(blob, selectedYear, selectedMonth) {
+    const pages = await readPdfPages(blob);
+    if (!pdfPeriods(pages).has(selectedYear * 100 + selectedMonth)) throw Error('PDF dönemi seçilen ay ve yılla eşleşmiyor.');
+    return pages;
+  }
+  async function copyDistributionPeriod(db, input, files, targetYear, selectedMonth, isCurrent) {
+    const raw = files[1];
+    const adamay = await prepareUpload(types[1], raw.originalBlob, raw.originalName || input[1].name, targetYear, selectedMonth);
+    if (!isCurrent()) return;
+    const copied = files.map((file, index) => index === 1 ? adamay : {...file, name:input[index].name});
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(['files','metadata'], 'readwrite');
+      const metadata = tx.objectStore('metadata'), contents = tx.objectStore('files');
+      const existing = metadata.index('year').getAll(targetYear);
+      let reason;
+      existing.onsuccess = () => {
+        if (!isCurrent() || existing.result.some(item => item.month === selectedMonth && input.some(source => source.type === item.type))) {
+          reason = 'Hedef dönemde mevcut dağılım belgeleri var veya çalışma dönemi değişti.';
+          tx.abort();
+          return;
+        }
+        copied.forEach((file, index) => {
+          const id = crypto.randomUUID();
+          metadata.add({id, year:targetYear, month:selectedMonth, type:input[index].type, name:file.name, size:file.blob.size, created:Date.now(), hasOriginal:!!file.originalBlob});
+          contents.add({id, blob:file.blob, originalBlob:file.originalBlob, originalName:file.originalName, formatVersion:file.originalBlob ? 2 : undefined});
+        });
+      };
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error || Error(reason || 'Belgeler kopyalanamadı.'));
+    });
+    if (!isCurrent()) return;
+    year.value = String(targetYear);
+    setArchiveYear(targetYear);
+    selectPeriod();
   }
   function incentiveFromPdf(pages) {
     const found=[];
@@ -591,12 +641,47 @@
       const files=await Promise.all(input.map(item=>readStoredFile(db,item.id)));
       if(files.some(file=>!file?.blob)) throw Error('Yüklenen dosyalardan biri bulunamadı.');
       if(!files[1].originalBlob) throw Error('Adam/Ay ham dosyası bulunamadı; dosyayı yeniden yükle.');
-      const [servicePages,taxPages,sgdpPages]=await Promise.all([pdfPages(files[2].blob,selectedYear,selectedMonth),pdfPages(files[3].blob,selectedYear,selectedMonth),pdfPages(files[4].blob,selectedYear,selectedMonth)]);
+      const pdfs = await Promise.all(files.slice(2, 5).map(file => readPdfPages(file.blob)));
+      const periods = pdfs.map(pdfPeriods);
+      const selectedPeriod = selectedYear * 100 + selectedMonth;
+      const payrollBook=window.XLSX.read(await files[5].blob.arrayBuffer(),{type:'array'});
+      if (periods.some(values => !values.has(selectedPeriod))) {
+        const common = [...periods[0]].filter(value => periods.every(values => values.size === 1 && values.has(value)));
+        const actualYear = common.length === 1 ? Math.floor(common[0] / 100) : null;
+        const actualMonth = common.length === 1 ? common[0] % 100 : null;
+        if (!actualYear) {
+          const invalid = periods.flatMap((values, index) => values.has(selectedPeriod) ? [] : [types.find(type => type.id === input[index + 2].type).title]);
+          throw Error(`PDF dönemi okunamadı veya seçilen dönemle uyuşmuyor. Kontrol edilecek belgeler: ${invalid.join(', ')}.`);
+        }
+        const actualLabel = `${months[actualMonth - 1]} ${actualYear}`;
+        if (actualMonth !== selectedMonth) throw Error(`PDF belgeleri ${actualLabel} dönemine ait.`);
+        window.SWArgeAdamAy.extractPayroll(payrollBook, actualYear, selectedMonth, window.XLSX);
+        if (declaration) {
+          const file = await readStoredFile(db, declaration.id);
+          if (!file?.blob) throw Error('MuhSGK beyannamesi bulunamadı.');
+          const [items] = await readPdfPages(file.blob, 1);
+          window.SWArgeAdamAy.extractDeclarationCount(items, actualYear, selectedMonth);
+          input.push(declaration);
+          files.push(file);
+        }
+        if (!isCurrent()) return;
+        setFeedback(distributionFeedback, `Belgeler ${actualLabel} dönemine ait. Dağılımı bu dönem için hazırlamak üzere belgeleri kopyalayabilirsin.`);
+        copyPeriod.textContent = `${actualLabel} dönemine kopyala`;
+        copyPeriod.hidden = false;
+        copyPeriod.onclick = async () => {
+          copyPeriod.disabled = true;
+          try { await copyDistributionPeriod(db, input, files, actualYear, selectedMonth, isCurrent); }
+          catch (error) {
+            if (isCurrent()) setFeedback(distributionFeedback, error.message || 'Belgeler kopyalanamadı.');
+          } finally { copyPeriod.disabled = false; }
+        };
+        return;
+      }
+      const [servicePages,taxPages,sgdpPages]=pdfs;
       const service=window.SWArgeAdamAy.extractServicePeople(servicePages), tax=incentiveFromPdf(taxPages);
       const adamBook=window.XLSX.read(await files[1].originalBlob.arrayBuffer(),{type:'array',cellStyles:true,cellFormula:true});
       const adam=window.SWArgeAdamAy.extract(adamBook,selectedMonth,window.XLSX);
       const original=files[0].blob, book=window.XLSX.read(await original.arrayBuffer(),{type:'array',cellStyles:true,cellFormula:true});
-      const payrollBook=window.XLSX.read(await files[5].blob.arrayBuffer(),{type:'array'});
       const payroll=window.SWArgeAdamAy.extractPayroll(payrollBook,selectedYear,selectedMonth,window.XLSX);
       const plan=window.SWArgeAdamAy.planDistribution(book,selectedYear,selectedMonth,service,adam,window.XLSX,window.SWArgeAdamAy.extractServicePeople(sgdpPages),payroll);
       if (declaration) {
