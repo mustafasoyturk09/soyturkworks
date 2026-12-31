@@ -602,3 +602,8 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 #page-arge #ag-pay-result .ag-pay-edit th:nth-child(9),#page-arge #ag-pay-result .ag-pay-edit th:nth-child(10){width:130px}
 #page-arge #ag-pay-result .ag-pay-edit th:nth-child(11){width:320px}
 #page-arge #ag-pay-result .ag-pay-table-wrap{scrollbar-gutter:stable}
+#page-arge #ag-pay-result .ag-pay-personnel-warnings:not([hidden]){margin:10px 0;padding:12px;border:2px solid #bf6200;border-radius:6px;background:#fff2d8;color:#321d00}
+#page-arge #ag-pay-result .ag-pay-personnel-warning{padding-top:10px;overflow-wrap:anywhere}
+#page-arge #ag-pay-result .ag-pay-personnel-warning label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#page-arge #ag-pay-result .ag-pay-personnel-warning input[type=text]{width:150px;max-width:100%;padding:6px;border:1px solid #806039;background:#fff;color:#111}
+#page-arge #ag-pay-result .ag-pay-personnel-warning input[type=checkbox]{width:auto;min-width:18px;min-height:18px}

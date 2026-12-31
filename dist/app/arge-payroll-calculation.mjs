@@ -23,6 +23,22 @@ export function reconcilePayrollPersonnel(rows, personnel) {
   return result;
 }
 
+// Yalnızca tahakkukta net tutarı olan kişileri uyar; geçmiş ad kimlik üzerinden karşılaştırılır.
+export function payrollPersonnelWarnings(rows, personnel, previousNames, confirmedNames = new Set()) {
+  const byName = new Map(rows.filter(row => row.personName).map(row => [row.personName, row]));
+  const normalized = name => String(name || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('tr-TR');
+  const warnings = [];
+  for (const person of personnel) {
+    if (!person.net) continue;
+    const row = byName.get(person.name), code = String(row?.currentCode || '').trim();
+    const previous = person.identityToken && previousNames[person.identityToken];
+    if (!/^335(?:\.\d+)+$/.test(code)) warnings.push({type:'missing', name:person.name});
+    else if (previous?.name && previous.code && normalized(previous.name) !== normalized(person.name) && code === previous.code && !confirmedNames.has(person.identityToken))
+      warnings.push({type:'changed', name:person.name, previousName:previous.name, code, identityToken:person.identityToken});
+  }
+  return warnings;
+}
+
 export function validatePayrollPersonnel(rows, personnel) {
   const expected = new Map(personnel.filter(p => p.net !== 0).map(p => [p.name, p.net]));
   const names = new Set(), codes = new Set();

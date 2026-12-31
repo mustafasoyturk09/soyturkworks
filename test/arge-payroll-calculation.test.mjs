@@ -157,3 +157,16 @@ test('Logo 335 satırları yalnızca dönemin sıfır olmayan personeliyle yenil
   rows[2].currentCode='335.02.001';assert.throws(()=>validatePayrollPersonnel(rows,staff),/birbirinden farklı/);
   assert.throws(()=>reconcilePayrollPersonnel([...old,old[1]],staff),/tekrarlı/);
 });
+
+test('yalnızca eksik kodları ve kimliği aynı olan değişen isimleri uyarır', async () => {
+  const {payrollPersonnelWarnings} = await import('../src/arge-payroll-calculation.mjs');
+  const people=[{name:'Ayşe Yeni',identityToken:'a',net:100},{name:'Yeni Personel',identityToken:'b',net:200},{name:'Sıfır Kişi',identityToken:'c',net:0}];
+  const rows=[{personName:'Ayşe Yeni',currentCode:'335.02.001'},{personName:'Yeni Personel',currentCode:''}];
+  const previous={a:{name:'Ayşe Eski',code:'335.02.001'}};
+  assert.deepEqual(payrollPersonnelWarnings(rows,people,previous).map(x=>x.type),['changed','missing']);
+  assert.deepEqual(payrollPersonnelWarnings(rows,people,previous,new Set(['a'])).map(x=>x.type),['missing']);
+  rows[0].currentCode='335.02.003';rows[1].currentCode='335.02.002';
+  assert.deepEqual(payrollPersonnelWarnings(rows,people,previous),[]);
+  rows[0].currentCode='335.02.001';previous.a.name='Ayşe Yeni';
+  assert.deepEqual(payrollPersonnelWarnings(rows,people,previous),[]);
+});
