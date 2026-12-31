@@ -220,7 +220,40 @@
       incentive+=incentiveValue;
     }
     for (const row of rows) for (const {col} of columns) changes.get(address(row,col)).borderKind = row===rows[0] ? 'top' : row===rows[rows.length-1] ? 'bottom' : 'middle';
-    return {sheetName:name,changes,incentive,warnings,header,commentRange:{firstRow:header+1,lastRow:summary-1,firstCol:c,lastCol:c+2+columns.length}};
+    return {sheetName:name,changes,incentive,warnings,header,expenseProjects:columns.map(({col})=>({id:projectId(get(sheet,header,col).v),key:personKey(get(sheet,header,col).v),total:address(newTotal,col)})),commentRange:{firstRow:header+1,lastRow:summary-1,firstCol:c,lastCol:c+2+columns.length}};
+  }
+  function planProjectExpenses(book, plan, year, month, XLSX) {
+    const sheet=book.Sheets[plan.sheetName], range=XLSX.utils.decode_range(sheet['!ref'] || 'A1:A1');
+    const addr=(r,c)=>XLSX.utils.encode_cell({r,c}), cell=(r,c)=>sheet[addr(r,c)] || {};
+    const matches=[];
+    for(let r=1;r<=range.e.r;r++) for(let c=0;c<=range.e.c;c++)
+      if(normalize(cell(r,c).v)==='TOPLAM KİŞİ SAYISI' && normalize(cell(r-1,c).v).includes(normalize(months[month-1])+' '+year)) matches.push({r,c});
+    if(matches.length!==1) throw Error('Gider tablosunun dönemi tek olarak bulunamadı.');
+    const {r,c}=matches[0], countAddress=addr(r,c+1), count=Number(plan.changes.get(countAddress)?.value ?? cell(r,c+1).v);
+    if(!Number.isSafeInteger(count) || count<=0) throw Error('Gider dağıtımı için toplam çalışan sayısı sıfırdan büyük olmalıdır.');
+    const clean=f=>String(f||'').replace(/[\s$+]/g,'').toUpperCase();
+    const categories=[['KİRA',6,3],['AİDAT',7,2],['ELEKTRİK',8,1],['YEMEK',5,4]];
+    const per=[];
+    for(const [label,perOffset,amountOffset] of categories) {
+      const perRow=r+perOffset, amountRow=r+amountOffset, perAddress=addr(perRow,c+1), amountAddress=addr(amountRow,c+1);
+      if(!normalize(cell(perRow,c).v).includes('KİŞİ BAŞI '+label) || !normalize(cell(amountRow,c).v).includes(label) || clean(cell(perRow,c+1).f)!==`${amountAddress}/${countAddress}`) throw Error(label+' gider formülü beklenen yapıda değil.');
+      const amount=Number(cell(amountRow,c+1).v);
+      if(!Number.isFinite(amount) || amount<0) throw Error(label+' gider tutarı okunamadı.');
+      const value=amount/count; plan.changes.set(perAddress,{value,formula:cell(perRow,c+1).f}); per.push({value,amount,perAddress,amountAddress});
+    }
+    const first=r+10, ids=new Set(), projectRows=[];
+    for(let row=first;row<first+plan.expenseProjects.length;row++) {
+      const id=(normalize(cell(row,c).v).match(/PARGEM\s*\d+|\b\d{7}\b/)||[''])[0].replace(/\s/g,'');
+      const candidates=plan.expenseProjects.filter(item=>item.id ? item.id===id : item.key && item.key===personKey(cell(row,c).v));
+      if(candidates.length!==1 || ids.has(candidates[0].total)) throw Error('Gider tablosundaki proje başlıkları dağıtımla eşleşmiyor.');
+      const project=candidates[0]; ids.add(project.total); const countCell=addr(row,c+1), value=Number(plan.changes.get(project.total)?.value);
+      if(!Number.isFinite(value) || value<0) throw Error('Projenin adam/ay toplamı okunamadı.');
+      plan.changes.set(countCell,{value}); projectRows.push(row);
+      per.forEach((item,i)=>{const target=addr(row,c+2+i), formula=cell(row,c+2+i).f, actual=clean(formula);if(actual!==`${item.perAddress}*${countCell}` && actual!==`${countCell}*${item.perAddress}`) throw Error('Proje gider formülü beklenen yapıda değil: '+target);plan.changes.set(target,{value:item.value*value,formula});});
+    }
+    const totalRow=first+projectRows.length;
+    if(!normalize(cell(totalRow,c+1).v).includes('740 HESAP KALANI')) throw Error('740 hesap kalanı satırı bulunamadı.');
+    per.forEach((item,i)=>{const column=c+2+i, target=addr(totalRow,column), formula=cell(totalRow,column).f, refs=projectRows.map(row=>addr(row,column));if(clean(formula)!==`${item.amountAddress}-(${refs.join('')})`) throw Error('740 hesap kalanı formülü beklenen yapıda değil: '+target);const allocated=projectRows.reduce((sum,row)=>sum+plan.changes.get(addr(row,column)).value,0);plan.changes.set(target,{value:item.amount-allocated,formula});});
   }
   function extractDeclarationCount(items, year, month) {
     const list=items.filter(item=>item && Array.isArray(item.transform) && String(item.str || '').trim());
@@ -478,5 +511,5 @@
     sheet.views = [{state:'frozen',ySplit:2}];
     return wb.xlsx.writeBuffer();
   }
-  global.SWArgeAdamAy = {extract, make, extractServicePeople, extractPayroll, matchPeople, planDistribution, writeDistribution, extractDeclarationCount, planEmployeeCount, planCountAndBorders};
+  global.SWArgeAdamAy = {extract, make, extractServicePeople, extractPayroll, matchPeople, planDistribution, planProjectExpenses, writeDistribution, extractDeclarationCount, planEmployeeCount, planCountAndBorders};
 })(typeof window === 'undefined' ? globalThis : window);

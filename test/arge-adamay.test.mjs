@@ -166,3 +166,22 @@ test('tahakkuk listesinden dönem ve özel kişi tutarları doğrulanır', () =>
   assert.equal(result.GUNGORYILMAZ,103547.02); assert.equal(result.FATIHCIFTCI,628056.75);
   assert.throws(()=>SWArgeAdamAy.extractPayroll(book,2026,11,XLSX),/dönem/);
 });
+
+test('proje adam/ay değerleri doğru gider satırlarına aktarılır ve formüllerin sonuçları yenilenir', async () => {
+  const source=new ExcelJS.Workbook(), sheet=source.addWorksheet('Dağıtım');
+  const values={A1:'EKİM 2026 DÖNEMİ A.Ş.',A2:'TOPLAM KİŞİ SAYISI',B2:20,A3:'ELEKTRİK',B3:4100,A4:'EKİM AİDAT',B4:8200,A5:'KİRA TUTARI',B5:12300,A6:'YEMEK TUTARI',B6:16400,A7:'KİŞİ BAŞI YEMEK',A8:'KİŞİ BAŞI KİRA',A9:'KİŞİ BAŞI AİDAT',A10:'KİŞİ BAŞI ELEKTRİK',A11:'EKİM PROJE ADAM GÜNLERİ',A12:'PARGEM18 proje',A13:'9230039 proje',B14:'740 Hesap Kalanı',I1:'KASIM 2026 DÖNEMİ A.Ş.',I2:'TOPLAM KİŞİ SAYISI',J2:99};
+  for(const [address,value] of Object.entries(values)) sheet.getCell(address).value=value;
+  for(const [address,formula] of Object.entries({B7:'B6/B2',B8:'B5/B2',B9:'B4/B2',B10:'B3/B2',C12:'B8*B12',D12:'B9*B12',E12:'B10*B12',F12:'B7*B12',C13:'B8*B13',D13:'B9*B13',E13:'B10*B13',F13:'B7*B13',C14:'B5-(C12+C13)',D14:'B4-(D12+D13)',E14:'B3-(E12+E13)',F14:'B6-(F12+F13)'})) sheet.getCell(address).value={formula,result:0};
+  const bytes=await source.xlsx.writeBuffer(), book=XLSX.read(bytes,{type:'buffer'});
+  const plan={sheetName:'Dağıtım',changes:new Map([['B2',{value:41}],['D20',{value:8}],['E20',{value:11.5}]]),expenseProjects:[{id:'9230039',total:'D20'},{id:'PARGEM18',total:'E20'}]};
+  SWArgeAdamAy.planProjectExpenses(book,plan,2026,10,XLSX);
+  assert.equal(plan.changes.get('B12').value,11.5);assert.equal(plan.changes.get('B13').value,8);
+  assert.equal(plan.changes.get('C12').value,3450);assert.equal(plan.changes.get('D13').value,1600);
+  assert.equal(plan.changes.get('E12').value,1150);assert.equal(plan.changes.get('F13').value,3200);
+  assert.equal(plan.changes.get('C14').value,6450);assert.equal(plan.changes.has('J2'),false);
+  const output=await SWArgeAdamAy.writeDistribution(new Blob([bytes]),plan,context.JSZip,DOMParser,XMLSerializer);
+  const result=new ExcelJS.Workbook();await result.xlsx.load(await output.arrayBuffer());const s=result.getWorksheet('Dağıtım');
+  assert.equal(s.getCell('C12').value.formula,'B8*B12');assert.equal(s.getCell('C12').value.result,3450);assert.equal(s.getCell('J2').value,99);
+  book.Sheets['Dağıtım'].C12.f='B9*B12';assert.throws(()=>SWArgeAdamAy.planProjectExpenses(book,plan,2026,10,XLSX),/gider formülü/);
+  book.Sheets['Dağıtım'].C12.f='B8*B12';book.Sheets['Dağıtım'].A12.v='PARGEM99';assert.throws(()=>SWArgeAdamAy.planProjectExpenses(book,plan,2026,10,XLSX),/eşleşmiyor/);
+});
