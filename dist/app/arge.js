@@ -572,7 +572,7 @@
   const periodNotice = $('#ag-period-notice');
   document.body.append(periodNotice);
   function hidePeriodNotice() { clearTimeout(periodNoticeTimer); const notice = periodNotice; notice.hidden = true; notice.classList.remove('is-dissolving'); }
-  function dissolvePeriodNotice() { const notice = periodNotice; notice.classList.add('is-dissolving'); periodNoticeTimer = setTimeout(hidePeriodNotice, 1200); }
+  function dissolvePeriodNotice() { const notice = periodNotice; notice.classList.add('is-dissolving'); periodNoticeTimer = setTimeout(hidePeriodNotice, 1600); }
   function showView(view) {
     hidePeriodNotice();
     $('#ag-work-view').hidden = view !== 'work'; $('.ag-archive').hidden = view !== 'archive'; $('.ag-payroll').hidden = view !== 'payroll';
@@ -585,7 +585,11 @@
       const y = Math.max(0, Math.min(window.innerHeight, book.top + book.height / 2));
       periodNotice.style.setProperty('--genie-x', `${x - window.innerWidth / 2}px`);
       periodNotice.style.setProperty('--genie-y', `${y - window.innerHeight / 2}px`);
-      periodNotice.hidden = false; periodNoticeTimer = setTimeout(dissolvePeriodNotice, 3000);
+      for (const [suffix, fraction] of [['78', .78], ['35', .35], ['15', .15], ['65', .65]]) {
+        periodNotice.style.setProperty(`--genie-x-${suffix}`, `${(x - window.innerWidth / 2) * fraction}px`);
+        periodNotice.style.setProperty(`--genie-y-${suffix}`, `${(y - window.innerHeight / 2) * fraction}px`);
+      }
+      periodNotice.hidden = false; periodNoticeTimer = setTimeout(dissolvePeriodNotice, 4600);
     }
   }
   nav.addEventListener('click', () => { const opening = submenu.hidden; submenu.hidden = !opening; nav.setAttribute('aria-expanded', String(opening)); if (opening) showView('work'); });
