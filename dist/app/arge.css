@@ -635,3 +635,9 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 @keyframes ag-close-pulse{50%{box-shadow:0 0 0 5px #2bb6c855;filter:brightness(1.12)}}
 @media(prefers-reduced-motion:reduce){#page-arge #ag-pay-result .ag-adjustment-dialog .ag-adjustment-close{animation:none}}
 @media(max-width:480px){#page-arge #ag-pay-result .ag-adjustment-dialog{padding:18px}#page-arge #ag-pay-result .ag-adjustment-dialog dt,#page-arge #ag-pay-result .ag-adjustment-dialog dd{padding:9px}}
+
+#page-arge #ag-pay-result .ag-pay-edit tr.ag-pay-unresolved td:not(.ag-pay-row-actions){background:#fff0ce}
+#page-arge #ag-pay-result .ag-pay-edit input.ag-pay-unresolved-code{background:#fff1bf;color:#6b2200;outline:2px solid #d65b00;animation:ag-pay-code-alert 1.2s ease-in-out infinite}
+#page-arge #ag-pay-result .ag-pay-edit input.ag-pay-unresolved-code::placeholder{color:#8a3900;opacity:1}
+@keyframes ag-pay-code-alert{50%{background:#ffc46d;outline-color:#a92300}}
+@media(prefers-reduced-motion:reduce){#page-arge #ag-pay-result .ag-pay-edit input.ag-pay-unresolved-code{animation:none}}
