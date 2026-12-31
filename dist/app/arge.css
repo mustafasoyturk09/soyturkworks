@@ -542,3 +542,25 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 #page-arge .ag-missing.is-complete li {justify-content:center;color:#a8f0d6}
 #page-arge .ag-missing.is-complete li::before {content:'✓';background:#20594f;color:#b4fbe3}
 @media(max-width:600px) {#page-arge .ag-missing {padding:16px;margin-bottom:24px}#page-arge .ag-missing ol {grid-template-columns:minmax(0,1fr)}}
+
+/* Logo fişindeki yoğun satır düzeni; dar ekranlarda tablo yatay kaydırılır. */
+#page-arge #ag-pay-result.ag-pay-voucher{background:#f2f2f3;color:#151515;border:2px solid #8d80cc;padding:0 8px 10px}
+#page-arge #ag-pay-result.ag-pay-voucher h3{margin:0 -8px 8px;padding:7px 10px;background:#8d80cc;color:white;font-size:15px}
+#page-arge #ag-pay-result .ag-pay-result-actions{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+#page-arge #ag-pay-result .ag-pay-voucher-meta{white-space:pre-wrap;padding:8px 2px;color:#222;font-size:13px}
+#page-arge #ag-pay-result .ag-pay-table-wrap{overflow:auto;max-height:60vh;border:1px solid #aaa}
+#page-arge #ag-pay-result .ag-pay-edit{width:100%;min-width:1450px;border-collapse:collapse;table-layout:fixed;font:13px Arial,sans-serif;color:#111;background:white}
+#page-arge #ag-pay-result .ag-pay-edit th{position:sticky;top:0;z-index:1;background:#eee;color:#111;border:1px solid #ccc;padding:4px 3px;font-weight:normal}
+#page-arge #ag-pay-result .ag-pay-edit td{height:25px;padding:0 2px;border:1px solid #ddd;overflow:hidden;white-space:nowrap}
+#page-arge #ag-pay-result .ag-pay-edit tr:nth-child(even) td{background:#f2f2f2}
+#page-arge #ag-pay-result .ag-pay-edit tr:focus-within td{background:#e5e2f3}
+#page-arge #ag-pay-result .ag-pay-edit input{width:100%;min-width:0;margin:0;padding:3px 2px;border:1px solid transparent;border-radius:0;background:transparent;color:#111;font:inherit;box-shadow:none}
+#page-arge #ag-pay-result .ag-pay-edit input:focus{border-color:#8d80cc;background:#fff;outline:1px solid #8d80cc}
+#page-arge #ag-pay-result .ag-pay-edit th:nth-child(1){width:36px}#page-arge #ag-pay-result .ag-pay-edit th:nth-child(2){width:135px}#page-arge #ag-pay-result .ag-pay-edit th:nth-child(3){width:125px}#page-arge #ag-pay-result .ag-pay-edit th:nth-child(4){width:190px}#page-arge #ag-pay-result .ag-pay-edit th:nth-child(5){width:130px}#page-arge #ag-pay-result .ag-pay-edit th:nth-child(6){width:220px}#page-arge #ag-pay-result .ag-pay-edit th:nth-child(7),#page-arge #ag-pay-result .ag-pay-edit th:nth-child(8){width:125px}#page-arge #ag-pay-result .ag-pay-edit th:last-child{width:36px}
+#page-arge #ag-pay-result .ag-pay-edit td:nth-child(7) input,#page-arge #ag-pay-result .ag-pay-edit td:nth-child(8) input{text-align:right}
+#page-arge #ag-pay-result .ag-pay-edit td button{padding:1px 5px;min-height:0}
+#page-arge #ag-pay-result .ag-pay-detail,#page-arge #ag-pay-result .ag-pay-totals{color:#111;font-size:13px;margin:8px 2px}
+#page-arge .ag-pay-projects .ag-pay-changed input{animation:ag-pay-code-alert 1s ease-in-out infinite alternate;border:2px solid #d5442f;background:#fff2be;color:#111}
+@keyframes ag-pay-code-alert{from{box-shadow:0 0 0 1px #d5442f}to{box-shadow:0 0 0 5px #ffd362;background:#ffe291}}
+@media (prefers-reduced-motion:reduce){#page-arge .ag-pay-projects .ag-pay-changed input{animation:none;outline:3px solid #d5442f}}
+@media (max-width:767px){#page-arge #ag-pay-result .ag-pay-edit input{font-size:16px}#page-arge #ag-pay-result .ag-pay-table-wrap{max-height:55vh}}
