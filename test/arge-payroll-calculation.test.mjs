@@ -88,3 +88,19 @@ test('iki, üç veya beş projeyi isimleriyle eşleştirir; belirsiz projeyi red
     assert.throws(()=>allocateResearchTax({personnel:[]},projects,adamay),/eşleşme/);
   }
 });
+
+test('Logo sırası ve seçili dönem sonu XML alanları korunur', async () => {
+  const { createPayrollDraftXml } = await import('../src/arge-payroll-calculation.mjs');
+  const { DOMParser } = await import('@xmldom/xmldom');
+  const input=example();input.month=11;input.projects[0].taxRelief=100;
+  const result=calculatePayrollVoucher(input);
+  assert.deepEqual(result.rows.slice(0,6).map(row=>row.code),['361.01.001','361.01.001','750.15.001','750.15.004','770.02.001','770.02.003']);
+  result.rows[0].logoDescription='2026/KASIM ÜCRET TAHAKKUKU - 5510 TEŞVİK';
+  const document=new DOMParser().parseFromString(createPayrollDraftXml(result),'application/xml');
+  assert.equal(document.getElementsByTagName('DATE')[0].textContent,'30.11.2026');
+  assert.equal(document.getElementsByTagName('NOTES1')[0].textContent,'2026/KASIM ÜCRET TAHAKKUKU');
+  assert.equal(document.getElementsByTagName('DESCRIPTION')[0].textContent,result.rows[0].logoDescription);
+  assert.ok([...Array.from(document.getElementsByTagName('DOC_DATE'))].every(date=>date.textContent==='30.11.2026'));
+  result.year=2028;result.month=2;
+  assert.match(createPayrollDraftXml(result),/<DATE>29\.02\.2028<\/DATE>/);
+});

@@ -491,3 +491,19 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 #page-arge .ag-payroll h3 {color:#eaf1f8}#page-arge .ag-payroll p {color:#afc1d2}
 @media(max-width:800px){#page-arge .ag-pay-workflow {grid-template-columns:repeat(2,minmax(0,1fr))}#page-arge .ag-pay-period {grid-template-columns:repeat(2,minmax(0,1fr))}#page-arge .ag-pay-period-note {grid-column:1/-1;margin:0}}
 @media(max-width:480px){#page-arge .ag-payroll .ag-pay-intro {padding:23px 20px}#page-arge .ag-pay-intro-icon {display:none}#page-arge .ag-pay-workflow > div {padding:12px 10px;column-gap:8px;grid-template-columns:30px 1fr}#page-arge .ag-pay-workflow span {width:28px;height:28px}#page-arge .ag-pay-workflow strong {font-size:12px}#page-arge .ag-pay-workflow small {font-size:11px}#page-arge .ag-pay-content {padding:22px 17px}#page-arge .ag-pay-period {padding:14px;gap:12px}#page-arge .ag-pay-actions {align-items:flex-start;flex-direction:column}}
+
+/* Ücret tahakkuku fişi */
+#page-arge .ag-pay-table-wrap {overflow-x:auto;max-width:100%}
+#page-arge .ag-pay-edit {min-width:760px;width:100%}
+#page-arge .ag-pay-edit input {box-sizing:border-box;width:100%;min-width:110px;padding:9px;border:1px solid #415d70;border-radius:6px;background:#102739;color:#edf6f8}
+#page-arge .ag-pay-edit td:nth-child(2) input {min-width:280px}
+#page-arge .ag-pay-edit td:nth-child(3) input,#page-arge .ag-pay-edit td:nth-child(4) input {text-align:right}
+#page-arge .ag-pay-edit button,#page-arge .ag-pay-result-actions button,#page-arge .ag-pay-project-list button {padding:8px 12px;border:1px solid #488b8c;border-radius:7px;background:#193c4b;color:#e1f6f3;cursor:pointer}
+#page-arge .ag-pay-result-actions {display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+#page-arge .ag-pay-totals {color:#d8f0ee;font-weight:700}
+#page-arge .ag-pay-changed {border:1px solid #e3ad5d;border-radius:8px;animation:ag-pay-alert 2s ease-in-out infinite}
+#page-arge .ag-pay-result-actions dialog {max-width:min(90vw,600px);padding:24px;border:1px solid #488b8c;border-radius:12px;background:#102739;color:#edf6f8}
+#page-arge .ag-pay-result-actions dialog::backdrop {background:#020b19bb}
+@keyframes ag-pay-alert {50% {box-shadow:0 0 12px #e3ad5d99}}
+@media (prefers-reduced-motion:reduce) {#page-arge .ag-pay-changed {animation:none}}
+@media (max-width:800px) {#page-arge .ag-pay-actions {flex-wrap:wrap}#page-arge .ag-pay-edit input {font-size:16px}}

@@ -56,6 +56,8 @@ export function calculatePayrollVoucher(input) {
     adjustment = { before: wageRow.amount, difference, deducted: applied ? difference : 0, after: applied ? wageRow.amount - difference : wageRow.amount, applied };
     if (applied) wageRow.amount = adjustment.after;
   }
+  const rank = r => r.side === 'debit' && r.code === '361.01.001' ? 0 : r.side === 'debit' && r.code.startsWith('750.') ? 1 : r.side === 'debit' && r.code.startsWith('770.') ? 2 : r.code.startsWith('335.') ? 3 : r.code.startsWith('750.') ? 5 : 4;
+  rows.sort((a,b) => rank(a)-rank(b));
   return { year: input.year, month: input.month, rows, adjustment, complete: false };
 }
 
@@ -160,7 +162,7 @@ export function createPayrollDraftXml(result) {
   const rows=result.rows.map((row,index)=>{
     if(!/^\d{3}(?:\.\d+)+$/.test(row.code)||!['debit','credit'].includes(row.side))throw Error('Fişte geçersiz hesap satırı var.');
     if(row.side==='debit')debit+=row.amount;else credit+=row.amount;
-    return '<TRANSACTION>'+tag('GL_CODE',row.code)+tag('PARENT_GLCODE',row.code.split('.')[0])+tag(row.side==='debit'?'DEBIT':'CREDIT',amount(row.amount))+tag('LINENO',index+1)+tag('DESCRIPTION',row.description)+tag('TC_XRATE',1)+tag('TC_AMOUNT',amount(row.amount))+tag('QUANTITY',0)+tag('MONTH',result.month)+tag('YEAR',result.year)+tag('DOC_DATE',date)+'</TRANSACTION>';
+    return '<TRANSACTION>'+tag('GL_CODE',row.code)+tag('PARENT_GLCODE',row.code.split('.')[0])+tag(row.side==='debit'?'DEBIT':'CREDIT',amount(row.amount))+tag('LINENO',index+1)+tag('DESCRIPTION',row.logoDescription ?? row.description)+tag('TC_XRATE',1)+tag('TC_AMOUNT',amount(row.amount))+tag('QUANTITY',0)+tag('MONTH',result.month)+tag('YEAR',result.year)+tag('DOC_DATE',date)+'</TRANSACTION>';
   }).join('');
-  return '<?xml version="1.0" encoding="UTF-8"?>\n<GL_VOUCHERS><GL_VOUCHER>'+tag('TYPE',4)+tag('DATE',date)+tag('NOTES1',`${result.month}/${result.year} Ücret Tahakkuku Taslağı`)+tag('TOTAL_DEBIT',amount(debit))+tag('TOTAL_CREDIT',amount(credit))+'<TRANSACTIONS>'+rows+'</TRANSACTIONS>'+tag('DOC_DATE',date)+'</GL_VOUCHER></GL_VOUCHERS>';
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<GL_VOUCHERS><GL_VOUCHER DBOP="INS">'+tag('TYPE',4)+tag('DATE',date)+tag('NOTES1',`${result.year}/${months[result.month-1]} ÜCRET TAHAKKUKU`)+tag('TOTAL_DEBIT',amount(debit))+tag('TOTAL_CREDIT',amount(credit))+'<TRANSACTIONS>'+rows+'</TRANSACTIONS>'+tag('DOC_DATE',date)+'</GL_VOUCHER></GL_VOUCHERS>';
 }
