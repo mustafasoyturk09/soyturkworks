@@ -13,6 +13,7 @@
   const distributionSignature = (inputs, declaration) => inputs.every(Boolean) ? 'arge-229|' + inputs.map(item => item.id).join('|') + '|' + (declaration?.id || '') : null;
   const months = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
   root.innerHTML = `<div class="ag-shell">
+    <div id="ag-period-notice" class="ag-period-notice" role="status" hidden><div class="ag-period-notice-card"><span aria-hidden="true">!</span><strong>Çalışma Dönemini Seçiniz..</strong></div></div>
     <header class="ag-hero"><div><h1>Ar-Ge Dağılımları</h1></div></header>
     <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><h2 id="ag-period-title">Çalışma dönemini seç</h2></div><div class="ag-selects"><label><input id="ag-year" aria-label="Yıl" type="number" min="2000" max="2100" inputmode="numeric"></label><input id="ag-month" type="hidden" value=""><button type="button" class="ag-clear ef-trash" id="ag-clear" aria-label="Çalışma ekranını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Temizle</span></button></div><div class="ag-months" role="group" aria-label="Çalışılacak ay"></div></section>
     <section class="ag-upload" aria-label="Dönem belgeleri"><button type="button" id="ag-loose-open" class="ag-bulk-button">Dönem belgeleri</button><button class="ag-bulk" id="ag-bulk" type="button" aria-label="Dosya seç; dönem belgeleri için çift tıkla veya dosyaları buraya bırak"><span class="ag-paper-art" aria-hidden="true"><i></i>${Array.from({length:12}, (_, i) => `<b class="ag-storm-sheet ag-storm-sheet-${i % 4}"></b>`).join('')}</span></button><section class="ag-missing" id="ag-missing" aria-live="polite" hidden><h3>Eksik Belgeler</h3><ol id="ag-missing-list"></ol></section><dialog class="ag-loose-dialog" id="ag-loose-dialog" aria-labelledby="ag-loose-title"><div class="ag-dialog-head"><h2 id="ag-loose-title">Dönem belgeleri</h2><div class="ag-dialog-actions"><label class="ag-bulk-button">Dosya ekle<input id="ag-bulk-input" type="file" multiple hidden></label><button type="button" id="ag-loose-close" aria-label="Kapat">×</button></div></div><div id="ag-loose" class="ag-loose"></div><div class="ag-dialog-footer"><button type="button" id="ag-loose-cancel">Vazgeç</button></div></dialog><div class="ag-grid" id="ag-grid"></div></section>
@@ -357,18 +358,23 @@
       if (generation!==clearGeneration || selectedYear!==validYear() || selectedMonth!==Number(month.value)) { say('Dönem değiştiği veya temizlendiği için kalan dosyalar yüklenmedi.',true); break; }
       const saved=await addFiles(type,[file]);
       if (saved===false && type.id!=='other' && generation===clearGeneration && selectedYear===validYear() && selectedMonth===Number(month.value)) await addFiles(extraTypes.other,[file]);
-    } } } finally { bulkInProgress=false; scheduleAuto(); }
+    } } } finally { bulkInProgress=false; await refresh(); scheduleAuto(); }
   }
   bulkInput.addEventListener('change', () => { const files=Array.from(bulkInput.files); bulkInput.value=''; addBulk(files); });
   bulk.addEventListener('dragover', event => {event.preventDefault();stormDrag=true;setStorm(true);});
   bulk.addEventListener('dragleave', event => {if(!bulk.contains(event.relatedTarget)) {stormDrag=false;setStorm(stormHover);}});
   bulk.addEventListener('drop', event => {event.preventDefault();stormDrag=false;setStorm(stormHover);addBulk(event.dataTransfer.files);});
+  let missingPeriod = '', missingHadItems = false, missingDismissTimer = null;
   function renderMissing(records) {
     const panel = $('#ag-missing'), list = $('#ag-missing-list');
     list.replaceChildren();
     const selectedMonth = Number(month.value);
-    panel.hidden = !validYear() || !selectedMonth;
-    if (panel.hidden) return;
+    const period = validYear() && selectedMonth ? `${validYear()}-${selectedMonth}` : '';
+    if (period !== missingPeriod) {
+      clearTimeout(missingDismissTimer); missingDismissTimer = null; missingHadItems = false; missingPeriod = period;
+      panel.classList.remove('is-dissolving');
+    }
+    if (!period) { panel.hidden = true; return; }
     const present = new Set(records.filter(item => item.month === selectedMonth && activePreviews.has(item.id) && !item.derivedFrom).map(item => item.type));
     const declaration = !present.has('muhsgk'), declarationReceipt = !present.has('muhsgkThk');
     const required = [
@@ -387,8 +393,19 @@
       if (!title || (type && present.has(type))) continue;
       const item = document.createElement('li'); item.textContent = title; list.append(item);
     }
-    panel.classList.toggle('is-complete', !list.children.length);
-    if (!list.children.length) { const item = document.createElement('li'); item.textContent = 'Tüm Belgeler Tamamlandı'; list.append(item); }
+    const complete = !list.children.length;
+    panel.classList.toggle('is-complete', complete);
+    if (!complete) {
+      clearTimeout(missingDismissTimer); missingDismissTimer = null; missingHadItems = true;
+      panel.classList.remove('is-dissolving'); panel.hidden = false;
+    } else if (missingHadItems) {
+      const item = document.createElement('li'); item.textContent = 'Tüm Belgeler Tamamlandı'; list.append(item);
+      panel.hidden = false;
+      if (!bulkInProgress && !missingDismissTimer) {
+        panel.classList.add('is-dissolving');
+        missingDismissTimer = setTimeout(() => { panel.hidden = true; panel.classList.remove('is-dissolving'); missingHadItems = false; missingDismissTimer = null; }, 900);
+      }
+    } else panel.hidden = true;
   }
   function renderLoose(records) {
     loose.replaceChildren();
@@ -554,7 +571,13 @@
   const submenu = document.createElement('div'); submenu.className = 'sw-follow-submenu ag-submenu'; submenu.hidden = true;
   submenu.innerHTML = '<button type="button" data-ag-view="work">Dağılım Çalışması</button><button type="button" data-ag-view="archive">Dönem Arşivi</button><button type="button" data-ag-view="payroll">Ücret Tahakkuku</button>';
   nav.after(submenu); nav.setAttribute('aria-expanded', 'false');
+  let periodNoticeTimer;
+  function hidePeriodNotice() { clearTimeout(periodNoticeTimer); $('#ag-period-notice').hidden = true; }
   function showView(view) {
+    hidePeriodNotice();
+    if (view === 'work' && (!validYear() || !Number(month.value))) {
+      $('#ag-period-notice').hidden = false; periodNoticeTimer = setTimeout(hidePeriodNotice, 3000);
+    }
     $('#ag-work-view').hidden = view !== 'work'; $('.ag-archive').hidden = view !== 'archive'; $('.ag-payroll').hidden = view !== 'payroll';
     root.querySelector('.ag-hero h1').textContent = view === 'archive' ? 'Ar-Ge Dönem Arşivi' : view === 'payroll' ? 'Ücret Tahakkuku' : 'Ar-Ge Dağılımları';
     submenu.querySelectorAll('button').forEach(b => { const active = b.dataset.agView === view; b.classList.toggle('active', active); b.setAttribute('aria-current', active ? 'page' : 'false'); });
@@ -562,7 +585,7 @@
   }
   nav.addEventListener('click', () => { const opening = submenu.hidden; submenu.hidden = !opening; nav.setAttribute('aria-expanded', String(opening)); if (opening) showView('work'); });
   submenu.addEventListener('click', event => { const b = event.target.closest('[data-ag-view]'); if (!b) return; if (root.style.display === 'none') nav.click(); showView(b.dataset.agView); });
-  document.querySelector('body > aside').addEventListener('click', event => { const other = event.target.closest('.nav-item'); if (other && other !== nav) { submenu.hidden = true; nav.setAttribute('aria-expanded', 'false'); } });
+  document.querySelector('body > aside').addEventListener('click', event => { const other = event.target.closest('.nav-item'); if (other && other !== nav) { hidePeriodNotice(); submenu.hidden = true; nav.setAttribute('aria-expanded', 'false'); } });
   let previewCleanups = [];
   function clearPreviews() { previewCleanups.forEach(cleanup => cleanup()); previewCleanups = []; grid.querySelectorAll('.ag-card-previews').forEach(container => container.replaceChildren()); }
   const defaultExcelThemes = ['#ffffff','#000000','#e7e6e6','#44546a','#5b9bd5','#ed7d31','#a5a5a5','#ffc000','#4472c4','#70ad47'];

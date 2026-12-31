@@ -9,7 +9,7 @@ test('separate drops are processed in order while the first drop is still runnin
  const saved=[]; let release;
  const gate=new Promise(resolve=>{release=resolve;});
  const context={validYear:()=>2026,month:{value:'10'},clearGeneration:0,autoRunning:false,autoPending:false,
-  extraTypes:{other:{id:'other'}},say(){},scheduleAuto(){},
+  extraTypes:{other:{id:'other'}},say(){},scheduleAuto(){},async refresh(){},
   async classifyFile(file){if(file.name==='first') await gate; return {id:'pdf'};},
   async addFiles(type,files){saved.push(files[0].name);return true;}};
  vm.createContext(context);vm.runInContext(code,context);
@@ -23,7 +23,7 @@ test('queued files are not added to a different period', async () => {
  const source=readFileSync('src/arge.js','utf8');
  const code=source.slice(source.indexOf('  let bulkInProgress=false;'),source.indexOf('  bulkInput.addEventListener',source.indexOf('  let bulkInProgress=false;')));
  const saved=[];let release;const gate=new Promise(resolve=>{release=resolve;});
- const context={validYear:()=>2026,month:{value:'10'},clearGeneration:0,autoRunning:false,autoPending:false,extraTypes:{other:{id:'other'}},say(){},scheduleAuto(){},async classifyFile(){await gate;return {id:'pdf'};},async addFiles(type,files){saved.push(files[0].name);return true;}};
+ const context={validYear:()=>2026,month:{value:'10'},clearGeneration:0,autoRunning:false,autoPending:false,extraTypes:{other:{id:'other'}},say(){},scheduleAuto(){},async refresh(){},async classifyFile(){await gate;return {id:'pdf'};},async addFiles(type,files){saved.push(files[0].name);return true;}};
  vm.createContext(context);vm.runInContext(code,context);
  const pending=context.addBulk([{name:'first'}]);await context.addBulk([{name:'second'}]);context.month.value='11';release();await pending;
  assert.deepEqual(saved,[]);
@@ -64,10 +64,10 @@ test('bulk upload distinguishes declaration, receipt and 5510 service list', asy
 
 test('missing list updates for active files, partial declarations and selected month', () => {
  const source=readFileSync('src/arge.js','utf8');
- const code=source.slice(source.indexOf('  function renderMissing('),source.indexOf('  function renderLoose('));
+ const code=source.slice(source.indexOf('  let missingPeriod'),source.indexOf('  function renderLoose('));
  const list={children:[],replaceChildren(){this.children=[];},append(item){this.children.push(item);}};
- const panel={hidden:true,classList:{toggle(name,value){panel.complete=value;}}};
- const context={$:selector=>selector==='#ag-missing'?panel:list,month:{value:'10'},validYear:()=>2026,months:['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'],activePreviews:new Set(['a','b']),document:{createElement(){return {};}}};
+ const panel={hidden:true,classList:{toggle(name,value){panel.complete=value;},add(){},remove(){}}};
+ const context={$:selector=>selector==='#ag-missing'?panel:list,month:{value:'10'},validYear:()=>2026,months:['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'],activePreviews:new Set(['a','b']),document:{createElement(){return {};}},clearTimeout,setTimeout,bulkInProgress:false};
  vm.createContext(context);vm.runInContext(code,context);
  const labels=()=>list.children.map(item=>item.textContent);
  context.renderMissing([{id:'a',month:10,type:'adamay'},{id:'b',month:10,type:'muhsgk'},{id:'old',month:10,type:'payroll'}]);
@@ -77,4 +77,17 @@ test('missing list updates for active files, partial declarations and selected m
  context.month.value='11';context.renderMissing([]);
  assert.equal(labels()[0],'Ar-Ge Adam/Ay');assert.ok(labels().includes('Kasım Tahakkuk Listesi'));
  context.month.value='';context.renderMissing([]);assert.equal(panel.hidden,true);
+});
+
+test('completed missing panel dissolves only after queued uploads finish', () => {
+ const source=readFileSync('src/arge.js','utf8');
+ const code=source.slice(source.indexOf('  let missingPeriod'),source.indexOf('  function renderLoose('));
+ const list={children:[],replaceChildren(){this.children=[];},append(item){this.children.push(item);}};
+ const classes=new Set();const panel={hidden:true,classList:{toggle(name,value){value?classes.add(name):classes.delete(name);},add(name){classes.add(name);},remove(name){classes.delete(name);}}};
+ let dismiss;const context={$:selector=>selector==='#ag-missing'?panel:list,month:{value:'10'},validYear:()=>2026,months:Array(12).fill('Ekim'),activePreviews:new Set(),document:{createElement(){return {};}},clearTimeout(){},setTimeout(fn){dismiss=fn;return 1;},bulkInProgress:true};
+ vm.createContext(context);vm.runInContext(code,context);context.renderMissing([]);
+ const types=['adamay','muhsgk','muhsgkThk','payroll','dagilim','service5510','5746','sgdp','sgk5510','tahakkuk','sgkSgdp'];
+ const records=types.map((type,id)=>({id,month:10,type}));records.forEach(item=>context.activePreviews.add(item.id));
+ context.renderMissing(records);assert.equal(panel.hidden,false);assert.equal(classes.has('is-dissolving'),false);
+ context.bulkInProgress=false;context.renderMissing(records);assert.equal(classes.has('is-dissolving'),true);dismiss();assert.equal(panel.hidden,true);
 });
