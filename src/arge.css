@@ -507,3 +507,25 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 @keyframes ag-pay-alert {50% {box-shadow:0 0 12px #e3ad5d99}}
 @media (prefers-reduced-motion:reduce) {#page-arge .ag-pay-changed {animation:none}}
 @media (max-width:800px) {#page-arge .ag-pay-actions {flex-wrap:wrap}#page-arge .ag-pay-edit input {font-size:16px}}
+
+/* Ücret tahakkukunda ortak dönem ve ortalanmış çalışma alanı. */
+#page-arge .ag-payroll .ag-pay-intro {display:flex;flex-direction:column;justify-content:center;gap:14px;padding:24px;text-align:center;background:linear-gradient(120deg,#102439,#12384a);border-color:#345d79}
+#page-arge .ag-pay-intro h2 {margin:0;font-size:clamp(24px,2.3vw,32px)}
+#page-arge .ag-payroll .ag-pay-period {display:flex;justify-content:center;align-items:center;margin:0;padding:9px 22px;border:1px solid #5389a4;border-radius:999px;background:#102c41;color:#bfe6f7;font-size:15px;font-weight:700}
+#page-arge .ag-pay-content {margin-top:16px;padding:26px;border-color:#344f6c;background:#101f31}
+#page-arge .ag-pay-section-head h3,#page-arge #ag-pay-people h3,#page-arge #ag-pay-result h3 {margin:0 0 18px;text-align:center;color:#edf4fc}
+#page-arge .ag-pay-files {grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));margin-top:20px}
+#page-arge .ag-pay-file {align-items:center;justify-content:center;text-align:center;border-color:#537cad;background:#142c46}
+#page-arge .ag-pay-file:nth-child(3n + 2) {border-color:#8a69ac;background:#29233e}
+#page-arge .ag-pay-file:nth-child(3n) {border-color:#ac8355;background:#332b28}
+#page-arge .ag-pay-file.is-ready {border-color:#52a68f;background:#143a37}
+#page-arge .ag-pay-file-button {align-self:center}
+#page-arge .ag-pay-actions {justify-content:center;align-items:center;gap:12px}
+#page-arge .ag-pay-actions button {justify-content:center;align-self:center;min-height:44px}
+#page-arge .ag-pay-actions #ag-pay-read {border-color:#459dca;background:#205d85}
+#page-arge .ag-pay-actions #ag-pay-import {border-color:#aa83d4;background:#63477f}
+#page-arge .ag-pay-actions #ag-pay-clear {border-color:#db7589;background:#873b54}
+#page-arge .ag-pay-actions #ag-pay-status:not(:empty) {flex-basis:100%;text-align:center}
+#page-arge .ag-pay-result-actions {justify-content:center}
+@media(max-width:800px){#page-arge .ag-pay-actions {flex-direction:row;flex-wrap:wrap;justify-content:center}#page-arge .ag-pay-content {padding:20px}}
+@media(max-width:480px){#page-arge .ag-payroll .ag-pay-intro {padding:20px 14px}#page-arge .ag-pay-content {padding:18px 14px}#page-arge .ag-pay-actions {align-items:center}#page-arge .ag-pay-actions button {font-size:13px;padding:10px 12px}}

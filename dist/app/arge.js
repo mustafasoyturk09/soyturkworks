@@ -19,11 +19,9 @@
     </div>
     <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div class="ag-archive-heading"><h2 id="ag-archive-title">Yıllık Belge Arşivi</h2><span class="ag-count" id="ag-count"></span></div><div class="ag-archive-tools"><label class="ag-year-select"><select id="ag-archive-year" aria-label="Arşiv yılı"></select></label><button type="button" class="ag-clear ef-trash" id="ag-archive-clear" aria-label="Tüm arşivi temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Tümünü temizle</span></button></div></div><div id="ag-list"></div></section>
     <section class="ag-payroll" hidden aria-labelledby="ag-payroll-title">
-      <div class="ag-pay-intro"><div><span class="ag-pay-eyebrow">AR-GE / ÜCRET TAHAKKUKU</span><h2 id="ag-payroll-title">Dönem çalışması</h2><p>Belgeleri bir araya getir, proje dağılımını kontrol et ve muhasebe fişi taslağını hazırla.</p></div><div class="ag-pay-intro-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><rect x="5" y="4" width="22" height="24" rx="3"/><path d="M10 10h12M10 15h12M10 20h5M19 20h3M10 24h5M19 24h3"/></svg></div></div>
-      <div class="ag-pay-workflow" aria-label="İşlem adımları"><div><span>01</span><strong>Dönem seç</strong><small>Yıl ve ay</small></div><div><span>02</span><strong>Belgeleri oku</strong><small>Excel ve bildirgeler</small></div><div><span>03</span><strong>Dağılımı kontrol et</strong><small>Proje ve personel</small></div><div><span>04</span><strong>Fiş taslağı</strong><small>Muhasebe kayıtları</small></div></div>
-      <div class="ag-pay-content"><div class="ag-pay-section-head"><div><span class="ag-pay-kicker">ÇALIŞMA DÖNEMİ</span><h3>Dönem ve belgeler</h3><p>İşlem yapılacak dönemi seç. Dağılım çalışmasına eklenen belgeler bu ekranda da kullanılır.</p></div></div>
-      <div class="ag-pay-period"><label>Yıl <input id="ag-pay-year" type="number" min="2000" max="2100" inputmode="numeric"></label><label>Ay <select id="ag-pay-month"><option value="">Ay seç</option>${months.map((name,i)=>`<option value="${i+1}">${name}</option>`).join('')}</select></label><div class="ag-pay-period-note"><span aria-hidden="true">i</span><div><strong>Ortak dönem belgeleri</strong><small>Seçilen aya ait belgeler otomatik olarak listelenir.</small></div></div></div>
-      <div class="ag-pay-files" id="ag-pay-files"></div><div class="ag-pay-actions"><button type="button" id="ag-pay-read">Belgeleri oku <span aria-hidden="true">→</span></button><button type="button" id="ag-pay-import">Logo XML aç</button><input type="file" id="ag-pay-xml" accept=".xml,text/xml,application/xml" hidden><button type="button" id="ag-pay-clear" class="ag-clear ef-trash" aria-label="Fiş çalışmasını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Fişi temizle</span></button><span id="ag-pay-status" role="status" aria-live="polite"></span></div><div id="ag-pay-people"></div><div id="ag-pay-result"></div></div></section>
+      <div class="ag-pay-intro"><h2 id="ag-payroll-title">Ücret Tahakkuku</h2><div class="ag-pay-period" aria-label="Seçili çalışma dönemi"><span id="ag-pay-period" role="status"></span></div></div>
+      <div class="ag-pay-content"><div class="ag-pay-section-head"><h3>Dönem Belgeleri</h3></div>
+      <div class="ag-pay-files" id="ag-pay-files"></div><div class="ag-pay-actions"><button type="button" id="ag-pay-read">Belgeleri Oku</button><button type="button" id="ag-pay-import">Logo XML Aç</button><input type="file" id="ag-pay-xml" accept=".xml,text/xml,application/xml" hidden><button type="button" id="ag-pay-clear" class="ag-clear ef-trash" aria-label="Fiş çalışmasını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Fişi temizle</span></button><span id="ag-pay-status" role="status" aria-live="polite"></span></div><div id="ag-pay-people"></div><div id="ag-pay-result"></div></div></section>
     <div class="ag-status" id="ag-status" role="status" aria-live="polite" hidden></div>
   </div>`;
   const $ = s => root.querySelector(s);
@@ -922,17 +920,18 @@
     ['dagilim','İşlenmiş Ar-Ge dağılım Excel’i'], ['payroll','Personel tahakkuk listesi'], ['adamay','Proje Adam Ay Excel’i'],
     ['sgk5510','5510 SGK tahakkuk PDF'], ['tahakkuk','5746 SGK tahakkuk PDF'], ['sgkSgdp','SGDP tahakkuk PDF']
   ];
-  const payYear=$('#ag-pay-year'), payMonth=$('#ag-pay-month'), payStatus=$('#ag-pay-status'), payPeople=$('#ag-pay-people'), payResult=$('#ag-pay-result');
+  const payPeriod=$('#ag-pay-period'), payStatus=$('#ag-pay-status'), payPeople=$('#ag-pay-people'), payResult=$('#ag-pay-result');
   let payRevision=0, payInput=null;
   function payrollView(){
-    payYear.value=year.value;payMonth.value=month.value;
+    const selectedYear=validYear(), selectedMonth=Number(month.value);
+    payPeriod.textContent=selectedYear && selectedMonth ? `${months[selectedMonth-1]} ${selectedYear}` : 'Dağılım Çalışmasında Dönem Seçin';
     payInput=null;payPeople.replaceChildren();payResult.replaceChildren();payStatus.textContent='';
     payrollFileStatus();
   }
   async function payrollFileStatus(){
     const revision=++payRevision, area=$('#ag-pay-files'); area.replaceChildren();
     const selectedYear=validYear(),selectedMonth=Number(month.value);
-    if(!selectedYear||!selectedMonth){payStatus.textContent='Önce yıl ve ay seç.';return;}
+    if(!selectedYear||!selectedMonth){payStatus.textContent='Dağılım çalışmasında yıl ve ay seçin.';return;}
     try {
       const db=await database(), records=await new Promise((resolve,reject)=>{const req=db.transaction('metadata').objectStore('metadata').index('year').getAll(selectedYear);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
       if(revision!==payRevision)return;
@@ -953,15 +952,9 @@
       if(!payInput && payrollFiles.every(([id])=>current.some(x=>x.type===id))) $('#ag-pay-read').click();
     }catch(error){payStatus.textContent='Belgeler açılamadı: '+error.message;}
   }
-  function changePayrollPeriod(){
-    year.value=payYear.value;month.value=payMonth.value;monthButtons.classList.toggle('has-selection',!!month.value);
-    monthButtons.querySelectorAll('button').forEach((item,index)=>item.setAttribute('aria-pressed',String(month.value===String(index+1))));
-    if(validYear())setArchiveYear(year.value);payrollView();refresh();
-  }
-  payYear.addEventListener('change',changePayrollPeriod);payMonth.addEventListener('change',changePayrollPeriod);
   $('#ag-pay-read').addEventListener('click',async()=>{
     const selectedYear=validYear(),selectedMonth=Number(month.value),revision=++payRevision;
-    if(!selectedYear||!selectedMonth){payStatus.textContent='Önce geçerli bir yıl ve ay seç.';return;}
+    if(!selectedYear||!selectedMonth){payStatus.textContent='Dağılım çalışmasında geçerli bir yıl ve ay seçin.';return;}
     payStatus.textContent='Belgeler okunuyor…';payInput=null;payPeople.replaceChildren();payResult.replaceChildren();
     try{
       const db=await database(),records=await new Promise((resolve,reject)=>{const req=db.transaction('metadata').objectStore('metadata').index('year').getAll(selectedYear);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
@@ -984,15 +977,14 @@
       if(revision!==payRevision||selectedYear!==validYear()||selectedMonth!==Number(month.value))return;
       payInput={...payroll,projects:allocation.projects,year:selectedYear,month:selectedMonth,sgk5510,sgk5746,sgdpPremium:sgdp.premium};
       const projectPanel=document.createElement('section');projectPanel.className='ag-pay-projects';
-      const projectHeading=document.createElement('h3');projectHeading.textContent='Proje muhasebe kodları';
-      const projectNote=document.createElement('p');projectNote.textContent='Kodlar dağılım Excel’inden okunur. Gerekiyorsa bu dönem için düzeltin; tüm proje hesaplarına ve tahakkuk Excel’ine uygulanır.';
+      const projectHeading=document.createElement('h3');projectHeading.textContent='Proje Muhasebe Kodları';
       const projectList=document.createElement('div');projectList.className='ag-pay-project-list';
       let knownProjects={};try{knownProjects=JSON.parse(window.SWWorkspace.storage.getItem('arge_payroll_projects_v1')||'{}')||{};}catch{knownProjects={};}
       let knownTitles=Object.keys(knownProjects);
       if(!knownTitles.length){for(const project of allocation.projects)knownProjects[project.title]=project.code;try{window.SWWorkspace.storage.setItem('arge_payroll_projects_v1',JSON.stringify(knownProjects));knownTitles=Object.keys(knownProjects);}catch{payStatus.textContent='Proje karşılaştırması kaydedilemedi.';}}
       for(const project of allocation.projects){const label=document.createElement('label'),name=document.createElement('span'),input=document.createElement('input'),confirm=document.createElement('button');name.textContent=project.title;input.value=project.code;input.placeholder='750.15';input.autocomplete='off';input.setAttribute('aria-label',project.title+' muhasebe kodu');const changed=knownTitles.length>0 && knownProjects[project.title]!==project.code;if(changed){label.classList.add('ag-pay-changed');name.textContent+=' · Yeni/değişen proje, kodu kontrol edin';}confirm.type='button';confirm.textContent='Onayla';confirm.addEventListener('click',()=>{const code=input.value.trim();if(!/^750\.\d+$/.test(code)){payStatus.textContent='Geçerli proje kodu girin.';return;}knownProjects[project.title]=code;try{window.SWWorkspace.storage.setItem('arge_payroll_projects_v1',JSON.stringify(knownProjects));label.classList.remove('ag-pay-changed');}catch{payStatus.textContent='Proje onayı kaydedilemedi.';}});input.addEventListener('input',()=>{label.classList.add('ag-pay-changed');payResult.replaceChildren();});project.codeInput=input;label.append(name,input,confirm);projectList.append(label);}
       if(knownTitles.length){const missing=knownTitles.filter(title=>!allocation.projects.some(p=>p.title===title));if(missing.length){const note=document.createElement('p'),ack=document.createElement('button');note.className='ag-pay-changed ag-pay-missing';note.textContent='Bu dönemde bulunmayan önceki projeler: '+missing.join(', ');ack.type='button';ack.textContent='Kontrol ettim';ack.addEventListener('click',()=>{for(const title of missing)delete knownProjects[title];try{window.SWWorkspace.storage.setItem('arge_payroll_projects_v1',JSON.stringify(knownProjects));note.remove();}catch{payStatus.textContent='Proje onayı kaydedilemedi.';}});note.append(' ',ack);projectPanel.append(note);}}
-      projectPanel.append(projectHeading,projectNote,projectList);
+      projectPanel.append(projectHeading,projectList);
       const effectiveProjects=()=>{const seen=new Set();return allocation.projects.map(project=>{const code=project.codeInput.value.trim();if(!/^750\.\d+$/.test(code)||seen.has(code))throw Error('Proje kodlarını 750.15 biçiminde ve birbirinden farklı girin.');seen.add(code);return {...project,code};});};
       let codes={};try{codes=JSON.parse(window.SWWorkspace.storage.getItem('arge_payroll_codes_v1')||'{}');if(!codes||typeof codes!=='object'||Array.isArray(codes))codes={};}catch{codes={};}
       const downloadTax=document.createElement('button');downloadTax.type='button';downloadTax.textContent='Dağıtılmış tahakkuk Excel’ini indir';
@@ -1010,12 +1002,12 @@
         const firstRow=Math.min(...allocation.lines.map(line=>line.row)),totalRow=Math.max(...allocation.lines.map(line=>line.row))+1;columns.forEach((col,i)=>{const cell=sheet.getRow(totalRow).getCell(col),letter=window.XLSX.utils.encode_col(col-1);cell.value={formula:`SUM(${letter}${firstRow}:${letter}${totalRow-1})`,result:allocation.lines.reduce((sum,line)=>sum+(line.stamp+line.income)*line.values[i],0)};cell.border=border;cell.numFmt='#,##0.00';cell.font={bold:true};});
         const data=await workbook.xlsx.writeBuffer(),url=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),link=document.createElement('a');link.href=url;link.download=`tahakkuk-dagitim-${selectedYear}-${String(selectedMonth).padStart(2,'0')}.xlsx`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
       }catch(error){payStatus.textContent='Tahakkuk Excel’i hazırlanamadı: '+error.message;}});
-      const heading=document.createElement('h3');heading.textContent='Personel hesap kodları';const note=document.createElement('p');note.textContent='Her personelin 335 hesap kodunu gir. Kodlar bu cihazda ve seçili firmada saklanır.';
+      const heading=document.createElement('h3');heading.textContent='Personel Hesap Kodları';
       const table=document.createElement('div');table.className='ag-pay-personnel';
       for(const person of payroll.personnel){const label=document.createElement('label');const name=document.createElement('span');name.textContent=person.name;const input=document.createElement('input');input.placeholder='335.01.001';input.value=typeof codes[person.name]==='string'?codes[person.name]:'';input.autocomplete='off';input.setAttribute('aria-label',person.name+' hesap kodu');input.addEventListener('input',()=>{codes[person.name]=input.value.trim();try{window.SWWorkspace.storage.setItem('arge_payroll_codes_v1',JSON.stringify(codes));}catch{payStatus.textContent='Kodlar cihaza kaydedilemedi.';}payResult.replaceChildren();});person.codeInput=input;label.append(name,input);table.append(label);}
       const calculate=document.createElement('button');calculate.type='button';calculate.textContent='Fiş taslağını hazırla';calculate.addEventListener('click',()=>{
         try{const result=core.calculatePayrollVoucher({...payInput,projects:effectiveProjects(),personnel:payInput.personnel.map(p=>({name:p.name,net:p.net,code:p.codeInput.value.trim()}))});showPayrollResult(result,core);}catch(error){payResult.replaceChildren();payResult.textContent=error.message;}
-      });table.addEventListener('input',()=>{if(payroll.personnel.every(p=>/^335(?:\.\d+)+$/.test(p.codeInput.value.trim())))calculate.click();});payPeople.append(projectPanel,downloadTax,heading,note,table,calculate);payStatus.textContent=payroll.personnel.length+' personel okundu.';if(payroll.personnel.every(p=>/^335(?:\.\d+)+$/.test(p.codeInput.value.trim())))calculate.click();
+      });table.addEventListener('input',()=>{if(payroll.personnel.every(p=>/^335(?:\.\d+)+$/.test(p.codeInput.value.trim())))calculate.click();});payPeople.append(projectPanel,downloadTax,heading,table,calculate);payStatus.textContent=payroll.personnel.length+' personel okundu.';if(payroll.personnel.every(p=>/^335(?:\.\d+)+$/.test(p.codeInput.value.trim())))calculate.click();
     }catch(error){if(revision===payRevision)payStatus.textContent='Belgeler okunamadı: '+(error.message||'Bilinmeyen hata');}
   });
   $('#ag-pay-clear').addEventListener('click',()=>{payRevision++;payInput=null;payPeople.replaceChildren();payResult.replaceChildren();payStatus.textContent='Fiş çalışması temizlendi. Belgeler korunuyor.';});
