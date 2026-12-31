@@ -573,7 +573,7 @@
   const genieSmoke = document.createElement('div'); genieSmoke.className = 'ag-genie-smoke'; genieSmoke.hidden = true; genieSmoke.setAttribute('aria-hidden', 'true');
   document.body.append(genieSmoke, periodNotice);
   function hidePeriodNotice() { clearTimeout(periodNoticeTimer); const notice = periodNotice; notice.hidden = true; notice.classList.remove('is-dissolving'); genieSmoke.hidden = true; genieSmoke.classList.remove('is-returning'); }
-  function dissolvePeriodNotice() { const notice = periodNotice; notice.classList.add('is-dissolving'); genieSmoke.classList.add('is-returning'); periodNoticeTimer = setTimeout(hidePeriodNotice, 1800); }
+  function dissolvePeriodNotice() { const notice = periodNotice; notice.classList.add('is-dissolving'); genieSmoke.classList.add('is-returning'); periodNoticeTimer = setTimeout(hidePeriodNotice, 1500); }
   function showView(view) {
     hidePeriodNotice();
     $('#ag-work-view').hidden = view !== 'work'; $('.ag-archive').hidden = view !== 'archive'; $('.ag-payroll').hidden = view !== 'payroll';
@@ -586,12 +586,8 @@
       const y = Math.max(0, Math.min(window.innerHeight, book.top + book.height / 2));
       periodNotice.style.setProperty('--genie-x', `${x - window.innerWidth / 2}px`);
       periodNotice.style.setProperty('--genie-y', `${y - window.innerHeight / 2}px`);
-      for (const [suffix, fraction] of [['78', .78], ['35', .35], ['15', .15], ['65', .65]]) {
-        periodNotice.style.setProperty(`--genie-x-${suffix}`, `${(x - window.innerWidth / 2) * fraction}px`);
-        periodNotice.style.setProperty(`--genie-y-${suffix}`, `${(y - window.innerHeight / 2) * fraction}px`);
-      }
       genieSmoke.style.left = `${x}px`; genieSmoke.style.top = `${y}px`;
-      genieSmoke.hidden = false; periodNotice.hidden = false; periodNoticeTimer = setTimeout(dissolvePeriodNotice, 4900);
+      genieSmoke.hidden = false; periodNotice.hidden = false; periodNoticeTimer = setTimeout(dissolvePeriodNotice, 4500);
     }
   }
   nav.addEventListener('click', () => { const opening = submenu.hidden; submenu.hidden = !opening; nav.setAttribute('aria-expanded', String(opening)); if (opening) showView('work'); });

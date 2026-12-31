@@ -590,24 +590,24 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 #page-arge .ag-book-stage{position:relative;z-index:2;width:min(230px,55vw);margin:0 auto 18px}
 #page-arge .ag-book-stage .ag-bulk{width:100%;margin:0}
 #ag-period-notice[hidden],.ag-genie-smoke[hidden]{display:none}
-#ag-period-notice{position:fixed;z-index:2147483640;left:50%;top:50%;width:min(475px,90vw,65vh);aspect-ratio:5/4;transform:translate(-50%,-50%);pointer-events:none;text-align:center;animation:ag-genie-rise 1.9s cubic-bezier(.22,.61,.36,1) both}
-#ag-period-notice .ag-genie{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 15px #35dbe866)}
-#ag-period-notice .ag-genie-glow{position:absolute;inset:18% 12% -4%;background:radial-gradient(ellipse at 50% 75%,#5ee7e955,transparent 60%);filter:blur(22px);animation:ag-genie-glow 2.5s ease-in-out infinite alternate}
-#ag-period-notice strong{position:absolute;left:78%;top:19%;width:max-content;max-width:44%;transform:translateX(-50%);color:#fff;font-size:clamp(11px,3.2vw,19px);font-weight:900;line-height:1.2;white-space:nowrap;letter-spacing:-.02em;text-shadow:0 1px 2px #00111e,0 0 5px #00111e,0 0 10px #00111e,0 0 18px #00d9ef;animation:ag-genie-words .5s ease-out 1.4s both}
-#ag-period-notice.is-dissolving{animation:ag-genie-return 1.8s cubic-bezier(.42,0,.65,1) forwards}
+#ag-period-notice{position:fixed;z-index:2147483640;left:50%;top:50%;width:min(475px,90vw,65vh);aspect-ratio:5/4;transform:translate(-50%,-50%);pointer-events:none;text-align:center;will-change:transform,opacity;animation:ag-genie-rise 1.5s cubic-bezier(.25,.1,.25,1) both}
+#ag-period-notice .ag-genie{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:100%;height:100%;object-fit:contain}
+#ag-period-notice .ag-genie-glow{position:absolute;inset:18% 12% -4%;background:radial-gradient(ellipse at 50% 75%,#5ee7e955,transparent 60%);opacity:.65}
+#ag-period-notice strong{position:absolute;left:78%;top:19%;width:max-content;max-width:44%;transform:translateX(-50%);color:#fff;font-size:clamp(11px,3.2vw,19px);font-weight:900;line-height:1.2;white-space:nowrap;letter-spacing:-.02em;text-shadow:0 1px 2px #00111e,0 0 5px #00111e,0 0 10px #00111e,0 0 18px #00d9ef;animation:ag-genie-words .4s ease-out 1.1s both}
+#ag-period-notice.is-dissolving{animation:ag-genie-return 1.5s cubic-bezier(.42,0,.58,1) forwards}
 #ag-period-notice.is-dissolving strong{animation:ag-genie-words-away .35s ease-in forwards}
 .ag-genie-smoke{position:fixed;z-index:2147483639;width:min(320px,65vw,58vh);aspect-ratio:1;transform:translate(-50%,-55%);pointer-events:none}
-.ag-genie-smoke::before,.ag-genie-smoke::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 36% 62%,#b2f7ed88,transparent 32%),radial-gradient(ellipse at 65% 57%,#81d9e888,transparent 31%),radial-gradient(ellipse at 52% 80%,#fff5d466,transparent 30%);filter:blur(13px);opacity:0;animation:ag-smoke-emerge 2.4s ease-out both}
-.ag-genie-smoke::after{inset:10%;animation-delay:.2s;animation-duration:2.6s;filter:blur(20px)}
-.ag-genie-smoke.is-returning::before,.ag-genie-smoke.is-returning::after{animation:ag-smoke-settle 1.8s ease-in-out both}
+.ag-genie-smoke::before,.ag-genie-smoke::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 36% 62%,#b2f7ed88,transparent 32%),radial-gradient(ellipse at 65% 57%,#81d9e888,transparent 31%),radial-gradient(ellipse at 52% 80%,#fff5d466,transparent 30%);opacity:0;will-change:transform,opacity;animation:ag-smoke-emerge 2.4s ease-out both}
+.ag-genie-smoke::after{inset:10%;animation-delay:.2s;animation-duration:2.6s}
+.ag-genie-smoke.is-returning::before,.ag-genie-smoke.is-returning::after{animation:ag-smoke-settle 1.5s ease-in-out both}
 .ag-genie-smoke.is-returning::after{animation-delay:0s}
-@keyframes ag-genie-rise{0%,8%{opacity:0;transform:translate(calc(-50% + var(--genie-x)),calc(-50% + var(--genie-y))) scale(.06,.12) skewX(-8deg);filter:blur(12px)}32%{opacity:.65;transform:translate(calc(-50% + var(--genie-x-78) - 8px),calc(-50% + var(--genie-y-78))) scale(.2,.48) skewX(-7deg);filter:blur(5px)}68%{opacity:1;transform:translate(calc(-50% + var(--genie-x-35) + 8px),calc(-50% + var(--genie-y-35))) scale(.72,.92) skewX(3deg);filter:blur(1px)}100%{opacity:1;transform:translate(-50%,-50%) scale(1);filter:blur(0)}}
-@keyframes ag-genie-return{0%{opacity:1;transform:translate(-50%,-50%) scale(1);filter:blur(0)}38%{opacity:1;transform:translate(calc(-50% + var(--genie-x-15)),calc(-50% + var(--genie-y-15))) scale(.78,1.02) skewX(-5deg);filter:blur(0)}72%{opacity:.88;transform:translate(calc(-50% + var(--genie-x-65)),calc(-50% + var(--genie-y-65))) scale(.28,.68) skewX(7deg);filter:blur(2px)}100%{opacity:0;transform:translate(calc(-50% + var(--genie-x)),calc(-50% + var(--genie-y))) scale(.04,.08) skewX(4deg);filter:blur(10px)}}
+@keyframes ag-genie-rise{from{opacity:0;transform:translate(calc(-50% + var(--genie-x)),calc(-50% + var(--genie-y))) scale(.08,.16)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes ag-genie-return{from{opacity:1;transform:translate(-50%,-50%) scale(1)}to{opacity:0;transform:translate(calc(-50% + var(--genie-x)),calc(-50% + var(--genie-y))) scale(.08,.16)}}
 @keyframes ag-smoke-emerge{0%{opacity:0;transform:translateY(20%) scale(.2)}25%{opacity:.8}65%{opacity:.45;transform:translate(-8%,-12%) scale(1)}100%{opacity:0;transform:translate(10%,-35%) scale(1.35)}}
 @keyframes ag-smoke-settle{0%{opacity:0;transform:translateY(-18%) scale(1.1)}42%{opacity:.65;transform:translate(5%,-8%) scale(1)}100%{opacity:0;transform:translateY(15%) scale(.2)}}
 @keyframes ag-genie-glow{to{opacity:.65;transform:scale(1.1)}}
 @keyframes ag-genie-words{from{opacity:0;transform:translateX(-50%) translateY(5px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
-@keyframes ag-genie-words-away{to{opacity:0;filter:blur(3px)}}
+@keyframes ag-genie-words-away{to{opacity:0}}
 #page-arge .ag-missing.is-dissolving{position:relative;pointer-events:none;animation:ag-dust-away .9s ease-in forwards}
 #page-arge .ag-missing.is-dissolving::after{content:"";position:absolute;inset:-25%;pointer-events:none;background:radial-gradient(circle at 25% 45%,#d4e4ebaa 0 2px,transparent 8px),radial-gradient(circle at 70% 40%,#d4e4eb99 0 3px,transparent 12px),radial-gradient(circle at 48% 60%,#e6eff6aa 0 4px,transparent 18px),radial-gradient(circle at 80% 65%,#c6d9e499 0 3px,transparent 15px);animation:ag-dust-cloud .9s ease-out forwards}
 @keyframes ag-dust-away{0%,20%{opacity:1;transform:scale(1);filter:blur(0)}100%{opacity:0;transform:translateY(-14px) scale(1.07);filter:blur(9px)}}
