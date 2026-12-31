@@ -1,3 +1,18 @@
+// Yalnızca doğrulanmış ad–kod çiftlerini aktar; mevcut veya tekrarlı kodları değiştirme.
+export function mergePayrollPersonnelCodes(existing, entries) {
+  if (!Array.isArray(entries)) throw new Error('Personel kodları dosyası geçersiz.');
+  const codes = Object.assign(Object.create(null), existing), used = new Map();
+  for (const [name, code] of Object.entries(codes)) if (typeof code === 'string' && code) used.set(code, name);
+  let added = 0, skipped = 0;
+  for (const entry of entries) {
+    const name = typeof entry?.name === 'string' ? entry.name.trim() : '', code = typeof entry?.code === 'string' ? entry.code.trim() : '';
+    if (!name || ['__proto__', 'constructor', 'prototype'].includes(name) || !/^335(?:\.\d+)+$/.test(code)) throw new Error('Personel adı veya 335 kodu geçersiz.');
+    if ((codes[name] && codes[name] !== code) || (used.has(code) && used.get(code) !== name)) { skipped++; continue; }
+    if (!codes[name]) { codes[name] = code; used.set(code, name); added++; }
+  }
+  return {codes, added, skipped};
+}
+
 // Logo XML yalnızca cari kod içerir; eşleştirme önceden doğrulanmış kodlarla yapılır.
 export function reconcilePayrollPersonnel(rows, personnel) {
   const old = new Map();

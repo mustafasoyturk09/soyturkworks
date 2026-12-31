@@ -21,7 +21,7 @@
     <section class="ag-payroll" hidden aria-labelledby="ag-payroll-title">
       <div class="ag-pay-intro"><h2 id="ag-payroll-title">Ücret Tahakkuku</h2><div class="ag-pay-period" aria-label="Seçili çalışma dönemi"><span id="ag-pay-period" role="status"></span></div></div>
       <div class="ag-pay-content"><div class="ag-pay-section-head"><h3>DÖNEM BELGELERİ</h3></div>
-      <div class="ag-pay-files" id="ag-pay-files"></div><div class="ag-pay-actions"><button type="button" id="ag-pay-read">Belgeleri Oku</button><button type="button" id="ag-pay-import" hidden tabindex="-1">Logo XML</button><input type="file" id="ag-pay-xml" accept=".xml,text/xml,application/xml" hidden><button type="button" id="ag-pay-clear" class="ag-clear ef-trash" aria-label="Fiş çalışmasını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Fişi temizle</span></button><span id="ag-pay-status" role="status" aria-live="polite"></span></div><div id="ag-pay-people"></div><div id="ag-pay-result"></div></div></section>
+      <div class="ag-pay-files" id="ag-pay-files"></div><div class="ag-pay-actions"><button type="button" id="ag-pay-read">Belgeleri Oku</button><button type="button" id="ag-pay-code-import">335 kodlarını yükle</button><input id="ag-pay-code-file" type="file" accept=".json,application/json" hidden><button type="button" id="ag-pay-import" hidden tabindex="-1">Logo XML</button><input type="file" id="ag-pay-xml" accept=".xml,text/xml,application/xml" hidden><button type="button" id="ag-pay-clear" class="ag-clear ef-trash" aria-label="Fiş çalışmasını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Fişi temizle</span></button><span id="ag-pay-status" role="status" aria-live="polite"></span></div><div id="ag-pay-people"></div><div id="ag-pay-result"></div></div></section>
     <div class="ag-status" id="ag-status" role="status" aria-live="polite" hidden></div>
   </div>`;
   const $ = s => root.querySelector(s);
@@ -986,6 +986,20 @@
   ];
   const payPeriod=$('#ag-pay-period'), payStatus=$('#ag-pay-status'), payPeople=$('#ag-pay-people'), payResult=$('#ag-pay-result');
   let payRevision=0, payInput=null;
+  const codeFile=$('#ag-pay-code-file');
+  $('#ag-pay-code-import').addEventListener('click',()=>codeFile.click());
+  codeFile.addEventListener('change',async()=>{try{
+    const file=codeFile.files?.[0];if(!file)return;
+    if(file.size>1024*1024)throw Error('Kod dosyası çok büyük.');
+    const data=JSON.parse(await file.text()), core=await import('./arge-payroll-calculation.mjs?v=10');
+    const existing=JSON.parse(window.SWWorkspace.storage.getItem('arge_payroll_codes_v1')||'{}');
+    if(!existing || typeof existing!=='object' || Array.isArray(existing))throw Error('Kayıtlı kodlar okunamadı.');
+    const merged=core.mergePayrollPersonnelCodes(existing,data.personnel);
+    window.SWWorkspace.storage.setItem('arge_payroll_codes_v1',JSON.stringify(merged.codes));
+    const updated=payResult._applyPrivateCodes?.(merged.codes)||0;
+    payStatus.textContent=`335 kodları kaydedildi; ${updated} fiş satırı güncellendi.`+(merged.skipped?` ${merged.skipped} çakışma atlandı; elle kontrol edin.`:'');
+  }catch(error){payStatus.textContent='335 kodları yüklenemedi: '+error.message;}finally{codeFile.value='';}});
+
   function payrollView(){
     const selectedYear=validYear(), selectedMonth=Number(month.value);
     payPeriod.textContent=selectedYear && selectedMonth ? `${months[selectedMonth-1]} ${selectedYear}` : 'Dağılım Çalışmasında Dönem Seçin';
@@ -1018,7 +1032,7 @@
       const getRecord=id=>id==='dagilim'&&processed?processed:current.find(x=>x.type===id);
       const chosen=payrollFiles.map(([id,title])=>{const item=getRecord(id);if(!item)throw Error(title+' eksik.');return item;});
       const blobs=await Promise.all(chosen.map(item=>new Promise((resolve,reject)=>{const req=db.transaction('files').objectStore('files').get(item.id);req.onsuccess=()=>req.result?.blob?resolve(req.result.blob):reject(Error('Belge bulunamadı.'));req.onerror=()=>reject(req.error);})));
-      const core=await import('./arge-payroll-calculation.mjs?v=9');
+      const core=await import('./arge-payroll-calculation.mjs?v=10');
       const books=await Promise.all(blobs.slice(0,3).map(async blob=>window.XLSX.read(await blob.arrayBuffer(),{type:'array',cellStyles:true})));
       const payroll=core.readPayroll(books[1],selectedYear,selectedMonth,window.XLSX),projects=core.readProjects(books[0],selectedYear,selectedMonth,window.XLSX);
       if(payroll.personnel.some(p=>p.identity)){let salt=window.SWWorkspace.storage.getItem('arge_payroll_identity_salt_v1');if(!/^[a-f0-9]{64}$/.test(salt||'')){salt=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');window.SWWorkspace.storage.setItem('arge_payroll_identity_salt_v1',salt);}await Promise.all(payroll.personnel.map(async person=>{if(!person.identity)return;const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+person.identity));person.identityToken=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');delete person.identity;}));}
@@ -1059,8 +1073,9 @@
       const summary=document.createElement('summary');summary.textContent='Proje kodları ve Excel çıktısı';
       const calculate=document.createElement('button');calculate.type='button';calculate.textContent='Fişi güncelle';calculate.addEventListener('click',()=>{
         try{
+          codes=JSON.parse(window.SWWorkspace.storage.getItem('arge_payroll_codes_v1')||'{}');
           const projects=effectiveProjects(true), projectSnapshot=projects.map(p=>p.code).join('|');
-          const result=core.calculatePayrollVoucher({...payInput,projects,allowMissingPersonnelCodes:true,personnel:payInput.personnel.map(p=>({name:p.name,net:p.net,code:p.identityToken?(typeof identityCodes[p.identityToken]==='string'?identityCodes[p.identityToken]:''):(typeof codes[p.name]==='string'?codes[p.name]:'')}))});
+          const result=core.calculatePayrollVoucher({...payInput,projects,allowMissingPersonnelCodes:true,personnel:payInput.personnel.map(p=>({name:p.name,net:p.net,code:(p.identityToken&&typeof identityCodes[p.identityToken]==='string'&&identityCodes[p.identityToken])||(typeof codes[p.name]==='string'?codes[p.name]:'')}))});
           result.savePersonnelCode=(name,code)=>{const person=payInput.personnel.find(p=>p.name===name);try{if(person?.identityToken){if(code)identityCodes[person.identityToken]=code;else delete identityCodes[person.identityToken];window.SWWorkspace.storage.setItem('arge_payroll_identity_codes_v1',JSON.stringify(identityCodes));}else{codes[name]=code;window.SWWorkspace.storage.setItem('arge_payroll_codes_v1',JSON.stringify(codes));}}catch{payStatus.textContent='Kodlar cihaza kaydedilemedi.';}};
           result.validateExport=()=>{if(!payInput||payInput.year!==validYear()||payInput.month!==Number(month.value))throw Error('Dönem değişti; belgeleri tekrar okuyun.');if(effectiveProjects().map(p=>p.code).join('|')!==projectSnapshot)throw Error('Proje kodları değişti; fişi güncelleyin.');core.validatePayrollPersonnel(result.rows,payInput.personnel);};
           showPayrollResult(result,core);
@@ -1087,10 +1102,10 @@
       const sourceDate=voucher.querySelector(':scope > DATE')?.textContent?.trim()||'',expectedSuffix=`.${String(selectedMonth).padStart(2,'0')}.${selectedYear}`;
       if(!payInput||payInput.year!==selectedYear||payInput.month!==selectedMonth)throw Error('Önce seçili dönemin tahakkuk belgelerini okuyun.');
       if(!sourceDate.endsWith(expectedSuffix))throw Error('XML tarihi seçili dönemle uyuşmuyor.');
-      const core=await import('./arge-payroll-calculation.mjs?v=9');
+      const core=await import('./arge-payroll-calculation.mjs?v=10');
       if(!payInput||payInput.year!==selectedYear||payInput.month!==selectedMonth||validYear()!==selectedYear||Number(month.value)!==selectedMonth)throw Error('Dönem değişti; belgeleri tekrar okuyun.');
       let identityCodes={},codes={};try{identityCodes=JSON.parse(window.SWWorkspace.storage.getItem('arge_payroll_identity_codes_v1')||'{}')||{};codes=JSON.parse(window.SWWorkspace.storage.getItem('arge_payroll_codes_v1')||'{}')||{};}catch{identityCodes={};codes={};}
-      const personnel=payInput.personnel.map(p=>({...p,code:p.identityToken?(typeof identityCodes[p.identityToken]==='string'?identityCodes[p.identityToken]:''):(typeof codes[p.name]==='string'?codes[p.name]:'')}));
+      const personnel=payInput.personnel.map(p=>({...p,code:(p.identityToken&&typeof identityCodes[p.identityToken]==='string'&&identityCodes[p.identityToken])||(typeof codes[p.name]==='string'?codes[p.name]:'')}));
       const result={year:selectedYear,month:selectedMonth,rows:core.reconcilePayrollPersonnel(nonzeroRows,personnel),sourceXml,sourceDate,voucherNo:voucher.querySelector(':scope > NUMBER')?.textContent||'',detail:voucher.querySelector(':scope > NOTES1')?.textContent||''};
       result.savePersonnelCode=(name,code)=>{const person=payInput?.personnel.find(p=>p.name===name);try{if(person?.identityToken){if(code)identityCodes[person.identityToken]=code;else delete identityCodes[person.identityToken];window.SWWorkspace.storage.setItem('arge_payroll_identity_codes_v1',JSON.stringify(identityCodes));}else if(person){codes[name]=code;window.SWWorkspace.storage.setItem('arge_payroll_codes_v1',JSON.stringify(codes));}}catch{payStatus.textContent='Kodlar cihaza kaydedilemedi.';}};
       result.validateExport=()=>{if(!payInput||payInput.year!==selectedYear||payInput.month!==selectedMonth||validYear()!==selectedYear||Number(month.value)!==selectedMonth)throw Error('Dönem değişti; belgeleri tekrar okuyun.');core.validatePayrollPersonnel(result.rows,payInput.personnel);};
@@ -1163,6 +1178,13 @@
       for(const side of ['debit','credit'])field(row.side===side?format(row.amount):'',side==='debit'?'borç':'alacak',v=>{const clean=v.trim().replace(/\./g,'').replace(',','.');if(!clean){if(row.side===side)row.amount=0;return;}if(!/^\d+(?:\.\d{1,2})?$/.test(clean))throw Error('Geçerli bir tutar girin.');const amount=Math.round(Number(clean)*100);if(!Number.isSafeInteger(amount))throw Error('Tutar çok büyük.');row.side=side;row.amount=amount;});
       cell('');cell('');field(row.logoDescription,'açıklama',v=>{row.logoDescription=v;});const td=document.createElement('td'),insert=document.createElement('button'),remove=document.createElement('button');td.className='ag-pay-row-actions';insert.type=remove.type='button';insert.textContent='+';insert.title='Bu satırın üstüne satır ekle';insert.setAttribute('aria-label',`${index+1}. satırın üstüne satır ekle`);insert.addEventListener('click',()=>insertRow(index));remove.textContent='×';remove.title='Satırı sil';remove.setAttribute('aria-label',`${index+1}. satırı sil`);remove.addEventListener('click',()=>{remember();result.rows.splice(index,1);render();});td.append(insert,remove);tr.append(td);body.append(tr);});update();renderPersonnelWarnings();}
     table.append(body);wrap.append(table);render();
+    payResult._applyPrivateCodes=mappings=>{
+      if(!payResult.contains(table))return 0;
+      const used=new Set(result.rows.map(row=>row.currentCode).filter(Boolean)), targets=[];
+      for(const row of result.rows){const code=row.personName&&mappings[row.personName];if(!row.currentCode&&code&&!used.has(code)){used.add(code);targets.push([row,code]);}}
+      if(targets.length){remember();for(const [row,code] of targets)row.currentCode=code;render();}
+      return targets.length;
+    };
     exportButton.addEventListener('click',()=>{try{if(result.validateExport)result.validateExport();if(getWarnings().length)throw Error('335 personel uyarılarını giderin ve değişen isimleri onaylayın.');if(result.rows.some(row=>row.amount===0))throw Error('Sıfır tutarlı satırları fişten silin.');if(result.needsReview)throw Error('Önce farklı dönemden gelen tutarları kontrol edip onaylayın.');if(table.querySelector('input:invalid'))throw Error('Hatalı satır alanlarını düzeltin.');const difference=result.rows.reduce((sum,row)=>sum+(row.side==='debit'?row.amount:-row.amount),0);if(Math.abs(difference)>5)throw Error('Borç ve alacak farkı 0,05 TL sınırını aşıyor.');const draft=core.createPayrollDraftXml(result),xml=result.sourceXml?importedPayrollXml(result):draft;if(result.savePersonnelCode)for(const row of result.rows)if(row.personName)result.savePersonnelCode(row.personName,row.currentCode);for(const person of payInput?.personnel||[]){const row=result.rows.find(r=>r.personName===person.name);if(person.identityToken&&row&&person.net)previousNames[person.identityToken]={name:person.name,code:row.currentCode};}try{window.SWWorkspace.storage.setItem('arge_payroll_identity_names_v1',JSON.stringify(previousNames));}catch{throw Error('Personel isim kontrolü kaydedilemedi.');}const url=URL.createObjectURL(new Blob([xml],{type:'application/xml;charset=utf-8'}));const link=document.createElement('a');link.href=url;const dateParts=(result.sourceDate||'').match(/^(\d{2})\.(\d{2})\.(\d{4})$/);link.download=`ucret-tahakkuku-${dateParts?dateParts[3]:result.year}-${dateParts?dateParts[2]:String(result.month).padStart(2,'0')}.xml`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(error){payStatus.textContent='XML indirilemedi: '+error.message;}});
     payResult.append(heading,personnelWarnings,meta,wrap,footer,actions);
     payResult.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
