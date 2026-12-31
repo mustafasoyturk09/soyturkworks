@@ -564,3 +564,24 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 @keyframes ag-pay-code-alert{from{box-shadow:0 0 0 1px #d5442f}to{box-shadow:0 0 0 5px #ffd362;background:#ffe291}}
 @media (prefers-reduced-motion:reduce){#page-arge .ag-pay-projects .ag-pay-changed input{animation:none;outline:3px solid #d5442f}}
 @media (max-width:767px){#page-arge #ag-pay-result .ag-pay-edit input{font-size:16px}#page-arge #ag-pay-result .ag-pay-table-wrap{max-height:55vh}}
+
+/* Logo fişi: açık gri çalışma alanı ve mor pencere başlığı. */
+#page-arge #ag-pay-result.ag-pay-voucher{scroll-margin-top:12px;border:3px solid #8d80cc;border-radius:0;background:#f3f3f3;font:13px Arial,sans-serif}
+#page-arge #ag-pay-result.ag-pay-voucher h3{margin:0 -8px;padding:8px 10px;text-align:left;background:#8d80cc;color:#fff;font-size:15px}
+#page-arge #ag-pay-result .ag-pay-voucher-meta{display:flex;flex-wrap:wrap;gap:8px 32px;min-height:86px;align-content:flex-start;padding:14px 4px}
+#page-arge #ag-pay-result .ag-pay-voucher-meta>div{display:grid;grid-template-columns:75px minmax(130px,230px);align-items:center;gap:8px}
+#page-arge #ag-pay-result .ag-pay-meta-value{min-height:25px;padding:4px 7px;border:1px solid #b4b4b4;background:white;color:#555}
+#page-arge #ag-pay-result .ag-pay-table-wrap{border:1px solid #aaa;border-radius:0;max-height:55vh;overscroll-behavior:contain}
+#page-arge #ag-pay-result .ag-pay-edit{min-width:1600px}
+#page-arge #ag-pay-result .ag-pay-edit th{background:#f0f0f0}
+#page-arge #ag-pay-result .ag-pay-voucher-footer{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:20px;padding:4px 3px 14px}
+#page-arge #ag-pay-result .ag-pay-detail,#page-arge #ag-pay-result .ag-pay-totals{margin:0;color:#111;font:13px Arial,sans-serif}
+#page-arge #ag-pay-result .ag-pay-detail strong,#page-arge #ag-pay-result .ag-pay-totals strong{display:block;margin-bottom:4px;font-size:14px}
+#page-arge #ag-pay-result .ag-pay-detail>div{min-width:280px;min-height:25px;padding:4px;border:1px solid #aaa;background:#e8e6f4}
+#page-arge #ag-pay-result .ag-pay-totals{min-width:320px}
+#page-arge #ag-pay-result .ag-pay-total-line{display:grid;grid-template-columns:60px 1fr 1fr;gap:3px;align-items:center;margin-bottom:3px}
+#page-arge #ag-pay-result .ag-pay-total-line span:not(:first-child){min-height:23px;padding:3px;border:1px solid #aaa;text-align:right}
+#page-arge #ag-pay-result .ag-pay-result-actions{justify-content:flex-end;margin:6px 0 0}
+#page-arge #ag-pay-result .ag-pay-result-actions button{border:1px solid #8174bf;border-radius:3px;background:#8d80cc;color:white;padding:6px 12px}
+#page-arge #ag-pay-result .ag-pay-result-actions button:disabled{opacity:.5}
+@media(max-width:767px){#page-arge #ag-pay-result .ag-pay-voucher-meta{min-height:0;gap:6px;padding:10px 2px}#page-arge #ag-pay-result .ag-pay-voucher-meta>div{width:100%;grid-template-columns:65px minmax(0,1fr)}#page-arge #ag-pay-result .ag-pay-voucher-footer{gap:12px}#page-arge #ag-pay-result .ag-pay-detail,#page-arge #ag-pay-result .ag-pay-totals{width:100%;min-width:0}#page-arge #ag-pay-result .ag-pay-detail>div{min-width:0}#page-arge #ag-pay-result .ag-pay-table-wrap{max-height:50vh}#page-arge #ag-pay-result .ag-pay-result-actions{justify-content:flex-start}}
