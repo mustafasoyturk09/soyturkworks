@@ -591,11 +591,25 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 #page-arge .ag-period-notice{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:16px;background:rgba(5,14,25,.32);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);pointer-events:none}
 #page-arge .ag-period-notice-card{display:flex;align-items:center;gap:12px;max-width:min(90vw,360px);padding:17px 22px;border:1px solid #87abc7;border-radius:12px;background:#14293e;color:#f4f9ff;box-shadow:0 14px 42px #0008;font-size:15px}
 #page-arge .ag-period-notice-card span{display:grid;place-items:center;flex:0 0 27px;height:27px;border:1px solid #dfbb70;border-radius:50%;color:#f6d992;font-weight:700}
+#page-arge .ag-period-notice.is-dissolving{animation:ag-notice-backdrop-away .7s ease-out forwards}
+#page-arge .ag-period-notice.is-dissolving .ag-period-notice-card{animation:ag-notice-card-away .55s ease-in forwards}
+#page-arge .ag-period-notice.is-dissolving::after{content:"";position:absolute;left:50%;top:50%;width:min(440px,95vw);height:180px;pointer-events:none;transform:translate(-50%,-50%);background:radial-gradient(ellipse at 25% 60%,#d6e1e6aa,transparent 32%),radial-gradient(ellipse at 48% 45%,#e7edefbb,transparent 35%),radial-gradient(ellipse at 72% 57%,#c8d5dbaa,transparent 33%),radial-gradient(ellipse at 58% 70%,#b6c7d099,transparent 31%);filter:blur(9px);animation:ag-notice-smoke 1.8s ease-out forwards}
+@keyframes ag-notice-backdrop-away{to{background:transparent;backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0)}}
+@keyframes ag-notice-card-away{to{opacity:0;transform:scale(1.07);filter:blur(8px)}}
+@keyframes ag-notice-smoke{0%{opacity:0;transform:translate(-50%,-50%) scale(.35)}18%{opacity:.9;transform:translate(-50%,-55%) scale(1)}48%{opacity:.55}100%{opacity:0;transform:translate(-50%,-78%) scale(1.5)}}
+@media(prefers-reduced-motion:reduce){#page-arge .ag-period-notice.is-dissolving,#page-arge .ag-period-notice.is-dissolving .ag-period-notice-card{animation-duration:.01ms}#page-arge .ag-period-notice.is-dissolving::after{display:none}}
 #page-arge .ag-missing.is-dissolving{position:relative;pointer-events:none;animation:ag-dust-away .9s ease-in forwards}
 #page-arge .ag-missing.is-dissolving::after{content:"";position:absolute;inset:-25%;pointer-events:none;background:radial-gradient(circle at 25% 45%,#d4e4ebaa 0 2px,transparent 8px),radial-gradient(circle at 70% 40%,#d4e4eb99 0 3px,transparent 12px),radial-gradient(circle at 48% 60%,#e6eff6aa 0 4px,transparent 18px),radial-gradient(circle at 80% 65%,#c6d9e499 0 3px,transparent 15px);animation:ag-dust-cloud .9s ease-out forwards}
 @keyframes ag-dust-away{0%,20%{opacity:1;transform:scale(1);filter:blur(0)}100%{opacity:0;transform:translateY(-14px) scale(1.07);filter:blur(9px)}}
 @keyframes ag-dust-cloud{0%{opacity:0;transform:scale(.6)}30%{opacity:.9}100%{opacity:0;transform:translateY(-24px) scale(1.65)}}
-@media(prefers-reduced-motion:reduce){#page-arge .ag-missing.is-dissolving{animation:none;opacity:0}#page-arge .ag-missing.is-dissolving::after{animation:none}}
+@media(prefers-reduced-motion:reduce){#page-arge .ag-period-notice.is-dissolving{animation:ag-notice-backdrop-away .7s ease-out forwards}
+#page-arge .ag-period-notice.is-dissolving .ag-period-notice-card{animation:ag-notice-card-away .55s ease-in forwards}
+#page-arge .ag-period-notice.is-dissolving::after{content:"";position:absolute;left:50%;top:50%;width:min(440px,95vw);height:180px;pointer-events:none;transform:translate(-50%,-50%);background:radial-gradient(ellipse at 25% 60%,#d6e1e6aa,transparent 32%),radial-gradient(ellipse at 48% 45%,#e7edefbb,transparent 35%),radial-gradient(ellipse at 72% 57%,#c8d5dbaa,transparent 33%),radial-gradient(ellipse at 58% 70%,#b6c7d099,transparent 31%);filter:blur(9px);animation:ag-notice-smoke 1.8s ease-out forwards}
+@keyframes ag-notice-backdrop-away{to{background:transparent;backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0)}}
+@keyframes ag-notice-card-away{to{opacity:0;transform:scale(1.07);filter:blur(8px)}}
+@keyframes ag-notice-smoke{0%{opacity:0;transform:translate(-50%,-50%) scale(.35)}18%{opacity:.9;transform:translate(-50%,-55%) scale(1)}48%{opacity:.55}100%{opacity:0;transform:translate(-50%,-78%) scale(1.5)}}
+@media(prefers-reduced-motion:reduce){#page-arge .ag-period-notice.is-dissolving,#page-arge .ag-period-notice.is-dissolving .ag-period-notice-card{animation-duration:.01ms}#page-arge .ag-period-notice.is-dissolving::after{display:none}}
+#page-arge .ag-missing.is-dissolving{animation:none;opacity:0}#page-arge .ag-missing.is-dissolving::after{animation:none}}
 @media(max-height:450px){#page-arge .ag-period-notice-card{padding:11px 16px}}
 
 /* Açıklama alanının tamamı yatay kaydırmada erişilebilir. */

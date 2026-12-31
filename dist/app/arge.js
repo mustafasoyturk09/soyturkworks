@@ -13,7 +13,7 @@
   const distributionSignature = (inputs, declaration) => inputs.every(Boolean) ? 'arge-229|' + inputs.map(item => item.id).join('|') + '|' + (declaration?.id || '') : null;
   const months = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
   root.innerHTML = `<div class="ag-shell">
-    <div id="ag-period-notice" class="ag-period-notice" role="status" hidden><div class="ag-period-notice-card"><span aria-hidden="true">!</span><strong>Çalışma Dönemini Seçiniz..</strong></div></div>
+    <div id="ag-period-notice" class="ag-period-notice" role="status" hidden><div class="ag-period-notice-card"><span aria-hidden="true">!</span><strong>Çalışma Dönemini Seçiniz..!</strong></div></div>
     <header class="ag-hero"><div><h1>Ar-Ge Dağılımları</h1></div></header>
     <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><h2 id="ag-period-title">Çalışma dönemini seç</h2></div><div class="ag-selects"><label><input id="ag-year" aria-label="Yıl" type="number" min="2000" max="2100" inputmode="numeric"></label><input id="ag-month" type="hidden" value=""><button type="button" class="ag-clear ef-trash" id="ag-clear" aria-label="Çalışma ekranını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Temizle</span></button></div><div class="ag-months" role="group" aria-label="Çalışılacak ay"></div></section>
     <section class="ag-upload" aria-label="Dönem belgeleri"><button class="ag-bulk" id="ag-bulk" type="button" aria-label="Dosya seç; dönem belgeleri için çift tıkla veya dosyaları buraya bırak"><span class="ag-paper-art" aria-hidden="true"><i></i>${Array.from({length:12}, (_, i) => `<b class="ag-storm-sheet ag-storm-sheet-${i % 4}"></b>`).join('')}</span></button><section class="ag-missing" id="ag-missing" aria-live="polite" hidden><h3>Eksik Belgeler</h3><ol id="ag-missing-list"></ol></section><dialog class="ag-loose-dialog" id="ag-loose-dialog" aria-labelledby="ag-loose-title"><div class="ag-dialog-head"><h2 id="ag-loose-title">Dönem belgeleri</h2><div class="ag-dialog-actions"><label class="ag-bulk-button">Dosya ekle<input id="ag-bulk-input" type="file" multiple hidden></label><button type="button" id="ag-loose-close" aria-label="Kapat">×</button></div></div><div id="ag-loose" class="ag-loose"></div><div class="ag-dialog-footer"><button type="button" id="ag-loose-cancel">Vazgeç</button></div></dialog><div class="ag-grid" id="ag-grid"></div></section>
@@ -570,11 +570,12 @@
   submenu.innerHTML = '<button type="button" data-ag-view="work">Dağılım Çalışması</button><button type="button" data-ag-view="archive">Dönem Arşivi</button><button type="button" data-ag-view="payroll">Ücret Tahakkuku</button>';
   nav.after(submenu); nav.setAttribute('aria-expanded', 'false');
   let periodNoticeTimer;
-  function hidePeriodNotice() { clearTimeout(periodNoticeTimer); $('#ag-period-notice').hidden = true; }
+  function hidePeriodNotice() { clearTimeout(periodNoticeTimer); const notice = $('#ag-period-notice'); notice.hidden = true; notice.classList.remove('is-dissolving'); }
+  function dissolvePeriodNotice() { const notice = $('#ag-period-notice'); notice.classList.add('is-dissolving'); periodNoticeTimer = setTimeout(hidePeriodNotice, 1800); }
   function showView(view) {
     hidePeriodNotice();
     if (view === 'work' && (!validYear() || !Number(month.value))) {
-      $('#ag-period-notice').hidden = false; periodNoticeTimer = setTimeout(hidePeriodNotice, 3000);
+      $('#ag-period-notice').hidden = false; periodNoticeTimer = setTimeout(dissolvePeriodNotice, 3000);
     }
     $('#ag-work-view').hidden = view !== 'work'; $('.ag-archive').hidden = view !== 'archive'; $('.ag-payroll').hidden = view !== 'payroll';
     root.querySelector('.ag-hero h1').textContent = view === 'archive' ? 'Ar-Ge Dönem Arşivi' : view === 'payroll' ? 'Ücret Tahakkuku' : 'Ar-Ge Dağılımları';
