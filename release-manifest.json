@@ -74,8 +74,8 @@
       "sha256": "5b1ac1266f60f41420069919059d84a8346b7e79389b0f5b0225ac77e55399ab"
     },
     {
-      "file": "app/inline-style-82d35b8bb083da79.css",
-      "sha256": "82d35b8bb083da799ca0cdd582bb5f0432d00a648740cf12cb412bc7bfc62bba"
+      "file": "app/inline-style-e38e3fb77700c3f2.css",
+      "sha256": "e38e3fb77700c3f26f4f2b432750b3ad47c28eef5add8be2d650893ef969e7f9"
     },
     {
       "file": "app/izibiz.css",
@@ -339,7 +339,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "1220c64603827dab7e7342f9b6635568e5901a5ecc9a6a5973c9028c796208f8"
+      "sha256": "9538030deae85d0867e18c1752ff538d068f6a4ca366222281c2bdd3a7fc97f7"
     },
     {
       "file": "manifest.webmanifest",
@@ -347,7 +347,7 @@
     },
     {
       "file": "portal/index.html",
-      "sha256": "516ef05421b5a6f71475323e20c07dac0cb93a4cdf5cd5489df9c8f635f6985c"
+      "sha256": "084d7db5a85962d26dfc16fe44e37397e93570b2e5b4f0964eadbb3e94996a84"
     },
     {
       "file": "portal/passkeys.js",
