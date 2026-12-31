@@ -10,7 +10,7 @@ test('indirilen işlenmiş dağılımda personel satırları 16 yüksekliğinded
  context.global=context; context.window=context; vm.createContext(context);
  for (const file of ['vendor/xlsx.full.min.js','vendor/exceljs.min.js','vendor/jszip.min.js']) vm.runInContext(readFileSync(file,'utf8'),context);
  const source=readFileSync('src/arge.js','utf8');
- vm.runInContext(source.slice(source.indexOf('  async function formatSalaryCells(blob)'),source.indexOf('  async function addFiles(type, files)')),context);
+ vm.runInContext(source.slice(source.indexOf('  async function formatSalaryCells(blob)'),source.indexOf('  async function addFiles(')),context);
  const book=new context.ExcelJS.Workbook();
  for (const name of ['Birinci','İkinci']) {
   const sheet=book.addWorksheet(name);

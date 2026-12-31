@@ -2,26 +2,28 @@
   'use strict';
   const root = document.getElementById('page-arge');
   if (!root || !window.SWWorkspace) return;
+  const excelExtension = /\.(xlsx|xlsm|xls)$/i;
   const types = [
-    { id: 'dagilim', title: 'Ar-Ge dağılım Excel’i', detail: 'Döneme ait çalışma dosyası', accept: '.xls,.xlsx,.xlsm', ext: /\.(xlsx|xlsm|xls)$/i, badge: 'EXCEL' },
-    { id: 'adamay', title: 'Proje Adam Ay Excel’i', detail: 'Personelin projelere dağılımı', accept: '.xls,.xlsx,.xlsm', ext: /\.(xlsx|xlsm|xls)$/i, badge: 'EXCEL' },
-    { id: 'payroll', title: 'Personel tahakkuk listesi', detail: 'Döneme ait ücret ve ödemeler', accept: '.xls,.xlsx,.xlsm', ext: /\.(xlsx|xlsm|xls)$/i, badge: 'EXCEL' },
+    { id: 'dagilim', title: 'Ar-Ge dağılım Excel’i', detail: 'Döneme ait çalışma dosyası', accept: '.xls,.xlsx,.xlsm', ext: excelExtension, badge: 'EXCEL' },
+    { id: 'adamay', title: 'Proje Adam Ay Excel’i', detail: 'Personelin projelere dağılımı', accept: '.xls,.xlsx,.xlsm', ext: excelExtension, badge: 'EXCEL' },
+    { id: 'payroll', title: 'Personel tahakkuk listesi', detail: 'Döneme ait ücret ve ödemeler', accept: '.xls,.xlsx,.xlsm', ext: excelExtension, badge: 'EXCEL' },
     { id: '5746', title: '5746 hizmet listesi', detail: 'Personel ve kazanç bilgileri', accept: '.pdf', ext: /\.pdf$/i, badge: 'PDF' },
     { id: 'sgdp', title: 'SGDP hizmet listesi', detail: 'Güngör Yılmaz kazanç bilgisi', accept: '.pdf', ext: /\.pdf$/i, badge: 'PDF' },
     { id: 'tahakkuk', title: '5746 tahakkuk fişi', detail: 'Teşvik tutarı kontrol belgesi', accept: '.pdf', ext: /\.pdf$/i, badge: 'PDF' }
   ];
+  const distributionTypes = ['dagilim','adamay','5746','tahakkuk','sgdp','payroll'];
   const distributionSignature = (inputs, declaration) => inputs.every(Boolean) ? 'arge-229|' + inputs.map(item => item.id).join('|') + '|' + (declaration?.id || '') : null;
   const months = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
   root.innerHTML = `<div class="ag-shell">
     <header class="ag-hero"><div><h1>Ar-Ge Dağılımları</h1></div></header>
     <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><h2 id="ag-period-title">Çalışma dönemini seç</h2></div><div class="ag-selects"><label><input id="ag-year" aria-label="Yıl" type="number" min="2000" max="2100" inputmode="numeric"></label><input id="ag-month" type="hidden" value=""><button type="button" class="ag-clear ef-trash" id="ag-clear" aria-label="Çalışma ekranını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Temizle</span></button></div><div class="ag-months" role="group" aria-label="Çalışılacak ay"></div></section>
-    <section class="ag-upload" aria-label="Dönem belgeleri"><div class="ag-book-stage"><button class="ag-bulk" id="ag-bulk" type="button" aria-label="Dosya seç; dönem belgeleri için çift tıkla veya dosyaları buraya bırak"><span class="ag-paper-art" aria-hidden="true"><i></i>${Array.from({length:12}, (_, i) => `<b class="ag-storm-sheet ag-storm-sheet-${i % 4}"></b>`).join('')}</span></button><div id="ag-period-notice" class="ag-period-notice" role="status" hidden><div class="ag-genie-content"><img class="ag-genie" src="/assets/brand/arge-cin.png" alt=""><strong>Dönem Seçiniz..!</strong></div></div></div><section class="ag-missing" id="ag-missing" aria-live="polite" hidden><h3>Eksik Belgeler</h3><ol id="ag-missing-list"></ol></section><dialog class="ag-loose-dialog" id="ag-loose-dialog" aria-labelledby="ag-loose-title"><div class="ag-dialog-head"><h2 id="ag-loose-title">Dönem belgeleri</h2><div class="ag-dialog-actions"><label class="ag-bulk-button">Dosya ekle<input id="ag-bulk-input" type="file" multiple hidden></label><button type="button" id="ag-loose-close" aria-label="Kapat">×</button></div></div><div id="ag-loose" class="ag-loose"></div><div class="ag-dialog-footer"><button type="button" id="ag-loose-cancel">Vazgeç</button></div></dialog><div class="ag-grid" id="ag-grid"></div></section>
+    <section class="ag-upload" aria-label="Dönem belgeleri"><div class="ag-book-stage"><button class="ag-bulk" id="ag-bulk" type="button" aria-label="Dosya seç; dönem belgeleri için çift tıkla veya dosyaları buraya bırak"><span class="ag-paper-art" aria-hidden="true"><i></i>${Array.from({length:12}, (_, i) => `<b class="ag-storm-sheet ag-storm-sheet-${i % 4}"></b>`).join('')}</span></button></div><section class="ag-missing" id="ag-missing" aria-live="polite" hidden><h3>Eksik Belgeler</h3><ol id="ag-missing-list"></ol></section><dialog class="ag-loose-dialog" id="ag-loose-dialog" aria-labelledby="ag-loose-title"><div class="ag-dialog-head"><h2 id="ag-loose-title">Dönem belgeleri</h2><div class="ag-dialog-actions"><label class="ag-bulk-button">Dosya ekle<input id="ag-bulk-input" type="file" multiple hidden></label><button type="button" id="ag-loose-close" aria-label="Kapat">×</button></div></div><div id="ag-loose" class="ag-loose"></div><div class="ag-dialog-footer"><button type="button" id="ag-loose-cancel">Vazgeç</button></div></dialog><p class="ag-feedback" id="ag-work-feedback" role="status" hidden></p><p class="ag-feedback" id="ag-distribution-feedback" role="status" hidden></p><div class="ag-grid" id="ag-grid"></div></section>
     </div>
-    <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div class="ag-archive-heading"><h2 id="ag-archive-title">Yıllık Belge Arşivi</h2><span class="ag-count" id="ag-count"></span></div><div class="ag-archive-tools"><label class="ag-year-select"><select id="ag-archive-year" aria-label="Arşiv yılı"></select></label><button type="button" class="ag-clear ef-trash" id="ag-archive-clear" aria-label="Tüm arşivi temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Tümünü temizle</span></button></div></div><div id="ag-list"></div></section>
+    <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div class="ag-archive-heading"><h2 id="ag-archive-title">Yıllık Belge Arşivi</h2><span class="ag-count" id="ag-count"></span></div><div class="ag-archive-tools"><label class="ag-year-select"><select id="ag-archive-year" aria-label="Arşiv yılı"></select></label><button type="button" class="ag-clear ef-trash" id="ag-archive-clear" aria-label="Tüm arşivi temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Tümünü temizle</span></button></div></div><p class="ag-feedback" id="ag-archive-feedback" role="status" hidden></p><div id="ag-list"></div></section>
     <section class="ag-payroll" hidden aria-labelledby="ag-payroll-title">
       <div class="ag-pay-intro"><h2 id="ag-payroll-title">Ücret Tahakkuku</h2><div class="ag-pay-period" aria-label="Seçili çalışma dönemi"><span id="ag-pay-period" role="status"></span></div></div>
       <div class="ag-pay-content"><div class="ag-pay-section-head"><h3>DÖNEM BELGELERİ</h3></div>
-      <div class="ag-pay-files" id="ag-pay-files"></div><div class="ag-pay-actions"><button type="button" id="ag-pay-read">Belgeleri Oku</button><button type="button" id="ag-pay-code-import">335 kodlarını yükle</button><input id="ag-pay-code-file" type="file" accept=".json,application/json" hidden><button type="button" id="ag-pay-import" hidden tabindex="-1">Logo XML</button><input type="file" id="ag-pay-xml" accept=".xml,text/xml,application/xml" hidden><button type="button" id="ag-pay-clear" class="ag-clear ef-trash" aria-label="Fiş çalışmasını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Fişi temizle</span></button></div><div id="ag-pay-people"></div><div id="ag-pay-result"></div></div></section>
+      <div class="ag-pay-files" id="ag-pay-files"></div><div class="ag-pay-actions"><button type="button" id="ag-pay-read">Belgeleri Oku</button><button type="button" id="ag-pay-code-import">335 kodlarını yükle</button><input id="ag-pay-code-file" type="file" accept=".json,application/json" hidden><button type="button" id="ag-pay-import" hidden tabindex="-1">Logo XML</button><input type="file" id="ag-pay-xml" accept=".xml,text/xml,application/xml" hidden><button type="button" id="ag-pay-clear" class="ag-clear ef-trash" aria-label="Fiş çalışmasını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Fişi temizle</span></button></div><p class="ag-feedback" id="ag-pay-feedback" role="status"></p><div id="ag-pay-people"></div><div id="ag-pay-result"></div></div></section>
   </div>`;
   const $ = s => root.querySelector(s);
   const year = $('#ag-year'), month = $('#ag-month'), list = $('#ag-list');
@@ -46,7 +48,7 @@
       month.value = month.value === String(i + 1) ? '' : String(i + 1);
       monthButtons.classList.toggle('has-selection', !!month.value);
       monthButtons.querySelectorAll('button').forEach((item, index) => item.setAttribute('aria-pressed', String(month.value === String(index + 1))));
-      refresh();
+      selectPeriod();
     });
     monthButtons.append(button);
   });
@@ -64,7 +66,6 @@
     card.addEventListener('drop', event => { event.preventDefault(); card.classList.remove('ag-over'); addFiles(type, event.dataTransfer.files); });
     grid.append(card);
   });
-  const activePreviews = new Set();
   let clearGeneration = 0;
   let dbPromise;
   function database() {
@@ -77,8 +78,19 @@
     return dbPromise;
   }
   function validYear() { const n = Number(year.value); return Number.isInteger(n) && n >= 2000 && n <= 2100 ? n : null; }
-  function say(message, isError = false, notify = false) {
-    if (isError || notify) showGenie(message);
+  const workFeedback = $('#ag-work-feedback'), distributionFeedback = $('#ag-distribution-feedback');
+  function setFeedback(element, message = '') {
+    element.textContent = message;
+    element.hidden = !message;
+  }
+  function say(message) {
+    setFeedback($('.ag-archive').hidden ? workFeedback : $('#ag-archive-feedback'), message);
+  }
+  function selectPeriod() {
+    setFeedback(workFeedback);
+    setFeedback(distributionFeedback);
+    refresh();
+    scheduleAuto();
   }
   async function prepareAdamay(file, selectedYear, selectedMonth) {
     if (!window.XLSX || !window.ExcelJS || !window.SWArgeAdamAy) throw new Error('Excel araçları yüklenemedi; sayfayı yenileyip tekrar dene.');
@@ -86,6 +98,11 @@
     const data = window.SWArgeAdamAy.extract(book, selectedMonth, window.XLSX);
     const bytes = await window.SWArgeAdamAy.make(data, selectedYear, selectedMonth, window.ExcelJS);
     return new Blob([bytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  }
+  async function prepareUpload(type, file, name, selectedYear, selectedMonth) {
+    if (type.id !== 'adamay') return {blob:file, name};
+    const blob = await prepareAdamay(file, selectedYear, selectedMonth);
+    return {blob, originalBlob:file, originalName:name, name:`${name.replace(/\.[^.]+$/, '')} - ${months[selectedMonth-1]} ${selectedYear}.xlsx`};
   }
   // Maaş hücrelerine örnek satırın tüm Excel biçemini uygula; değerleri ve
   // çalışma kitabının diğer özelliklerini yeniden yazmadan koru.
@@ -139,7 +156,6 @@
         for (const row of (foundTotal ? blockRows : namedRows)) personnelRows.add(row);
       }
     }
-    if (example == null) say('Selim Süzer’in örnek maaş biçimi bulunamadı; mevcut maaş biçimleri korundu.', true);
     for (const [path, xml] of xmlByPath) {
       const addresses = new Set(cells.filter(cell => cell.path === path).map(cell => cell.address));
       let updated = xml.replace(/<c\b[^>]*\br="([A-Z]+[0-9]+)"[^>]*>/g, (tag, address) => {
@@ -178,38 +194,34 @@
     }
     return updatedAdamay.get(item.id);
   }
-  async function addFiles(type, files) {
+  async function addFiles(type, files, bulkUpload = false) {
     const selectedYear = validYear(), selectedMonth = Number(month.value), chosen = Array.from(files || []);
     const generation = clearGeneration;
     if (!chosen.length) return;
-    if (!selectedYear) { say('Lütfen 2000 ile 2100 arasında bir yıl seç.', true); year.focus(); return; }
-    if (!selectedMonth) { say('Lütfen önce çalışılacak ayı seç.', true); monthButtons.querySelector('button').focus(); return; }
-    if (chosen.some(file => !type.ext.test(file.name))) { say(`${type.title} için yalnızca ${type.badge} dosyası seç.`, true); return; }
+    if (!bulkUpload) setFeedback(workFeedback);
+    if (!selectedYear) { say('Lütfen 2000 ile 2100 arasında bir yıl seç.'); year.focus(); return; }
+    if (!selectedMonth) { say('Lütfen önce çalışılacak ayı seç.'); monthButtons.querySelector('button').focus(); return; }
+    if (chosen.some(file => !type.ext.test(file.name))) { say(`${type.title} için yalnızca ${type.badge} dosyası seç.`); return; }
     try {
       const prepared = [];
       for (const file of chosen) {
-        if (type.id !== 'adamay') { prepared.push({blob:file, name:file.name}); continue; }
-        say(`${file.name} düzenleniyor…`);
-        const blob = await prepareAdamay(file, selectedYear, selectedMonth);
-        prepared.push({blob, originalBlob:file, originalName:file.name, name:`${file.name.replace(/\.[^.]+$/, '')} - ${months[selectedMonth-1]} ${selectedYear}.xlsx`});
+        prepared.push(await prepareUpload(type, file, file.name, selectedYear, selectedMonth));
       }
       const db = await database();
       if (generation !== clearGeneration) return;
-      const createdIds = [];
       await new Promise((resolve, reject) => {
         const tx = db.transaction(['files','metadata'], 'readwrite');
         for (const file of prepared) {
           const id = crypto.randomUUID();
-          createdIds.push(id);
           tx.objectStore('metadata').add({id, year:selectedYear, month:selectedMonth, type:type.id, name:file.name, size:file.blob.size, created:Date.now(), hasOriginal:!!file.originalBlob});
           tx.objectStore('files').add({id, blob:file.blob, originalBlob:file.originalBlob, originalName:file.originalName, formatVersion:file.originalBlob ? 2 : undefined});
         }
         tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error || new Error('Kayıt tamamlanamadı.'));
       });
       if (generation !== clearGeneration) return;
-      createdIds.forEach(id => activePreviews.add(id));
-      say(`${chosen.length} dosya ${months[selectedMonth-1]} ${selectedYear} dönemi için kaydedildi.`); await refresh(); if (!bulkInProgress) scheduleAuto(); return true;
-    } catch (error) { say(`Dosya işlenemedi: ${error.message || 'Tarayıcı depolama alanını ve izinlerini kontrol et.'}`, true); return false; }
+      if (!bulkUpload) { await refresh(); scheduleAuto(); }
+      return true;
+    } catch (error) { say(`Dosya işlenemedi: ${error.message || 'Tarayıcı depolama alanını ve izinlerini kontrol et.'}`); return false; }
   }
   const extraTypes = {
     sgk5510: {id:'sgk5510', title:'5510 SGK tahakkuk fişi', ext:/\.pdf$/i, badge:'PDF'},
@@ -324,34 +336,70 @@
         if (accrual && /5510/.test(name) && !/5746/.test(name+' '+content)) return extraTypes.sgk5510;
         if (accrual && !/SGDP/.test(name) && /5746/.test(name+' '+content)) return types.find(t=>t.id==='tahakkuk');
       } finally { await pdf.destroy(); }
-    } else if (/\.xlsx?$|\.xlsm$/i.test(file.name)) {
-      const book=window.XLSX.read(await file.arrayBuffer(),{type:'array',sheetRows:100});
-      const content=normalized(book.SheetNames.join(' ')+' '+book.SheetNames.map(n=>window.XLSX.utils.sheet_to_csv(book.Sheets[n])).join(' '));
-      if (/MESAI KAZANCLARI TOPLAMI/.test(content) && /ODEMELER TOPLAMI/.test(content)) return types.find(t=>t.id==='payroll');
-      if (/TOPLAM ADAM\s*\/\s*AY/.test(content) && /KAZANC/.test(content)) return types.find(t=>t.id==='dagilim');
-      if (/ADAM\s*\/?\s*AY/.test(name+' '+content) && /PROJE/.test(name+' '+content)) return types.find(t=>t.id==='adamay');
+    } else if (excelExtension.test(file.name)) {
+      return await classifyExcelFile(file) || extraTypes.other;
     }
     return extraTypes.other;
   }
+  async function classifyExcelFile(file) {
+    if (!window.XLSX) throw Error('Excel okuyucu yüklenemedi.');
+    return classifyExcel(window.XLSX.read(await file.arrayBuffer(), {type:'array', sheetRows:100}));
+  }
+  function classifyExcel(book) {
+    const key = value => normalized(value).replace(/[^A-Z0-9]/g, '');
+    const monthKeys = new Set(months.map(key));
+    const candidates = new Set();
+    const workbookHasAdamAy = book.SheetNames.some(name => key(name) === 'ADAMAY');
+    for (const name of book.SheetNames) {
+      const rows = window.XLSX.utils.sheet_to_json(book.Sheets[name], {header:1, raw:true, blankrows:true});
+      const headings = rows.map(row => row.map(key));
+      if (headings.some(row => row.includes('ODEMELERTOPLAMI') && row.some(cell => cell?.startsWith('MESAIKAZANCLARITOPLAMI')))) {
+        candidates.add('payroll');
+        continue;
+      }
+      if (headings.some(row => row.some((cell, col) => cell === 'ADI' && row[col+1] === 'SOYADI' && row[col+2]?.includes('KAZANC')))) {
+        candidates.add('dagilim');
+        continue;
+      }
+      const hasProjects = headings[0]?.some((cell, col) => monthKeys.has(cell) && headings[1]?.[col]);
+      if (hasProjects && (workbookHasAdamAy ? key(name) === 'ADAMAY' : book.SheetNames.length === 1)) candidates.add('adamay');
+    }
+    return candidates.size === 1 ? types.find(type => candidates.has(type.id)) : null;
+  }
+
   let bulkInProgress=false;
   const bulkQueue=[];
   async function addBulk(files) {
-    if (!validYear() || !Number(month.value)) { say('Önce çalışılacak yılı ve ayı seç.', true); return; }
+    if (!validYear() || !Number(month.value)) { say('Önce çalışılacak yılı ve ayı seç.'); return; }
     const chosen=Array.from(files || []);
     if (!chosen.length) return;
     bulkQueue.push({files:chosen, selectedYear:validYear(), selectedMonth:Number(month.value), generation:clearGeneration});
-    if (bulkInProgress) { say('Dosyalar sıraya alındı.'); return; }
-    bulkInProgress=true; if (autoRunning) autoPending=true;
-    try { while (bulkQueue.length) {
-      const {files:batch, selectedYear, selectedMonth, generation}=bulkQueue.shift();
-      for (const file of batch) {
-      if (generation!==clearGeneration || selectedYear!==validYear() || selectedMonth!==Number(month.value)) { say('Dönem değiştiği veya temizlendiği için kalan dosyalar yüklenmedi.',true); break; }
-      let type;
-      try { type=await classifyFile(file); } catch { type=extraTypes.other; }
-      if (generation!==clearGeneration || selectedYear!==validYear() || selectedMonth!==Number(month.value)) { say('Dönem değiştiği veya temizlendiği için kalan dosyalar yüklenmedi.',true); break; }
-      const saved=await addFiles(type,[file]);
-      if (saved===false && type.id!=='other' && generation===clearGeneration && selectedYear===validYear() && selectedMonth===Number(month.value)) await addFiles(extraTypes.other,[file]);
-    } } } finally { bulkInProgress=false; await refresh(); scheduleAuto(); }
+    if (bulkInProgress) return;
+    setFeedback(workFeedback);
+    bulkInProgress=true;
+    if (autoRunning) autoPending=true;
+    try {
+      while (bulkQueue.length) {
+        const {files:batch, selectedYear, selectedMonth, generation}=bulkQueue.shift();
+        const isCurrent = () => generation===clearGeneration && selectedYear===validYear() && selectedMonth===Number(month.value);
+        for (const file of batch) {
+          if (!isCurrent()) { say('Dönem değiştiği veya temizlendiği için kalan dosyalar yüklenmedi.'); break; }
+          let type, readFailed = false;
+          try { type=await classifyFile(file); } catch {
+            readFailed = true;
+            type=extraTypes.other;
+          }
+          if (!isCurrent()) { say('Dönem değiştiği veya temizlendiği için kalan dosyalar yüklenmedi.'); break; }
+          const saved=await addFiles(type,[file],true);
+          if (saved && readFailed && isCurrent()) say(`${file.name} okunamadı. Dosya dönem belgelerine kaydedildi.`);
+          if (saved===false && type.id!=='other' && isCurrent()) await addFiles(extraTypes.other,[file],true);
+        }
+      }
+    } finally {
+      bulkInProgress=false;
+      await refresh();
+      scheduleAuto();
+    }
   }
   bulkInput.addEventListener('change', () => { const files=Array.from(bulkInput.files); bulkInput.value=''; addBulk(files); });
   bulk.addEventListener('dragover', event => {event.preventDefault();stormDrag=true;setStorm(true);});
@@ -368,7 +416,7 @@
       panel.classList.remove('is-dissolving');
     }
     if (!period) { panel.hidden = true; return; }
-    const present = new Set(records.filter(item => item.month === selectedMonth && activePreviews.has(item.id) && !item.derivedFrom).map(item => item.type));
+    const present = new Set(records.filter(item => item.month === selectedMonth && !item.derivedFrom).map(item => item.type));
     const declaration = !present.has('muhsgk'), declarationReceipt = !present.has('muhsgkThk');
     const required = [
       ['adamay', 'Ar-Ge Adam/Ay'],
@@ -402,7 +450,7 @@
   }
   function renderLoose(records) {
     loose.replaceChildren();
-    const items=records.filter(item=>item.month===Number(month.value) && activePreviews.has(item.id)).sort((a,b)=>b.created-a.created);
+    const items=records.filter(item=>item.month===Number(month.value)).sort((a,b)=>b.created-a.created);
     if (!items.length) {
       const empty=document.createElement('p');empty.className='ag-loose-empty';empty.textContent='Bu dönemde henüz belge yok.';loose.append(empty);return;
     }
@@ -471,25 +519,76 @@
     const id=crypto.randomUUID(), extension=/\.xlsm$/i.test(distribution.name)?'xlsm':'xlsx';
     const name=`${distribution.name.replace(/\.[^.]+$/,'')} - ${months[selectedMonth-1]} ${selectedYear} kişi sayısı.${extension}`;
     await new Promise((resolve,reject)=>{const tx=db.transaction(['files','metadata'],'readwrite');tx.objectStore('metadata').add({id,year:selectedYear,month:selectedMonth,type:'dagilim',name,size:output.size,created:Date.now(),derivedFrom:signature});tx.objectStore('files').add({id,blob:output});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
-    activePreviews.add(id);await refresh();
+    await refresh();
+  }
+  function readStoredFile(db, id) {
+    return new Promise((resolve, reject) => {
+      const request = db.transaction('files').objectStore('files').get(id);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  const checkedOtherExcel = new Set();
+  async function recoverSavedExcel(db, records, selectedYear, selectedMonth, isCurrent) {
+    if (!window.XLSX || !window.ExcelJS || !window.SWArgeAdamAy) return false;
+    let changed = false;
+    for (const item of records) {
+      if (!isCurrent()) break;
+      if (item.type !== 'other' || !excelExtension.test(item.name) || checkedOtherExcel.has(item.id)) continue;
+      const source = await readStoredFile(db, item.id);
+      if (!source?.blob) continue;
+      let type, file;
+      try {
+        type = await classifyExcelFile(source.blob);
+        if (type) file = await prepareUpload(type, source.blob, item.name, selectedYear, selectedMonth);
+      } catch (error) {
+        if (isCurrent()) say(`${item.name} işlenemedi: ${error.message}`);
+      }
+      if (!isCurrent()) break;
+      if (!file) { checkedOtherExcel.add(item.id); continue; }
+      const updated = {...item, type:type.id, name:file.name, size:file.blob.size, hasOriginal:!!file.originalBlob};
+      const saved = await new Promise((resolve, reject) => {
+        const tx = db.transaction(['metadata','files'], 'readwrite');
+        const metadata = tx.objectStore('metadata'), request = metadata.get(item.id);
+        let migrated = false;
+        request.onsuccess = () => {
+          if (request.result?.type !== 'other' || !isCurrent()) return;
+          metadata.put(updated);
+          if (file.originalBlob) tx.objectStore('files').put({id:item.id, blob:file.blob, originalBlob:file.originalBlob, originalName:file.originalName, formatVersion:2});
+          migrated = true;
+        };
+        tx.oncomplete = () => resolve(migrated);
+        tx.onabort = () => reject(tx.error || new Error('Kayıt tamamlanamadı.'));
+      });
+      if (saved) { Object.assign(item, updated); changed = true; }
+    }
+    return changed;
   }
   async function processDistribution() {
     if (bulkInProgress) return;
     const selectedYear=validYear(), selectedMonth=Number(month.value), generation=clearGeneration;
     if(!selectedYear || !selectedMonth) return;
+    const isCurrent = () => generation===clearGeneration && selectedYear===validYear() && selectedMonth===Number(month.value) && !autoPending && !bulkInProgress;
     try {
       const db=await database();
       const records=await new Promise((resolve,reject)=>{const req=db.transaction('metadata').objectStore('metadata').index('year').getAll(selectedYear);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
-      const current=records.filter(item=>item.month===selectedMonth && activePreviews.has(item.id)).sort((a,b)=>b.created-a.created);
-      const input=['dagilim','adamay','5746','tahakkuk','sgdp','payroll'].map(type=>current.find(item=>item.type===type && !item.derivedFrom));
+      const current=records.filter(item=>item.month===selectedMonth).sort((a,b)=>b.created-a.created);
+      if (await recoverSavedExcel(db, current, selectedYear, selectedMonth, isCurrent)) await refresh();
+      if (!isCurrent()) return;
+      const input=distributionTypes.map(type=>current.find(item=>item.type===type && !item.derivedFrom));
       const declaration=current.find(item=>item.type==='muhsgk');
       if(input.some(item=>!item)) {
+        setFeedback(distributionFeedback);
+        if (!$('.ag-payroll').hidden) await payrollFileStatus();
         return;
       }
       const signature=distributionSignature(input,declaration);
-      if(current.some(item=>item.derivedFrom===signature)) return;
-      say('Dönem belgeleri karşılaştırılıyor ve dağılım hazırlanıyor…');
-      const files=await Promise.all(input.map(item=>new Promise((resolve,reject)=>{const req=db.transaction('files').objectStore('files').get(item.id);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);})));
+      if(current.some(item=>item.derivedFrom===signature)) {
+        if (!$('.ag-payroll').hidden) await payrollFileStatus();
+        return;
+      }
+      setFeedback(distributionFeedback);
+      const files=await Promise.all(input.map(item=>readStoredFile(db,item.id)));
       if(files.some(file=>!file?.blob)) throw Error('Yüklenen dosyalardan biri bulunamadı.');
       if(!files[1].originalBlob) throw Error('Adam/Ay ham dosyası bulunamadı; dosyayı yeniden yükle.');
       const [servicePages,taxPages,sgdpPages]=await Promise.all([pdfPages(files[2].blob,selectedYear,selectedMonth),pdfPages(files[3].blob,selectedYear,selectedMonth),pdfPages(files[4].blob,selectedYear,selectedMonth)]);
@@ -501,7 +600,7 @@
       const payroll=window.SWArgeAdamAy.extractPayroll(payrollBook,selectedYear,selectedMonth,window.XLSX);
       const plan=window.SWArgeAdamAy.planDistribution(book,selectedYear,selectedMonth,service,adam,window.XLSX,window.SWArgeAdamAy.extractServicePeople(sgdpPages),payroll);
       if (declaration) {
-        const declarationFile=await new Promise((resolve,reject)=>{const req=db.transaction('files').objectStore('files').get(declaration.id);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+        const declarationFile=await readStoredFile(db,declaration.id);
         if(!declarationFile?.blob) throw Error('MuhSGK beyannamesi bulunamadı.');
         const pdf=await window.pdfjsLib.getDocument({data:await declarationFile.blob.arrayBuffer(),isEvalSupported:false}).promise;
         try {
@@ -515,13 +614,20 @@
       if(Math.abs(Math.round(plan.incentive*100)-Math.round(tax*100))>5) throw Error(`Hesaplanan teşvik tahakkuktan ${difference.toFixed(2)} TL farklı; kaynakları kontrol et.`);
       if(/\.xls$/i.test(input[0].name)) throw Error('Dağılım dosyasını .xlsx veya .xlsm olarak kaydedip yeniden yükle.');
       const output=await window.SWArgeAdamAy.writeDistribution(original,plan,window.JSZip,DOMParser,XMLSerializer);
-      if(generation!==clearGeneration || selectedYear!==validYear() || selectedMonth!==Number(month.value) || autoPending) return;
+      if(!isCurrent()) return;
       const id=crypto.randomUUID(), extension=/\.xlsm$/i.test(input[0].name)?'xlsm':'xlsx', name=`${input[0].name.replace(/\.[^.]+$/,'')} - ${months[selectedMonth-1]} ${selectedYear} işlenmiş.${extension}`;
       await new Promise((resolve,reject)=>{const tx=db.transaction(['files','metadata'],'readwrite');tx.objectStore('metadata').add({id,year:selectedYear,month:selectedMonth,type:'dagilim',name,size:output.size,created:Date.now(),derivedFrom:signature});tx.objectStore('files').add({id,blob:output});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
-      activePreviews.add(id);await refresh();
-      payInput=null;payPeople.replaceChildren();payResult.replaceChildren();await payrollFileStatus();
-      if (plan.warnings.length) say(plan.warnings.join(' '), true);
-    } catch(error) {if(generation===clearGeneration && selectedYear===validYear() && selectedMonth===Number(month.value)) say(`Dağılım hazırlanamadı: ${error.message || 'Dosyalar kontrol edilmeli.'}`,true);}
+      await refresh();
+      if (isCurrent()) {
+        setFeedback(distributionFeedback, plan.warnings.join(' '));
+        if (!$('.ag-payroll').hidden) { payInput=null;payPeople.replaceChildren();payResult.replaceChildren();await payrollFileStatus(); }
+      }
+    } catch(error) {
+      if (isCurrent()) {
+        setFeedback(distributionFeedback, `Dağılım hazırlanamadı: ${error.message || 'Dosyalar kontrol edilmeli.'}`);
+        if (!$('.ag-payroll').hidden) await payrollFileStatus();
+      }
+    }
   }
   function button(label, handler) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', handler); return b; }
   async function download(item, original = false) {
@@ -531,7 +637,7 @@
       if (!data) throw new Error('Dosya bulunamadı');
       const blob = original ? data.originalBlob : await currentBlob(item, data); if (!blob) throw new Error('Dosya bulunamadı');
       const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = original ? data.originalName : item.name; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch { say('Dosya indirilemedi.', true); }
+    } catch { say('Dosya indirilemedi.'); }
   }
   async function downloadArchive(items, selectedYear, selectedMonth) {
     try {
@@ -548,51 +654,29 @@
       }
       const blob = await zip.generateAsync({type:'blob'}), url = URL.createObjectURL(blob), link = document.createElement('a');
       link.href = url; link.download = `Ar-Ge ${months[selectedMonth-1]} ${selectedYear}.zip`; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (error) { say(`Toplu indirme tamamlanamadı: ${error.message}`, true); }
+    } catch (error) { say(`Toplu indirme tamamlanamadı: ${error.message}`); }
   }
   async function remove(item) {
     if (!confirm(`“${item.name}” arşivden silinsin mi?`)) return;
     try {
       const db = await database();
       await new Promise((resolve,reject) => { const tx = db.transaction(['files','metadata'], 'readwrite'); tx.objectStore('files').delete(item.id); tx.objectStore('metadata').delete(item.id); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error); });
-      say('Dosya arşivden silindi.'); await refresh();
-    } catch { say('Dosya silinemedi.', true); }
+      await refresh(); scheduleAuto();
+    } catch { say('Dosya silinemedi.'); }
   }
   const nav = document.querySelector('aside .nav-item[data-page="arge"]');
   const submenu = document.createElement('div'); submenu.className = 'sw-follow-submenu ag-submenu'; submenu.hidden = true;
   submenu.innerHTML = '<button type="button" data-ag-view="work">Dağılım Çalışması</button><button type="button" data-ag-view="archive">Dönem Arşivi</button><button type="button" data-ag-view="payroll">Ücret Tahakkuku</button>';
   nav.after(submenu); nav.setAttribute('aria-expanded', 'false');
-  let periodNoticeTimer;
-  const periodNotice = $('#ag-period-notice');
-  const genieSmoke = document.createElement('div'); genieSmoke.className = 'ag-genie-smoke'; genieSmoke.hidden = true; genieSmoke.setAttribute('aria-hidden', 'true');
-  document.body.append(genieSmoke, periodNotice);
-  function hidePeriodNotice() { clearTimeout(periodNoticeTimer); const notice = periodNotice; notice.hidden = true; notice.classList.remove('is-dissolving'); genieSmoke.hidden = true; genieSmoke.classList.remove('is-returning'); }
-  function dissolvePeriodNotice() { const notice = periodNotice; notice.classList.add('is-dissolving'); genieSmoke.classList.add('is-returning'); periodNoticeTimer = setTimeout(hidePeriodNotice, 1500); }
-  function showGenie(message) {
-    hidePeriodNotice();
-    periodNotice.querySelector('strong').textContent = message;
-    periodNotice.classList.toggle('is-long', message.length > 24);
-    const book = $('#ag-bulk').getBoundingClientRect();
-    const x = book.width ? Math.max(0, Math.min(innerWidth, book.left + book.width / 2)) : innerWidth / 2;
-    const y = book.height ? Math.max(0, Math.min(innerHeight, book.top + book.height / 2)) : innerHeight / 2;
-    periodNotice.style.setProperty('--genie-x', `${x - innerWidth / 2}px`);
-    periodNotice.style.setProperty('--genie-y', `${y - innerHeight / 2}px`);
-    genieSmoke.style.left = `${x}px`; genieSmoke.style.top = `${y}px`;
-    genieSmoke.hidden = false; periodNotice.hidden = false;
-    periodNoticeTimer = setTimeout(dissolvePeriodNotice, 4500 + Math.min(7000, Math.max(0, message.length - 40) * 60));
-  }
-  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !periodNotice.hidden) hidePeriodNotice(); });
   function showView(view) {
-    hidePeriodNotice();
     $('#ag-work-view').hidden = view !== 'work'; $('.ag-archive').hidden = view !== 'archive'; $('.ag-payroll').hidden = view !== 'payroll';
     root.querySelector('.ag-hero h1').textContent = view === 'archive' ? 'Ar-Ge Dönem Arşivi' : view === 'payroll' ? 'Ücret Tahakkuku' : 'Ar-Ge Dağılımları';
     submenu.querySelectorAll('button').forEach(b => { const active = b.dataset.agView === view; b.classList.toggle('active', active); b.setAttribute('aria-current', active ? 'page' : 'false'); });
-    if (view !== 'payroll') refresh(); else payrollView(); window.scrollTo(0, 0);
-    if (view === 'work' && (!validYear() || !Number(month.value))) showGenie('Dönem Seçiniz..!');
+    if (view !== 'payroll') refresh(); else { payrollView(); scheduleAuto(); } window.scrollTo(0, 0);
   }
   nav.addEventListener('click', () => { const opening = submenu.hidden; submenu.hidden = !opening; nav.setAttribute('aria-expanded', String(opening)); if (opening) showView('work'); });
   submenu.addEventListener('click', event => { const b = event.target.closest('[data-ag-view]'); if (!b) return; if (root.style.display === 'none') nav.click(); showView(b.dataset.agView); });
-  document.querySelector('body > aside').addEventListener('click', event => { const other = event.target.closest('.nav-item'); if (other && other !== nav) { hidePeriodNotice(); submenu.hidden = true; nav.setAttribute('aria-expanded', 'false'); } });
+  document.querySelector('body > aside').addEventListener('click', event => { const other = event.target.closest('.nav-item'); if (other && other !== nav) { submenu.hidden = true; nav.setAttribute('aria-expanded', 'false'); } });
   let previewCleanups = [];
   function clearPreviews() { previewCleanups.forEach(cleanup => cleanup()); previewCleanups = []; grid.querySelectorAll('.ag-card-previews').forEach(container => container.replaceChildren()); }
   const defaultExcelThemes = ['#ffffff','#000000','#e7e6e6','#44546a','#5b9bd5','#ed7d31','#a5a5a5','#ffc000','#4472c4','#70ad47'];
@@ -819,15 +903,23 @@
       area.append(viewport, tabs); addZoom(area, viewport); tabs.firstElementChild.click();
     } catch { if (area.isConnected) area.textContent = 'Ön izleme açılamadı. Dosyayı indirerek açabilirsin.'; }
   }
+  let renderedPreviews = '';
   function renderPreviews(records) {
-    clearPreviews();
-    const currentRecords = records.filter(item => item.month === Number(month.value) && activePreviews.has(item.id)).sort((a, b) => b.created - a.created);
-    const inputs=['dagilim','adamay','5746','tahakkuk','sgdp','payroll'].map(type=>currentRecords.find(item=>item.type===type && !item.derivedFrom));
+    const currentRecords = records.filter(item => item.month === Number(month.value)).sort((a, b) => b.created - a.created);
+    const inputs=distributionTypes.map(type=>currentRecords.find(item=>item.type===type && !item.derivedFrom));
     const declaration=currentRecords.find(item=>item.type==='muhsgk');
     const signature=distributionSignature(inputs,declaration);
-    grid.querySelectorAll('.ag-drop').forEach(frame => {
+    const frames = Array.from(grid.querySelectorAll('.ag-drop'));
+    const items = frames.map(({dataset:{type}}) => type === 'dagilim'
+      ? (signature && currentRecords.find(record => record.derivedFrom === signature)) || inputs[0]
+      : currentRecords.find(record => record.type === type && !record.derivedFrom));
+    const previews = JSON.stringify([signature, ...items.map(item => item?.id)]);
+    if (previews === renderedPreviews) return;
+    renderedPreviews = previews;
+    clearPreviews();
+    frames.forEach((frame, index) => {
       frame.classList.remove('ag-loaded'); frame.querySelector('.ag-frame-actions')?.remove();
-      const item = frame.dataset.type === 'dagilim' ? (currentRecords.find(record => record.derivedFrom === signature && signature) || inputs[0]) : currentRecords.find(record => record.type === frame.dataset.type && !record.derivedFrom);
+      const item = items[index];
       if (!item) return;
       frame.classList.add('ag-loaded');
       const actions = document.createElement('div'); actions.className = 'ag-frame-actions';
@@ -940,11 +1032,11 @@
         const del = iconAction('delete', `${item.name} sil`, () => remove(item));
         actions.append(d, original, del); row.append(icon,info,actions); list.append(row);
       });
-    } catch { if (current === generation) { list.textContent = 'Arşiv açılamadı.'; say('Tarayıcı depolama alanına erişilemiyor.', true); } }
+    } catch { if (current === generation) { list.textContent = 'Arşiv açılamadı.'; say('Tarayıcı depolama alanına erişilemiyor.'); } }
   }
   $('#ag-clear').addEventListener('click', async () => {
     const selectedYear = validYear(), selectedMonth = Number(month.value);
-    if (!selectedYear || !selectedMonth) { say('Lütfen önce çalışma yılını ve ayını seç.', true); return; }
+    if (!selectedYear || !selectedMonth) { say('Lütfen önce çalışma yılını ve ayını seç.'); return; }
     clearGeneration++;
     try {
       const db = await database();
@@ -956,7 +1048,6 @@
           const cursor = request.result;
           if (!cursor) return;
           if (cursor.value.month === selectedMonth) {
-            activePreviews.delete(cursor.value.id);
             tx.objectStore('files').delete(cursor.value.id);
             cursor.delete();
           }
@@ -967,8 +1058,8 @@
         tx.onabort = () => reject(tx.error);
       });
       await refresh();
-      say('Seçili dönemin dosyaları tamamen temizlendi.');
-    } catch { say('Dönem dosyaları temizlenemedi.', true); }
+      setFeedback(workFeedback); setFeedback(distributionFeedback);
+    } catch { say('Dönem dosyaları temizlenemedi.'); }
   });
   $('#ag-archive-clear').addEventListener('click', async () => {
     if (!confirm('Tüm yıllardaki Ar-Ge arşiv belgeleri bu cihazdan kalıcı olarak silinecek. Devam edilsin mi?')) return;
@@ -976,23 +1067,16 @@
     try {
       const db = await database();
       await new Promise((resolve,reject) => { const tx = db.transaction(['files','metadata'], 'readwrite'); tx.objectStore('files').clear(); tx.objectStore('metadata').clear(); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error); });
-      activePreviews.clear(); updatedDagilim.clear(); updatedAdamay.clear(); openArchiveMonth = null;
-      await refresh(); say('Tüm arşiv temizlendi.', false, true);
-    } catch { say('Arşiv temizlenemedi.', true); }
+      updatedDagilim.clear(); updatedAdamay.clear(); openArchiveMonth = null;
+      await refresh(); setFeedback(workFeedback); setFeedback(distributionFeedback); setFeedback($('#ag-archive-feedback'));
+    } catch { say('Arşiv temizlenemedi.'); }
   });
   const payrollFiles = [
     ['dagilim','İşlenmiş Ar-Ge dağılım Excel’i'], ['payroll','Personel tahakkuk listesi'], ['adamay','Proje Adam Ay Excel’i'],
     ['sgk5510','5510 SGK tahakkuk PDF'], ['tahakkuk','5746 SGK tahakkuk PDF'], ['sgkSgdp','SGDP tahakkuk PDF']
   ];
   const payPeriod=$('#ag-pay-period'), payPeople=$('#ag-pay-people'), payResult=$('#ag-pay-result');
-  const payStatus = {set textContent(message) {
-    if (!message || /^(Belgeler okunuyor|Fiş çalışması temizlendi|335 satırları tahakkuk|Dönem tutarları onaylandı|Proje kodunu onaylayıp|\d+ personel okundu)/.test(message)) return;
-    if (message.startsWith('335 kodları kaydedildi;')) {
-      if (!message.includes('çakışma atlandı')) return;
-      message = message.slice(message.indexOf('.') + 1).trim();
-    }
-    showGenie(message);
-  }};
+  const payStatus = $('#ag-pay-feedback');
   let payRevision=0, payInput=null;
   const codeFile=$('#ag-pay-code-file');
   $('#ag-pay-code-import').addEventListener('click',()=>codeFile.click());
@@ -1012,17 +1096,18 @@
     const selectedYear=validYear(), selectedMonth=Number(month.value);
     payPeriod.textContent=selectedYear && selectedMonth ? `${months[selectedMonth-1]} ${selectedYear}` : 'Dağılım Çalışmasında Dönem Seçin';
     payInput=null;payPeople.replaceChildren();payResult.replaceChildren();payStatus.textContent='';
-    payrollFileStatus();
   }
   async function payrollFileStatus(){
     const revision=++payRevision, area=$('#ag-pay-files'); area.replaceChildren();
     const selectedYear=validYear(),selectedMonth=Number(month.value);
-    if(!selectedYear||!selectedMonth){payStatus.textContent='Dağılım çalışmasında yıl ve ay seçin.';return;}
+    if(!selectedYear||!selectedMonth)return;
     try {
       const db=await database(), records=await new Promise((resolve,reject)=>{const req=db.transaction('metadata').objectStore('metadata').index('year').getAll(selectedYear);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
       if(revision!==payRevision)return;
-      const current=records.filter(x=>x.month===selectedMonth&&activePreviews.has(x.id)).sort((a,b)=>b.created-a.created);
-      if(!payInput && payrollFiles.every(([id])=>current.some(x=>x.type===id))) $('#ag-pay-read').click();
+      const current=records.filter(x=>x.month===selectedMonth).sort((a,b)=>b.created-a.created);
+      const sources = distributionTypes.map(type => current.find(item => item.type === type && !item.derivedFrom));
+      const signature = distributionSignature(sources, current.find(item => item.type === 'muhsgk'));
+      if (!payInput && signature && current.some(item => item.derivedFrom === signature) && payrollFiles.every(([id]) => current.some(item => item.type === id))) $('#ag-pay-read').click();
     }catch(error){payStatus.textContent='Belgeler açılamadı: '+error.message;}
   }
   $('#ag-pay-read').addEventListener('click',async()=>{
@@ -1031,12 +1116,15 @@
     payStatus.textContent='Belgeler okunuyor…';payInput=null;payPeople.replaceChildren();payResult.replaceChildren();
     try{
       const db=await database(),records=await new Promise((resolve,reject)=>{const req=db.transaction('metadata').objectStore('metadata').index('year').getAll(selectedYear);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
-      const current=records.filter(x=>x.month===selectedMonth&&activePreviews.has(x.id)).sort((a,b)=>b.created-a.created);
-      const sourceTypes=['dagilim','adamay','5746','tahakkuk','sgdp','payroll'];
-      const sources=sourceTypes.map(type=>current.find(item=>item.type===type && !item.derivedFrom));
+      const current=records.filter(x=>x.month===selectedMonth).sort((a,b)=>b.created-a.created);
+      const sources=distributionTypes.map(type=>current.find(item=>item.type===type && !item.derivedFrom));
       const signature=sources.every(Boolean)?distributionSignature(sources,current.find(item=>item.type==='muhsgk')):null;
       const processed=signature && current.find(item=>item.type==='dagilim' && item.derivedFrom===signature);
-      if(signature && !processed)throw Error('Güncel Ar-Ge dağılımının hazırlanması bekleniyor; tamamlandıktan sonra tekrar deneyin.');
+      if(!signature) {
+        const missing = distributionTypes.filter((_, index) => !sources[index]);
+        throw Error('Dağılım için eksik belgeler: '+missing.map(id => types.find(type => type.id === id).title).join(', ')+'.');
+      }
+      if(!processed)throw Error(distributionFeedback.textContent || 'Güncel Ar-Ge dağılımı hazırlanıyor.');
       const getRecord=id=>id==='dagilim'&&processed?processed:current.find(x=>x.type===id);
       const chosen=payrollFiles.map(([id,title])=>{const item=getRecord(id);if(!item)throw Error(title+' eksik.');return item;});
       const blobs=await Promise.all(chosen.map(item=>new Promise((resolve,reject)=>{const req=db.transaction('files').objectStore('files').get(item.id);req.onsuccess=()=>req.result?.blob?resolve(req.result.blob):reject(Error('Belge bulunamadı.'));req.onerror=()=>reject(req.error);})));
@@ -1180,7 +1268,7 @@
     const update=()=>{let debit=0,credit=0;for(const row of result.rows){if(row.side==='debit')debit+=row.amount;else credit+=row.amount;}totals.replaceChildren();const title=document.createElement('strong');title.textContent='Yerel Para Birimi';totals.append(title);for(const [label,left,right] of [['Toplam',format(debit),format(credit)],['Bakiye',debit>credit?format(debit-credit):'',credit>debit?format(credit-debit):'']]){const line=document.createElement('div');line.className='ag-pay-total-line';for(const value of [label,left,right]){const part=document.createElement('span');part.textContent=value;line.append(part);}totals.append(line);}undo.disabled=!previous.length;redo.disabled=!next.length;};
     function render(){body.replaceChildren();const warningsByName=new Map(getWarnings().map(warning=>[warning.name,warning]));result.rows.forEach((row,index)=>{const tr=document.createElement('tr'),warning=warningsByName.get(row.personName);if(warning){tr.classList.add('ag-pay-unresolved');tr.title=warning.type==='changed'?'İsim değişikliğini kontrol edin':'335 cari hesap kodunu girin';}tr.addEventListener('click',()=>{detailValue.textContent=row.logoDescription||result.detail||'';});tr.addEventListener('focusin',()=>{detailValue.textContent=row.logoDescription||result.detail||'';});if(row.logoDescription===undefined)row.logoDescription=`${result.year}/${months[result.month-1].toLocaleUpperCase('tr-TR')} ÜCRET TAHAKKUKU`+(row.description==='5510 teşviki'&&row.side==='debit'?' - 5510 TEŞVİK':row.description==='5746 teşviki'&&row.side==='debit'?' - 5746 TEŞVİK':'');
       const cell=text=>{const td=document.createElement('td');td.textContent=text;tr.append(td);};
-      const field=(value,aria,change)=>{const td=document.createElement('td'),input=document.createElement('input');input.value=value;if(aria==='cari hesap kodu'&&warning){input.classList.add('ag-pay-unresolved-code');if(warning.type==='missing')input.placeholder='335.???.???';input.title=warning.type==='changed'?'Bu kodu isim değişikliği için onaylayın veya değiştirin':'Geçici gösterim: gerçek 335 kodunu girin';}input.setAttribute('aria-label',`${index+1}. satır ${aria}`);input.addEventListener('change',()=>{try{const before=snapshot();change(input.value);input.setCustomValidity('');if(before!==snapshot()){previous.push(before);if(previous.length>30)previous.shift();next.length=0;}render();}catch(e){input.setCustomValidity(e.message);showGenie(e.message);input.focus();}});td.append(input);tr.append(td);};
+      const field=(value,aria,change)=>{const td=document.createElement('td'),input=document.createElement('input');input.value=value;if(aria==='cari hesap kodu'&&warning){input.classList.add('ag-pay-unresolved-code');if(warning.type==='missing')input.placeholder='335.???.???';input.title=warning.type==='changed'?'Bu kodu isim değişikliği için onaylayın veya değiştirin':'Geçici gösterim: gerçek 335 kodunu girin';}input.setAttribute('aria-label',`${index+1}. satır ${aria}`);input.addEventListener('change',()=>{try{const before=snapshot();change(input.value);input.setCustomValidity('');if(before!==snapshot()){previous.push(before);if(previous.length>30)previous.shift();next.length=0;}render();}catch(e){input.setCustomValidity(e.message);payStatus.textContent=e.message;input.focus();}});td.append(input);tr.append(td);};
       cell(index+1);cell(row.personName||row.currentCode?'Cari Hesap':'Muhasebe Hesabı');field(row.currentCode||'','cari hesap kodu',v=>{row.currentCode=v.trim();});cell(row.personName||'');field(row.code,'hesap kodu',v=>{row.code=v.trim();});cell(row.accountName||'');
       for(const side of ['debit','credit'])field(row.side===side?format(row.amount):'',side==='debit'?'borç':'alacak',v=>{const clean=v.trim().replace(/\./g,'').replace(',','.');if(!clean){if(row.side===side)row.amount=0;return;}if(!/^\d+(?:\.\d{1,2})?$/.test(clean))throw Error('Geçerli bir tutar girin.');const amount=Math.round(Number(clean)*100);if(!Number.isSafeInteger(amount))throw Error('Tutar çok büyük.');row.side=side;row.amount=amount;});
       cell('');cell('');field(row.logoDescription,'açıklama',v=>{row.logoDescription=v;});const td=document.createElement('td'),insert=document.createElement('button'),remove=document.createElement('button');td.className='ag-pay-row-actions';insert.type=remove.type='button';insert.textContent='+';insert.title='Bu satırın üstüne satır ekle';insert.setAttribute('aria-label',`${index+1}. satırın üstüne satır ekle`);insert.addEventListener('click',()=>insertRow(index));remove.textContent='×';remove.title='Satırı sil';remove.setAttribute('aria-label',`${index+1}. satırı sil`);remove.addEventListener('click',()=>{remember();result.rows.splice(index,1);render();});td.append(insert,remove);tr.append(td);body.append(tr);});update();renderPersonnelWarnings();}
@@ -1196,5 +1284,5 @@
     payResult.append(heading,personnelWarnings,meta,wrap,footer,actions);
     payResult.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   }
-  year.addEventListener('input', () => { if (validYear()) setArchiveYear(year.value); refresh(); }); archiveYear.addEventListener('change', () => { setArchiveYear(archiveYear.value); openArchiveMonth = null; refresh(); }); refresh();
+  year.addEventListener('input', () => { if (validYear()) setArchiveYear(year.value); selectPeriod(); }); archiveYear.addEventListener('change', () => { setArchiveYear(archiveYear.value); openArchiveMonth = null; refresh(); }); refresh();
 })();

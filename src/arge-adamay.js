@@ -430,7 +430,7 @@
     return new Blob([await zip.generateAsync({type:'arraybuffer'})],{type:blob.type||'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   }
   function extract(book, month, XLSX) {
-    const name = book.SheetNames.find(n => normalize(n) === 'ADAMAY') || (book.SheetNames.length === 1 ? book.SheetNames[0] : null);
+    const name = book.SheetNames.find(n => personKey(n) === 'ADAMAY') || (book.SheetNames.length === 1 ? book.SheetNames[0] : null);
     if (!name || !book.Sheets[name]) throw Error('AdamAy sayfası bulunamadı.');
     const sheet = book.Sheets[name];
     const rows = XLSX.utils.sheet_to_json(sheet, {header:1, raw:true, defval:null, blankrows:true});
