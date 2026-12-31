@@ -607,3 +607,27 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 #page-arge #ag-pay-result .ag-pay-personnel-warning label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #page-arge #ag-pay-result .ag-pay-personnel-warning input[type=text]{width:150px;max-width:100%;padding:6px;border:1px solid #806039;background:#fff;color:#111}
 #page-arge #ag-pay-result .ag-pay-personnel-warning input[type=checkbox]{width:auto;min-width:18px;min-height:18px}
+
+/* Tahakkuk fişi ve 770 hesap özeti. */
+#page-arge #ag-loose-open{display:block;margin:0 auto}
+#page-arge #ag-pay-import[hidden]{display:none}
+#page-arge #ag-pay-files:empty{display:none}
+#page-arge #ag-pay-result .ag-pay-result-actions .ag-pay-export{background:#13834b;border-color:#08713d;color:#fff;font-weight:700}
+#page-arge #ag-pay-result .ag-pay-edit{min-width:1450px}
+#page-arge #ag-pay-result .ag-pay-edit th:nth-child(2){width:110px}
+#page-arge #ag-pay-result .ag-pay-edit th:nth-child(3){width:110px}
+#page-arge #ag-pay-result .ag-pay-edit th:nth-child(4){width:185px}
+#page-arge #ag-pay-result .ag-pay-edit th:nth-child(5){width:120px}
+#page-arge #ag-pay-result .ag-pay-edit th:nth-child(6){width:210px}
+#page-arge #ag-pay-result .ag-pay-edit th:nth-child(11){width:300px}
+#page-arge #ag-pay-result .ag-pay-edit td:nth-child(4),#page-arge #ag-pay-result .ag-pay-edit td:nth-child(6){text-align:left}
+#page-arge #ag-pay-result .ag-adjustment-dialog{width:min(92vw,480px);max-height:85vh;overflow:auto;padding:26px;border:1px solid #83c5d6;border-radius:16px;background:#f4fbfd;color:#173447;box-shadow:0 20px 60px #00172488}
+#page-arge #ag-pay-result .ag-adjustment-dialog h3{margin:0 0 6px;padding:0;background:none;color:#113d53;font-size:21px;text-align:left}
+#page-arge #ag-pay-result .ag-adjustment-dialog p{margin:0 0 18px;color:#416475}
+#page-arge #ag-pay-result .ag-adjustment-dialog dl{display:grid;grid-template-columns:1fr auto;gap:0;margin:0 0 20px;border:1px solid #c7dfe7;border-radius:9px;overflow:hidden}
+#page-arge #ag-pay-result .ag-adjustment-dialog dt,#page-arge #ag-pay-result .ag-adjustment-dialog dd{margin:0;padding:11px 14px;border-bottom:1px solid #d8e8ed}
+#page-arge #ag-pay-result .ag-adjustment-dialog dd{font-weight:700;text-align:right}
+#page-arge #ag-pay-result .ag-adjustment-dialog .ag-adjustment-close{display:block;margin-left:auto;padding:9px 22px;border-color:#087b92;background:#087b92;color:white;font-weight:700;animation:ag-close-pulse 1.6s ease-in-out infinite}
+@keyframes ag-close-pulse{50%{box-shadow:0 0 0 5px #2bb6c855;filter:brightness(1.12)}}
+@media(prefers-reduced-motion:reduce){#page-arge #ag-pay-result .ag-adjustment-dialog .ag-adjustment-close{animation:none}}
+@media(max-width:480px){#page-arge #ag-pay-result .ag-adjustment-dialog{padding:18px}#page-arge #ag-pay-result .ag-adjustment-dialog dt,#page-arge #ag-pay-result .ag-adjustment-dialog dd{padding:9px}}
