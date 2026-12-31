@@ -570,9 +570,10 @@
   nav.after(submenu); nav.setAttribute('aria-expanded', 'false');
   let periodNoticeTimer;
   const periodNotice = $('#ag-period-notice');
-  document.body.append(periodNotice);
-  function hidePeriodNotice() { clearTimeout(periodNoticeTimer); const notice = periodNotice; notice.hidden = true; notice.classList.remove('is-dissolving'); }
-  function dissolvePeriodNotice() { const notice = periodNotice; notice.classList.add('is-dissolving'); periodNoticeTimer = setTimeout(hidePeriodNotice, 1600); }
+  const genieSmoke = document.createElement('div'); genieSmoke.className = 'ag-genie-smoke'; genieSmoke.hidden = true; genieSmoke.setAttribute('aria-hidden', 'true');
+  document.body.append(genieSmoke, periodNotice);
+  function hidePeriodNotice() { clearTimeout(periodNoticeTimer); const notice = periodNotice; notice.hidden = true; notice.classList.remove('is-dissolving'); genieSmoke.hidden = true; genieSmoke.classList.remove('is-returning'); }
+  function dissolvePeriodNotice() { const notice = periodNotice; notice.classList.add('is-dissolving'); genieSmoke.classList.add('is-returning'); periodNoticeTimer = setTimeout(hidePeriodNotice, 1800); }
   function showView(view) {
     hidePeriodNotice();
     $('#ag-work-view').hidden = view !== 'work'; $('.ag-archive').hidden = view !== 'archive'; $('.ag-payroll').hidden = view !== 'payroll';
@@ -589,7 +590,8 @@
         periodNotice.style.setProperty(`--genie-x-${suffix}`, `${(x - window.innerWidth / 2) * fraction}px`);
         periodNotice.style.setProperty(`--genie-y-${suffix}`, `${(y - window.innerHeight / 2) * fraction}px`);
       }
-      periodNotice.hidden = false; periodNoticeTimer = setTimeout(dissolvePeriodNotice, 4600);
+      genieSmoke.style.left = `${x}px`; genieSmoke.style.top = `${y}px`;
+      genieSmoke.hidden = false; periodNotice.hidden = false; periodNoticeTimer = setTimeout(dissolvePeriodNotice, 4900);
     }
   }
   nav.addEventListener('click', () => { const opening = submenu.hidden; submenu.hidden = !opening; nav.setAttribute('aria-expanded', String(opening)); if (opening) showView('work'); });
