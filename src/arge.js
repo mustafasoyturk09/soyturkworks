@@ -15,7 +15,7 @@
   root.innerHTML = `<div class="ag-shell">
     <header class="ag-hero"><div><h1>Ar-Ge Dağılımları</h1></div></header>
     <div id="ag-work-view"><section class="ag-period" aria-labelledby="ag-period-title"><div><h2 id="ag-period-title">Çalışma dönemini seç</h2></div><div class="ag-selects"><label><input id="ag-year" aria-label="Yıl" type="number" min="2000" max="2100" inputmode="numeric"></label><input id="ag-month" type="hidden" value=""><button type="button" class="ag-clear ef-trash" id="ag-clear" aria-label="Çalışma ekranını temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Temizle</span></button></div><div class="ag-months" role="group" aria-label="Çalışılacak ay"></div></section>
-    <section class="ag-upload" aria-label="Dönem belgeleri"><div class="ag-book-stage"><button class="ag-bulk" id="ag-bulk" type="button" aria-label="Dosya seç; dönem belgeleri için çift tıkla veya dosyaları buraya bırak"><span class="ag-paper-art" aria-hidden="true"><i></i>${Array.from({length:12}, (_, i) => `<b class="ag-storm-sheet ag-storm-sheet-${i % 4}"></b>`).join('')}</span></button><div id="ag-period-notice" class="ag-period-notice" role="status" hidden><div class="ag-genie-glow" aria-hidden="true"></div><img class="ag-genie" src="./assets/brand/arge-cin.png" alt=""><strong>Çalışma Dönemini Seçiniz..!</strong></div></div><section class="ag-missing" id="ag-missing" aria-live="polite" hidden><h3>Eksik Belgeler</h3><ol id="ag-missing-list"></ol></section><dialog class="ag-loose-dialog" id="ag-loose-dialog" aria-labelledby="ag-loose-title"><div class="ag-dialog-head"><h2 id="ag-loose-title">Dönem belgeleri</h2><div class="ag-dialog-actions"><label class="ag-bulk-button">Dosya ekle<input id="ag-bulk-input" type="file" multiple hidden></label><button type="button" id="ag-loose-close" aria-label="Kapat">×</button></div></div><div id="ag-loose" class="ag-loose"></div><div class="ag-dialog-footer"><button type="button" id="ag-loose-cancel">Vazgeç</button></div></dialog><div class="ag-grid" id="ag-grid"></div></section>
+    <section class="ag-upload" aria-label="Dönem belgeleri"><div class="ag-book-stage"><button class="ag-bulk" id="ag-bulk" type="button" aria-label="Dosya seç; dönem belgeleri için çift tıkla veya dosyaları buraya bırak"><span class="ag-paper-art" aria-hidden="true"><i></i>${Array.from({length:12}, (_, i) => `<b class="ag-storm-sheet ag-storm-sheet-${i % 4}"></b>`).join('')}</span></button><div id="ag-period-notice" class="ag-period-notice" role="status" hidden><div class="ag-genie-glow" aria-hidden="true"></div><img class="ag-genie" src="/assets/brand/arge-cin.png" alt=""><strong>Dönem Seçiniz..!</strong></div></div><section class="ag-missing" id="ag-missing" aria-live="polite" hidden><h3>Eksik Belgeler</h3><ol id="ag-missing-list"></ol></section><dialog class="ag-loose-dialog" id="ag-loose-dialog" aria-labelledby="ag-loose-title"><div class="ag-dialog-head"><h2 id="ag-loose-title">Dönem belgeleri</h2><div class="ag-dialog-actions"><label class="ag-bulk-button">Dosya ekle<input id="ag-bulk-input" type="file" multiple hidden></label><button type="button" id="ag-loose-close" aria-label="Kapat">×</button></div></div><div id="ag-loose" class="ag-loose"></div><div class="ag-dialog-footer"><button type="button" id="ag-loose-cancel">Vazgeç</button></div></dialog><div class="ag-grid" id="ag-grid"></div></section>
     </div>
     <section class="ag-archive" hidden aria-labelledby="ag-archive-title"><div class="ag-heading"><div class="ag-archive-heading"><h2 id="ag-archive-title">Yıllık Belge Arşivi</h2><span class="ag-count" id="ag-count"></span></div><div class="ag-archive-tools"><label class="ag-year-select"><select id="ag-archive-year" aria-label="Arşiv yılı"></select></label><button type="button" class="ag-clear ef-trash" id="ag-archive-clear" aria-label="Tüm arşivi temizle"><svg class="ef-trash-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g class="ef-trash-lid"><path d="M4.5 6.5h15M9 6.5V4.7c0-.7.6-1.2 1.3-1.2h3.4c.7 0 1.3.5 1.3 1.2v1.8"/></g><path d="M6.5 8.2l.7 10.1c.1 1.2 1 2.2 2.3 2.2h5c1.3 0 2.2-1 2.3-2.2l.7-10.1M10 10.5v6.4M14 10.5v6.4"/></svg><span class="ef-trash-tip">Tümünü temizle</span></button></div></div><div id="ag-list"></div></section>
     <section class="ag-payroll" hidden aria-labelledby="ag-payroll-title">
@@ -569,17 +569,24 @@
   submenu.innerHTML = '<button type="button" data-ag-view="work">Dağılım Çalışması</button><button type="button" data-ag-view="archive">Dönem Arşivi</button><button type="button" data-ag-view="payroll">Ücret Tahakkuku</button>';
   nav.after(submenu); nav.setAttribute('aria-expanded', 'false');
   let periodNoticeTimer;
-  function hidePeriodNotice() { clearTimeout(periodNoticeTimer); const notice = $('#ag-period-notice'); notice.hidden = true; notice.classList.remove('is-dissolving'); }
-  function dissolvePeriodNotice() { const notice = $('#ag-period-notice'); notice.classList.add('is-dissolving'); periodNoticeTimer = setTimeout(hidePeriodNotice, 1200); }
+  const periodNotice = $('#ag-period-notice');
+  document.body.append(periodNotice);
+  function hidePeriodNotice() { clearTimeout(periodNoticeTimer); const notice = periodNotice; notice.hidden = true; notice.classList.remove('is-dissolving'); }
+  function dissolvePeriodNotice() { const notice = periodNotice; notice.classList.add('is-dissolving'); periodNoticeTimer = setTimeout(hidePeriodNotice, 1200); }
   function showView(view) {
     hidePeriodNotice();
-    if (view === 'work' && (!validYear() || !Number(month.value))) {
-      $('#ag-period-notice').hidden = false; periodNoticeTimer = setTimeout(dissolvePeriodNotice, 3000);
-    }
     $('#ag-work-view').hidden = view !== 'work'; $('.ag-archive').hidden = view !== 'archive'; $('.ag-payroll').hidden = view !== 'payroll';
     root.querySelector('.ag-hero h1').textContent = view === 'archive' ? 'Ar-Ge Dönem Arşivi' : view === 'payroll' ? 'Ücret Tahakkuku' : 'Ar-Ge Dağılımları';
     submenu.querySelectorAll('button').forEach(b => { const active = b.dataset.agView === view; b.classList.toggle('active', active); b.setAttribute('aria-current', active ? 'page' : 'false'); });
     if (view !== 'payroll') refresh(); else payrollView(); window.scrollTo(0, 0);
+    if (view === 'work' && (!validYear() || !Number(month.value))) {
+      const book = $('#ag-bulk').getBoundingClientRect();
+      const x = Math.max(0, Math.min(window.innerWidth, book.left + book.width / 2));
+      const y = Math.max(0, Math.min(window.innerHeight, book.top + book.height / 2));
+      periodNotice.style.setProperty('--genie-x', `${x - window.innerWidth / 2}px`);
+      periodNotice.style.setProperty('--genie-y', `${y - window.innerHeight / 2}px`);
+      periodNotice.hidden = false; periodNoticeTimer = setTimeout(dissolvePeriodNotice, 3000);
+    }
   }
   nav.addEventListener('click', () => { const opening = submenu.hidden; submenu.hidden = !opening; nav.setAttribute('aria-expanded', String(opening)); if (opening) showView('work'); });
   submenu.addEventListener('click', event => { const b = event.target.closest('[data-ag-view]'); if (!b) return; if (root.style.display === 'none') nav.click(); showView(b.dataset.agView); });
