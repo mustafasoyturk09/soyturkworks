@@ -597,3 +597,8 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 @keyframes ag-dust-cloud{0%{opacity:0;transform:scale(.6)}30%{opacity:.9}100%{opacity:0;transform:translateY(-24px) scale(1.65)}}
 @media(prefers-reduced-motion:reduce){#page-arge .ag-missing.is-dissolving{animation:none;opacity:0}#page-arge .ag-missing.is-dissolving::after{animation:none}}
 @media(max-height:450px){#page-arge .ag-period-notice-card{padding:11px 16px}}
+
+/* Açıklama alanının tamamı yatay kaydırmada erişilebilir. */
+#page-arge #ag-pay-result .ag-pay-edit th:nth-child(9),#page-arge #ag-pay-result .ag-pay-edit th:nth-child(10){width:130px}
+#page-arge #ag-pay-result .ag-pay-edit th:nth-child(11){width:320px}
+#page-arge #ag-pay-result .ag-pay-table-wrap{scrollbar-gutter:stable}

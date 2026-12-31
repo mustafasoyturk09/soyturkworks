@@ -115,3 +115,45 @@ test('Logo sırası ve seçili dönem sonu XML alanları korunur', async () => {
   result.year=2028;result.month=2;
   assert.match(createPayrollDraftXml(result),/<DATE>29\.02\.2028<\/DATE>/);
 });
+
+test('sıfır netli personel ve diğer sıfır satırlar fişe veya XML çıktısına girmez', async () => {
+  const { createPayrollDraftXml } = await import('../src/arge-payroll-calculation.mjs');
+  const input=example();
+  input.personnel.push({name:'Sıfır Personel',code:'',net:0});
+  input.pensionDeduction=0;
+  const result=calculatePayrollVoucher(input);
+  assert.ok(result.rows.every(row=>row.amount>0));
+  assert.ok(!result.rows.some(row=>row.description==='Sıfır Personel'));
+  result.rows.push({code:'369.01.001',side:'credit',amount:0,description:'Sıfır satır'});
+  assert.doesNotMatch(createPayrollDraftXml(result), /Sıfır satır/);
+});
+
+test('kimlik sütunu kişiyi ad değişikliğinde tanır ve tekrarlanan kimliği reddeder', async () => {
+  const {readPayroll}=await import('../src/arge-payroll-calculation.mjs');
+  const headers=['Adı','Soyadı','T.C Kimlik Numarası','Ödemeler Toplamı','SGK İşveren Primi','Gelir Vergisi Ödenecek','Damga Vergisi','BES Kesinti Tutarı','Net Ödeme','AR-GE Gelir Vergisi','AR-GE Damga Vergisi İstisnası','Dönem Ayı','Dönem Yılı'];
+  const sheet={'!ref':'A1:M3'};
+  const cell=(r,c)=>`${String.fromCharCode(65+c)}${r+1}`;
+  headers.forEach((v,c)=>sheet[cell(0,c)]={v});
+  const values=['Örnek','Eski','12345678901',1,1,1,1,1,1,1,1,'EKİM',2026];
+  values.forEach((v,c)=>sheet[cell(1,c)]={v});
+  const api={utils:{decode_range:()=>({s:{r:0,c:0},e:{r:2,c:12}}),encode_cell:({r,c})=>cell(r,c)}};
+  const book={SheetNames:['Sheet'],Sheets:{Sheet:sheet}};
+  assert.equal(readPayroll(book,2026,10,api).personnel[0].identity,'12345678901');
+  sheet.B2.v='Yeni';
+  assert.equal(readPayroll(book,2026,10,api).personnel[0].identity,'12345678901');
+  values.forEach((v,c)=>sheet[cell(2,c)]={v});sheet.A3.v='Başka';
+  assert.throws(()=>readPayroll(book,2026,10,api),/aynı personel kimliği/);
+});
+
+test('Logo 335 satırları yalnızca dönemin sıfır olmayan personeliyle yenilenir', async () => {
+  const {reconcilePayrollPersonnel,validatePayrollPersonnel}=await import('../src/arge-payroll-calculation.mjs');
+  const old=[{code:'770.01',side:'debit',amount:10000},{code:'335.01.001',currentCode:'335.02.001',side:'credit',amount:8000,sourceTransaction:'old'},{code:'335.01.001',currentCode:'335.02.002',side:'credit',amount:2000},{code:'360.01',side:'credit',amount:0}];
+  const staff=[{name:'Yeni Soyadı',code:'335.02.001',net:9000},{name:'Yeni Personel',code:'',net:1000},{name:'Sıfır',code:'',net:0}];
+  const rows=reconcilePayrollPersonnel(old,staff);
+  assert.equal(rows.length,3);assert.equal(rows[1].sourceTransaction,'old');assert.equal(rows[1].amount,9000);
+  assert.ok(!rows.some(r=>r.currentCode==='335.02.002'||r.personName==='Sıfır'));
+  assert.throws(()=>validatePayrollPersonnel(rows,staff),/cari hesap kodu/);
+  rows[2].currentCode='335.02.003';validatePayrollPersonnel(rows,staff);
+  rows[2].currentCode='335.02.001';assert.throws(()=>validatePayrollPersonnel(rows,staff),/birbirinden farklı/);
+  assert.throws(()=>reconcilePayrollPersonnel([...old,old[1]],staff),/tekrarlı/);
+});

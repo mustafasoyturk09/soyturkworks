@@ -1,3 +1,42 @@
+// Logo XML yalnızca cari kod içerir; eşleştirme önceden doğrulanmış kodlarla yapılır.
+export function reconcilePayrollPersonnel(rows, personnel) {
+  const old = new Map();
+  for (const row of rows) {
+    if (!String(row.code || '').startsWith('335.')) continue;
+    if (row.side !== 'credit' || !/^335(?:\.\d+)+$/.test(row.currentCode || '') || old.has(row.currentCode))
+      throw new Error('Logo fişindeki 335 satırları belirsiz veya tekrarlı; elle kontrol edin.');
+    old.set(row.currentCode, row);
+  }
+  const added = personnel.filter(person => person.net !== 0).map(person => {
+    const previous = old.get(person.code);
+    return {...previous, code:'335.01.001', currentCode:person.code || '', personName:person.name,
+      accountName:'Personele Ödenecek Ücretler', side:'credit', amount:person.net};
+  });
+  const result = [];
+  let inserted = false;
+  for (const row of rows) {
+    if (String(row.code || '').startsWith('335.')) {
+      if (!inserted) { result.push(...added); inserted = true; }
+    } else if (row.amount !== 0) result.push(row);
+  }
+  if (!inserted) result.push(...added);
+  return result;
+}
+
+export function validatePayrollPersonnel(rows, personnel) {
+  const expected = new Map(personnel.filter(p => p.net !== 0).map(p => [p.name, p.net]));
+  const names = new Set(), codes = new Set();
+  for (const row of rows.filter(r => r.personName || String(r.code || '').startsWith('335.'))) {
+    if (!row.personName || !expected.has(row.personName) || names.has(row.personName) || row.code !== '335.01.001' || row.side !== 'credit' || row.amount !== expected.get(row.personName))
+      throw new Error('335 personel satırlarını seçili dönemin tahakkuk listesine göre kontrol edin ve fişi güncelleyin.');
+    names.add(row.personName);
+    if (!/^335(?:\.\d+)+$/.test(row.currentCode || '')) throw new Error(row.personName + ' için geçerli cari hesap kodu girin.');
+    if (codes.has(row.currentCode)) throw new Error('Personel cari hesap kodları birbirinden farklı olmalı.');
+    codes.add(row.currentCode);
+  }
+  if (names.size !== expected.size) throw new Error('Tahakkuk listesindeki personel satırı eksik; fişi güncelleyin.');
+}
+
 // Tüm para değerleri kuruş cinsinden tam sayıdır; belge okuma ve eşleştirme ayrı yapılır.
 export function calculatePayrollVoucher(input) {
   const fail = message => { throw new Error(message); };
@@ -17,6 +56,8 @@ export function calculatePayrollVoucher(input) {
   const row = (code, side, amount, description) => rows.push({ code, side, amount: money(amount, code), description });
   for (const person of input.personnel) {
     const name = String(person.name || '').trim(), code = String(person.code || '').trim();
+    money(person.net, name || 'Personel');
+    if (person.net === 0) continue;
     if (!name || (!input.allowMissingPersonnelCodes && !/^335(?:\.\d+)+$/.test(code))) fail('Her personel için ad ve geçerli 335 hesap kodu gerekli.');
     if (!input.allowMissingPersonnelCodes && codes.has(code)) fail('Bir 335 hesap kodu birden fazla personele atanamaz.');
     codes.add(code);
@@ -62,7 +103,7 @@ export function calculatePayrollVoucher(input) {
   }
   const rank = r => r.side === 'debit' && r.code === '361.01.001' ? 0 : r.side === 'debit' && r.code.startsWith('750.') ? 1 : r.side === 'debit' && r.code.startsWith('770.') ? 2 : r.code.startsWith('335.') ? 3 : r.code.startsWith('750.') ? 5 : 4;
   rows.sort((a,b) => rank(a)-rank(b));
-  return { year: input.year, month: input.month, rows, adjustment, complete: false };
+  return { year: input.year, month: input.month, rows: rows.filter(row => row.amount !== 0), adjustment, complete: false };
 }
 
 const months = ['OCAK','ŞUBAT','MART','NİSAN','MAYIS','HAZİRAN','TEMMUZ','AĞUSTOS','EYLÜL','EKİM','KASIM','ARALIK'];
@@ -75,16 +116,17 @@ const cents = (value, label) => {
 };
 export function readPayroll(book, year, month, XLSX) {
   const needed = ['ADI','SOYADI','ODEMELERTOPLAMI','SGKISVERENPRIMI','GELIRVERGISIODENECEK','DAMGAVERGISI','BESKESINTITUTARI','NETODEME','ARGEGELIRVERGISI','ARGEDAMGAVERGISIISTISNASI','DONEMAYI','DONEMYILI'];
+  const identityColumn='TCKIMLIKNUMARASI';
   const found=[];
   for (const name of book.SheetNames) {
     const sheet=book.Sheets[name], range=XLSX.utils.decode_range(sheet['!ref'] || 'A1:A1');
     for(let r=range.s.r;r<=Math.min(range.e.r,30);r++) {
-      const cols={}; for(let c=range.s.c;c<=range.e.c;c++) {const k=key(sheet[XLSX.utils.encode_cell({r,c})]?.v);if(needed.includes(k)){if(k in cols) throw Error('Tahakkuk listesinde tekrarlanan sütun var.');cols[k]=c;}}
+      const cols={}; for(let c=range.s.c;c<=range.e.c;c++) {const k=key(sheet[XLSX.utils.encode_cell({r,c})]?.v);if(needed.includes(k)||k===identityColumn){if(k in cols) throw Error('Tahakkuk listesinde tekrarlanan sütun var.');cols[k]=c;}}
       if(needed.every(k=>k in cols)) found.push({sheet,range,r,cols});
     }
   }
   if(found.length!==1) throw Error('Personel tahakkuk listesinin sütunları tek olarak bulunamadı.');
-  const {sheet,range,r,cols}=found[0], people=[], names=new Set();
+  const {sheet,range,r,cols}=found[0], people=[], names=new Set(), identities=new Set();
   const totals={totalWages:0,totalEmployerPremium:0,incomeTax:0,stampTax:0,pensionDeduction:0,researchIncomeTax:0};
   const fields={totalWages:'ODEMELERTOPLAMI',totalEmployerPremium:'SGKISVERENPRIMI',incomeTax:'GELIRVERGISIODENECEK',stampTax:'DAMGAVERGISI',pensionDeduction:'BESKESINTITUTARI',researchIncomeTax:'ARGEGELIRVERGISI'};
   for(let row=r+1;row<=range.e.r;row++) {
@@ -96,7 +138,11 @@ export function readPayroll(book, year, month, XLSX) {
     const period=key(get('DONEMAYI'));if(Number(get('DONEMYILI'))!==year || (period!==key(months[month-1]) && Number(period)!==month)) throw Error('Personel tahakkuk listesindeki dönem seçilen dönemle uyuşmuyor.');
     const stamp = get('ARGEDAMGAVERGISIISTISNASI'), income = get('ARGEGELIRVERGISI');
     if ([stamp,income].some(v => typeof v !== 'number' || !Number.isFinite(v) || v < 0)) throw Error('Ar-Ge vergi tutarı okunamadı.');
-    people.push({name:first+' '+last,net:cents(get('NETODEME'),'Net ödeme'),stamp,income,excelRow:row+1});
+    const identity=identityColumn in cols ? String(get(identityColumn) ?? '').trim() : '';
+    if(identity && !/^\d{11}$/.test(identity)) throw Error('Personel kimlik numarası okunamadı.');
+    if(identity && identities.has(identity)) throw Error('Tahakkuk listesinde aynı personel kimliği birden fazla kez var.');
+    if(identity) identities.add(identity);
+    people.push({name:first+' '+last,identity,net:cents(get('NETODEME'),'Net ödeme'),stamp,income,excelRow:row+1});
     for(const [field,col] of Object.entries(fields)) totals[field]+=cents(get(col),col);
   }
   if(!people.length) throw Error('Tahakkuk listesinde personel bulunamadı.');
@@ -163,7 +209,7 @@ export function createPayrollDraftXml(result) {
   const date=`${String(new Date(Date.UTC(result.year,result.month,0)).getUTCDate()).padStart(2,'0')}.${String(result.month).padStart(2,'0')}.${result.year}`;
   const amount=value=>{if(!Number.isSafeInteger(value)||value<0)throw Error('Fişte geçersiz tutar var.');return (value/100).toFixed(2);};
   let debit=0,credit=0;
-  const rows=result.rows.map((row,index)=>{
+  const rows=result.rows.filter(row=>row.amount!==0).map((row,index)=>{
     if(!/^\d{3}(?:\.\d+)+$/.test(row.code)||!['debit','credit'].includes(row.side))throw Error('Fişte geçersiz hesap satırı var.');
     if(row.side==='debit')debit+=row.amount;else credit+=row.amount;
     return '<TRANSACTION>'+(row.currentCode?tag('LINE_TYPE',1)+tag('CODE',row.currentCode):'')+tag('GL_CODE',row.code)+tag('PARENT_GLCODE',row.code.split('.')[0])+tag(row.side==='debit'?'DEBIT':'CREDIT',amount(row.amount))+tag('LINENO',index+1)+tag('DESCRIPTION',row.logoDescription ?? row.description)+tag('TC_XRATE',1)+tag('TC_AMOUNT',amount(row.amount))+tag('QUANTITY',0)+tag('MONTH',result.month)+tag('YEAR',result.year)+tag('DOC_DATE',date)+'</TRANSACTION>';

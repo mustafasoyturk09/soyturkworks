@@ -15,15 +15,15 @@
     },
     {
       "file": "app/arge-payroll-calculation.mjs",
-      "sha256": "3cf1377452334256e07122aade20a1714330557f4f03ab8e1eea934acda185bf"
+      "sha256": "d72a107a9a2e2c5dece023b2e3b552faec6172c2672dd3a0f927bf95ab7497d8"
     },
     {
       "file": "app/arge.css",
-      "sha256": "a5d1bdb9fdcd175365aefe01b8ecc7abeb331eea882fcd6aa3173534d94b0318"
+      "sha256": "629509b5973c4ce0027f45e1ce85cb828e19814596b0ad9bf73211a04892713a"
     },
     {
       "file": "app/arge.js",
-      "sha256": "fc8c20ac7d91661101190bef7cd5b0a76c5bb311a153e14567426dbc0ce801a9"
+      "sha256": "da28a00069a3dbd1a957aa12a4ffef638eb4b390a2c31ecc8c2dae9048c4e1ac"
     },
     {
       "file": "app/branding.css",
