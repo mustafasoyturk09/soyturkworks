@@ -621,6 +621,10 @@ body .ag-folder-rings {left:47.3%;width:6%;top:23%;bottom:22%;filter:drop-shadow
 #page-arge #ag-pay-result .ag-pay-edit th:nth-child(6){width:210px}
 #page-arge #ag-pay-result .ag-pay-edit th:nth-child(11){width:300px}
 #page-arge #ag-pay-result .ag-pay-edit td:nth-child(4),#page-arge #ag-pay-result .ag-pay-edit td:nth-child(6){text-align:left}
+#page-arge #ag-pay-result .ag-pay-edit th:last-child{width:76px;right:0;z-index:2}
+#page-arge #ag-pay-result .ag-pay-edit td.ag-pay-row-actions{position:sticky;right:0;z-index:1;background:#fff;overflow:visible;text-align:center;white-space:nowrap;box-shadow:-2px 0 4px #0002}
+#page-arge #ag-pay-result .ag-pay-edit tr:nth-child(even) td.ag-pay-row-actions{background:#f2f2f2}
+#page-arge #ag-pay-result .ag-pay-edit td.ag-pay-row-actions button{min-width:30px;min-height:30px;margin:1px;padding:0 5px;font-size:16px;cursor:pointer}
 #page-arge #ag-pay-result .ag-adjustment-dialog{width:min(92vw,480px);max-height:85vh;overflow:auto;padding:26px;border:1px solid #83c5d6;border-radius:16px;background:#f4fbfd;color:#173447;box-shadow:0 20px 60px #00172488}
 #page-arge #ag-pay-result .ag-adjustment-dialog h3{margin:0 0 6px;padding:0;background:none;color:#113d53;font-size:21px;text-align:left}
 #page-arge #ag-pay-result .ag-adjustment-dialog p{margin:0 0 18px;color:#416475}
