@@ -19,11 +19,11 @@
     },
     {
       "file": "app/arge.css",
-      "sha256": "f315b60df35710061371db43140ec1ebabdf5643205b66638c7e5259b5f1f1fd"
+      "sha256": "e39fa6e349c3426dcc157d45185a0eff48487e5f003b00151652689291399787"
     },
     {
       "file": "app/arge.js",
-      "sha256": "a6443f3cbbb947728a0071455fb353a9f45f111f5a68caaf15bc5687e34e340e"
+      "sha256": "d171c76953da06a8886b246e8fdab367f7adcadb3db50a8a3475cfb45d1dcf03"
     },
     {
       "file": "app/branding.css",
@@ -148,6 +148,10 @@
     {
       "file": "assets/brand/apple-touch-icon.png",
       "sha256": "b5feedfb08a59069f42093b9cce8866d05853feaca2875cca6d0bab5611fc386"
+    },
+    {
+      "file": "assets/brand/arge-cin.png",
+      "sha256": "a7c60b328f15ec7317b953ba3c139b305f9c1596079af315efabf185180e037b"
     },
     {
       "file": "assets/brand/favicon-16.png",
@@ -339,7 +343,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "c1fc9a6c4dfa1c03d1cedb41026d7795a9d6af958d452f57d80bf8deba6778d1"
+      "sha256": "3b27647070ebb6c15caaae11f2956abd53cc99503eae573f8904475ff930b121"
     },
     {
       "file": "manifest.webmanifest",
