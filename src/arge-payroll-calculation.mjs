@@ -17,9 +17,13 @@ export function calculatePayrollVoucher(input) {
   const row = (code, side, amount, description) => rows.push({ code, side, amount: money(amount, code), description });
   for (const person of input.personnel) {
     const name = String(person.name || '').trim(), code = String(person.code || '').trim();
-    if (!name || !/^335(?:\.\d+)+$/.test(code)) fail('Her personel için ad ve geçerli 335 hesap kodu gerekli.');
-    if (codes.has(code)) fail('Bir 335 hesap kodu birden fazla personele atanamaz.');
-    codes.add(code); row(code, 'credit', person.net, name);
+    if (!name || (!input.allowMissingPersonnelCodes && !/^335(?:\.\d+)+$/.test(code))) fail('Her personel için ad ve geçerli 335 hesap kodu gerekli.');
+    if (!input.allowMissingPersonnelCodes && codes.has(code)) fail('Bir 335 hesap kodu birden fazla personele atanamaz.');
+    codes.add(code);
+    if (input.allowMissingPersonnelCodes) {
+      row('335.01.001', 'credit', person.net, name);
+      Object.assign(rows[rows.length - 1], { currentCode: code, personName: name, accountName: 'Personele Ödenecek Ücretler' });
+    } else row(code, 'credit', person.net, name);
   }
   for (const project of input.projects) {
     const code = String(project.code || '').trim();

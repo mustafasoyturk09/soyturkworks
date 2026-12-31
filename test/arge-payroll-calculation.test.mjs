@@ -23,6 +23,17 @@ test('eşleşmeyen veya tekrar eden personel kodlarını ve hatalı tutarları r
   assert.throws(() => calculatePayrollVoucher(input), /kuruş/);
 });
 
+test('personel cari kodu eksikken fişi önizler, sıkı hesaplamada eksik kodu reddeder', () => {
+  const input = example();
+  input.personnel[0].code = '';
+  assert.throws(() => calculatePayrollVoucher(input), /geçerli 335/);
+  input.allowMissingPersonnelCodes = true;
+  const row = calculatePayrollVoucher(input).rows.find(r => r.personName === 'Örnek Personel');
+  assert.equal(row.code, '335.01.001');
+  assert.equal(row.currentCode, '');
+  assert.equal(row.side, 'credit');
+});
+
 test('taslak XML dönemi ve satırları içerir, açıklamaları güvenle kodlar', async () => {
   const { createPayrollDraftXml } = await import('../src/arge-payroll-calculation.mjs');
   const { DOMParser } = await import('@xmldom/xmldom');
