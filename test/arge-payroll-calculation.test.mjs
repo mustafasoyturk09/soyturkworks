@@ -42,12 +42,12 @@ test('belirsiz adları ve başka personele atanmış 335 kodlarını otomatik do
 });
 
 const example = () => ({year: 2026, month: 10, personnel: [{name: 'Örnek Personel', code: '335.01.001', net: 20000}], projects: [{code: '750.15', wages: 5000, employerPremium: 1000, incentive: 500}], totalWages: 30000, totalEmployerPremium: 4000, incomeTax: 3000, researchIncomeTax: 1000, stampTax: 200, sgk5510: {incentive5510: 100, premium: 1200, unemployment: 100}, sgk5746: {incentive5510: 200, incentive5746: 500, premium: 3000, unemployment: 300}, sgdpPremium: 700, pensionDeduction: 100});
-test('fişte üretilen tüm hesap kodlarının adı bulunur, proje başlığı yeni koda göre gelir', () => {
+test('fişteki hesap adları Excel proje başlığından bağımsızdır', () => {
   const input = example();
   Object.assign(input.projects[0], {code:'750.27', title:'Örnek Proje', taxRelief:100});
   const {rows} = calculatePayrollVoucher({...input, allowMissingPersonnelCodes:true});
-  for (const row of rows) assert.ok(payrollAccountName(row.code,input.projects), row.code);
-  assert.equal(payrollAccountName('750.27.009',input.projects), 'Ar-Ge Vergi İstisnası · Örnek Proje');
+  for (const row of rows) assert.ok(payrollAccountName(row.code), row.code);
+  assert.equal(payrollAccountName('750.27.009'), 'Ar-Ge Vergi İstisnası');
   assert.equal(payrollAccountName('361.01.001'), 'Ödenecek SGK Primleri');
   assert.equal(payrollAccountName('750.42.004'), 'SGK İşveren Payı');
   assert.equal(payrollAccountName('999.99.001'), '');
@@ -87,11 +87,13 @@ test('personel cari kodu eksikken fişi önizler, sıkı hesaplamada eksik kodu 
 test('taslak XML dönemi ve satırları içerir, açıklamaları güvenle kodlar', async () => {
   const { createPayrollDraftXml } = await import('../src/arge-payroll-calculation.mjs');
   const { DOMParser } = await import('@xmldom/xmldom');
-  const input = example(); input.personnel[0].name = 'Örnek & Personel';
-  const xml = createPayrollDraftXml(calculatePayrollVoucher(input));
+  const result = calculatePayrollVoucher({...example(), allowMissingPersonnelCodes:true});
+  const personnelRow = result.rows.find(row => row.currentCode);
+  personnelRow.logoDescription = 'Örnek & Açıklama';
+  const xml = createPayrollDraftXml(result);
   const document = new DOMParser({ onError: level => { if (level !== 'warning') throw Error('Hatalı XML'); } }).parseFromString(xml, 'application/xml');
   assert.equal(document.getElementsByTagName('DATE')[0].textContent, '31.10.2026');
-  assert.match(xml, /Örnek &amp; Personel/);
+  assert.match(xml, /Örnek &amp; Açıklama/);
   assert.doesNotMatch(xml, /750\.15\.009/);
 });
 
@@ -156,11 +158,14 @@ test('Logo sırası ve seçili dönem sonu XML alanları korunur', async () => {
   const input=example();input.month=11;input.projects[0].taxRelief=100;
   const result=calculatePayrollVoucher(input);
   assert.deepEqual(result.rows.slice(0,6).map(row=>row.code),['361.01.001','361.01.001','750.15.001','750.15.004','770.02.001','770.02.003']);
-  result.rows[0].logoDescription='2026/KASIM ÜCRET TAHAKKUKU - 5510 TEŞVİK';
   const document=new DOMParser().parseFromString(createPayrollDraftXml(result),'application/xml');
   assert.equal(document.getElementsByTagName('DATE')[0].textContent,'30.11.2026');
   assert.equal(document.getElementsByTagName('NOTES1')[0].textContent,'2026/KASIM ÜCRET TAHAKKUKU');
-  assert.equal(document.getElementsByTagName('DESCRIPTION')[0].textContent,result.rows[0].logoDescription);
+  assert.deepEqual(Array.from(document.getElementsByTagName('DESCRIPTION')).map(node=>node.textContent), [
+    '2026/KASIM ÜCRET TAHAKKUKU - 5510 TEŞVİK',
+    '2026/KASIM ÜCRET TAHAKKUKU - 5746 TEŞVİK',
+    ...result.rows.slice(2).map(()=>'2026/KASIM ÜCRET TAHAKKUKU')
+  ]);
   assert.ok([...Array.from(document.getElementsByTagName('DOC_DATE'))].every(date=>date.textContent==='30.11.2026'));
   result.year=2028;result.month=2;
   assert.match(createPayrollDraftXml(result),/<DATE>29\.02\.2028<\/DATE>/);

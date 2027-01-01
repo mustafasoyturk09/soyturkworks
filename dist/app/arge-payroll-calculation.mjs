@@ -21,14 +21,10 @@ const projectAccountNames = new Map([
   ['010', '5746 SGK Teşviki']
 ]);
 
-export function payrollAccountName(code, projects = []) {
+export function payrollAccountName(code) {
   if (payrollAccountNames.has(code)) return payrollAccountNames.get(code);
-  const match = /^(750\.\d+)\.(\d{3})$/.exec(code);
-  if (!match) return '';
-  const name = projectAccountNames.get(match[2]);
-  if (!name) return '';
-  const title = projects.find(project => project.code === match[1])?.title?.trim();
-  return title ? `${name} · ${title}` : name;
+  const match = /^750\.\d+\.(\d{3})$/.exec(code);
+  return match ? projectAccountNames.get(match[1]) || '' : '';
 }
 
 function personnelCodeIndex(codes) {
@@ -205,6 +201,15 @@ export function calculatePayrollVoucher(input) {
 }
 
 const months = ['OCAK','ŞUBAT','MART','NİSAN','MAYIS','HAZİRAN','TEMMUZ','AĞUSTOS','EYLÜL','EKİM','KASIM','ARALIK'];
+
+export function payrollPostingDescription(year, month, row) {
+  const period = `${year}/${months[month - 1]} ÜCRET TAHAKKUKU`;
+  if (row.code === '361.01.001' && row.side === 'debit') {
+    if (row.description === '5510 teşviki') return `${period} - 5510 TEŞVİK`;
+    if (row.description === '5746 teşviki') return `${period} - 5746 TEŞVİK`;
+  }
+  return period;
+}
 const key = value => String(value ?? '').trim().toLocaleUpperCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]/g,'');
 const cents = (value, label) => {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw Error(`${label} tutarı okunamadı.`);
@@ -310,7 +315,7 @@ export function createPayrollDraftXml(result) {
   const rows=result.rows.filter(row=>row.amount!==0).map((row,index)=>{
     if(!/^\d{3}(?:\.\d+)+$/.test(row.code)||!['debit','credit'].includes(row.side))throw Error('Fişte geçersiz hesap satırı var.');
     if(row.side==='debit')debit+=row.amount;else credit+=row.amount;
-    return '<TRANSACTION>'+(row.currentCode?tag('LINE_TYPE',1)+tag('CODE',row.currentCode):'')+tag('GL_CODE',row.code)+tag('PARENT_GLCODE',row.code.split('.')[0])+tag(row.side==='debit'?'DEBIT':'CREDIT',amount(row.amount))+tag('LINENO',index+1)+tag('DESCRIPTION',row.logoDescription ?? row.description)+tag('TC_XRATE',1)+tag('TC_AMOUNT',amount(row.amount))+tag('QUANTITY',0)+tag('MONTH',result.month)+tag('YEAR',result.year)+tag('DOC_DATE',date)+'</TRANSACTION>';
+    return '<TRANSACTION>'+(row.currentCode?tag('LINE_TYPE',1)+tag('CODE',row.currentCode):'')+tag('GL_CODE',row.code)+tag('PARENT_GLCODE',row.code.split('.')[0])+tag(row.side==='debit'?'DEBIT':'CREDIT',amount(row.amount))+tag('LINENO',index+1)+tag('DESCRIPTION',row.logoDescription ?? payrollPostingDescription(result.year,result.month,row))+tag('TC_XRATE',1)+tag('TC_AMOUNT',amount(row.amount))+tag('QUANTITY',0)+tag('MONTH',result.month)+tag('YEAR',result.year)+tag('DOC_DATE',date)+'</TRANSACTION>';
   }).join('');
   return '<?xml version="1.0" encoding="UTF-8"?>\n<GL_VOUCHERS><GL_VOUCHER DBOP="INS">'+tag('TYPE',4)+tag('DATE',date)+tag('NOTES1',`${result.year}/${months[result.month-1]} ÜCRET TAHAKKUKU`)+tag('TOTAL_DEBIT',amount(debit))+tag('TOTAL_CREDIT',amount(credit))+'<TRANSACTIONS>'+rows+'</TRANSACTIONS>'+tag('DOC_DATE',date)+'</GL_VOUCHER></GL_VOUCHERS>';
 }

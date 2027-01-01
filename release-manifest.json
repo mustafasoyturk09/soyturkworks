@@ -15,7 +15,7 @@
     },
     {
       "file": "app/arge-payroll-calculation.mjs",
-      "sha256": "9efa99e4cebdb81addbe1d69eb638fe11d72f4f4f769365ac159524c0ab93ce8"
+      "sha256": "f84189fcdec22551bb0b733bf8708f6c78ffc904ba1e74670ee0ec80741574b2"
     },
     {
       "file": "app/arge.css",
@@ -23,7 +23,7 @@
     },
     {
       "file": "app/arge.js",
-      "sha256": "705f7d856be562ec90b3e2b46c9d48cfe32ab8f106f534bb9a1957ccd29a2842"
+      "sha256": "5ac30d3bbb726e789c3508395a25bd5915171c3f149270efebd643d1f2b9cea7"
     },
     {
       "file": "app/branding.css",
@@ -343,7 +343,7 @@
     },
     {
       "file": "index.html",
-      "sha256": "f7561de78f5b387b431f8347de20b69ce5d3bbd99312566b7dc8752b587e4020"
+      "sha256": "521e418de728a3824cf8a175ce2fa08e9be1514aedc495580d4102ef005a5ce8"
     },
     {
       "file": "manifest.webmanifest",
