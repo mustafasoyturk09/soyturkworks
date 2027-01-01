@@ -1,5 +1,5 @@
 const personnelNameKey = name => String(name || '').trim().replace(/\s+/g, ' ').normalize('NFC').toLocaleUpperCase('tr-TR');
-const isPersonnelCode = code => typeof code === 'string' && /^335(?:\.\d+)+$/.test(code);
+export const isPersonnelCode = code => typeof code === 'string' && /^335(?:\.\d+)+$/.test(code);
 
 function personnelCodeIndex(codes) {
   const byName = new Map(), byCode = new Map();

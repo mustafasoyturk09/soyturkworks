@@ -1214,12 +1214,34 @@
   function missingPersonnelMessage(count) {
     return count ? ` ${count} cari hesap kodu eksik. Bu satırları fişten tamamlayın.` : '';
   }
+  function savedPersonnelCode(person) {
+    const storage=window.SWWorkspace.storage;
+    const key=person.identityToken?'arge_payroll_identity_codes_v1':'arge_payroll_codes_v1';
+    const personKey=person.identityToken||person.name;
+    const read=()=>{
+      const codes=JSON.parse(storage.getItem(key)||'{}');
+      if(!codes||typeof codes!=='object'||Array.isArray(codes))throw Error('Kayıtlı 335 kodları okunamadı.');
+      return codes;
+    };
+    return {
+      get(){
+        const codes=read();
+        return Object.hasOwn(codes,personKey)?codes[personKey]:undefined;
+      },
+      set(code){
+        const codes=read();
+        if(code===undefined)delete codes[personKey];
+        else Object.defineProperty(codes,personKey,{value:code,enumerable:true,configurable:true,writable:true});
+        storage.setItem(key,JSON.stringify(codes));
+      }
+    };
+  }
   const codeFile=$('#ag-pay-code-file');
   $('#ag-pay-code-import').addEventListener('click',()=>codeFile.click());
   codeFile.addEventListener('change',async()=>{try{
     const file=codeFile.files?.[0];if(!file)return;
     if(file.size>1024*1024)throw Error('Kod dosyası çok büyük.');
-    const data=JSON.parse(await file.text()), core=await import('./arge-payroll-calculation.mjs?v=11');
+    const data=JSON.parse(await file.text()), core=await import('./arge-payroll-calculation.mjs?v=12');
     const existing=JSON.parse(window.SWWorkspace.storage.getItem('arge_payroll_codes_v1')||'{}');
     if(!existing || typeof existing!=='object' || Array.isArray(existing))throw Error('Kayıtlı kodlar okunamadı.');
     const merged=core.mergePayrollPersonnelCodes(existing,data.personnel);
@@ -1264,7 +1286,7 @@
       const getRecord=id=>id==='dagilim'&&processed?processed:current.find(x=>x.type===id);
       const chosen=payrollFiles.map(([id,title])=>{const item=getRecord(id);if(!item)throw Error(title+' eksik.');return item;});
       const blobs=await Promise.all(chosen.map(item=>new Promise((resolve,reject)=>{const req=db.transaction('files').objectStore('files').get(item.id);req.onsuccess=()=>req.result?.blob?resolve(req.result.blob):reject(Error('Belge bulunamadı.'));req.onerror=()=>reject(req.error);})));
-      const core=await import('./arge-payroll-calculation.mjs?v=11');
+      const core=await import('./arge-payroll-calculation.mjs?v=12');
       const books=await Promise.all(blobs.slice(0,3).map(async blob=>window.XLSX.read(await blob.arrayBuffer(),{type:'array',cellStyles:true})));
       const payroll=core.readPayroll(books[1],selectedYear,selectedMonth,window.XLSX),projects=core.readProjects(books[0],selectedYear,selectedMonth,window.XLSX);
       if(payroll.personnel.some(p=>p.identity)){let salt=window.SWWorkspace.storage.getItem('arge_payroll_identity_salt_v1');if(!/^[a-f0-9]{64}$/.test(salt||'')){salt=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');window.SWWorkspace.storage.setItem('arge_payroll_identity_salt_v1',salt);}await Promise.all(payroll.personnel.map(async person=>{if(!person.identity)return;const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+person.identity));person.identityToken=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');delete person.identity;}));}
@@ -1306,10 +1328,10 @@
       const calculate=document.createElement('button');calculate.type='button';calculate.textContent='Fişi güncelle';calculate.addEventListener('click',()=>{
         try{
           codes=JSON.parse(window.SWWorkspace.storage.getItem('arge_payroll_codes_v1')||'{}');
+          identityCodes=JSON.parse(window.SWWorkspace.storage.getItem('arge_payroll_identity_codes_v1')||'{}');
           const projects=effectiveProjects(true), projectSnapshot=projects.map(p=>p.code).join('|');
           const personnel=core.matchPayrollPersonnelCodes(payInput.personnel,codes,identityCodes);
           const result=core.calculatePayrollVoucher({...payInput,projects,allowMissingPersonnelCodes:true,personnel});
-          result.savePersonnelCode=(name,code)=>{const person=payInput.personnel.find(p=>p.name===name);try{if(person?.identityToken){if(code)identityCodes[person.identityToken]=code;else delete identityCodes[person.identityToken];window.SWWorkspace.storage.setItem('arge_payroll_identity_codes_v1',JSON.stringify(identityCodes));}else{codes[name]=code;window.SWWorkspace.storage.setItem('arge_payroll_codes_v1',JSON.stringify(codes));}}catch{payStatus.textContent='Kodlar cihaza kaydedilemedi.';}};
           result.validateExport=()=>{if(!payInput||payInput.year!==validYear()||payInput.month!==Number(month.value))throw Error('Dönem değişti; belgeleri tekrar okuyun.');if(effectiveProjects().map(p=>p.code).join('|')!==projectSnapshot)throw Error('Proje kodları değişti; fişi güncelleyin.');core.validatePayrollPersonnel(result.rows,payInput.personnel);};
           showPayrollResult(result,core);
         }catch(error){payResult.replaceChildren();payResult.textContent=error.message;}
@@ -1335,12 +1357,11 @@
       const sourceDate=voucher.querySelector(':scope > DATE')?.textContent?.trim()||'',expectedSuffix=`.${String(selectedMonth).padStart(2,'0')}.${selectedYear}`;
       if(!payInput||payInput.year!==selectedYear||payInput.month!==selectedMonth)throw Error('Önce seçili dönemin tahakkuk belgelerini okuyun.');
       if(!sourceDate.endsWith(expectedSuffix))throw Error('XML tarihi seçili dönemle uyuşmuyor.');
-      const core=await import('./arge-payroll-calculation.mjs?v=11');
+      const core=await import('./arge-payroll-calculation.mjs?v=12');
       if(!payInput||payInput.year!==selectedYear||payInput.month!==selectedMonth||validYear()!==selectedYear||Number(month.value)!==selectedMonth)throw Error('Dönem değişti; belgeleri tekrar okuyun.');
       let identityCodes={},codes={};try{identityCodes=JSON.parse(window.SWWorkspace.storage.getItem('arge_payroll_identity_codes_v1')||'{}')||{};codes=JSON.parse(window.SWWorkspace.storage.getItem('arge_payroll_codes_v1')||'{}')||{};}catch{identityCodes={};codes={};}
       const personnel=core.matchPayrollPersonnelCodes(payInput.personnel,codes,identityCodes);
       const result={year:selectedYear,month:selectedMonth,rows:core.reconcilePayrollPersonnel(nonzeroRows,personnel),sourceXml,sourceDate,voucherNo:voucher.querySelector(':scope > NUMBER')?.textContent||'',detail:voucher.querySelector(':scope > NOTES1')?.textContent||''};
-      result.savePersonnelCode=(name,code)=>{const person=payInput?.personnel.find(p=>p.name===name);try{if(person?.identityToken){if(code)identityCodes[person.identityToken]=code;else delete identityCodes[person.identityToken];window.SWWorkspace.storage.setItem('arge_payroll_identity_codes_v1',JSON.stringify(identityCodes));}else if(person){codes[name]=code;window.SWWorkspace.storage.setItem('arge_payroll_codes_v1',JSON.stringify(codes));}}catch{payStatus.textContent='Kodlar cihaza kaydedilemedi.';}};
       result.validateExport=()=>{if(!payInput||payInput.year!==selectedYear||payInput.month!==selectedMonth||validYear()!==selectedYear||Number(month.value)!==selectedMonth)throw Error('Dönem değişti; belgeleri tekrar okuyun.');core.validatePayrollPersonnel(result.rows,payInput.personnel);};
       showPayrollResult(result,core);
     }catch(error){reportPayrollWarning('XML açılamadı: '+error.message);}
@@ -1376,6 +1397,21 @@
     const confirmedNames=new Set(),personnelWarnings=document.createElement('section');personnelWarnings.className='ag-pay-personnel-warnings';personnelWarnings.setAttribute('aria-live','polite');
     const getWarnings=()=>core.payrollPersonnelWarnings(result.rows,payInput?.personnel||[],previousNames,confirmedNames);
     const countMissing=()=>getWarnings().filter(warning=>warning.type==='missing').length;
+    const personnelByName=new Map(payInput.personnel.map(person=>[person.name,person]));
+    function changePersonnelCode(row,value){
+      const code=value.trim(), person=personnelByName.get(row.personName);
+      let savedChange;
+      if(person&&core.isPersonnelCode(code)&&code!==row.currentCode){
+        if(result.rows.some(other=>other!==row&&other.personName&&other.currentCode===code))throw Error('Bu 335 kodu fişte başka bir personele ait.');
+        const entry=savedPersonnelCode(person), before=entry.get();
+        if(before!==code){
+          entry.set(code);
+          savedChange={entry,before,after:code};
+        }
+      }
+      row.currentCode=code;
+      return savedChange;
+    }
     function renderPersonnelWarnings(warnings){
       personnelWarnings.replaceChildren();personnelWarnings.hidden=!warnings.length;if(!warnings.length)return;
       const heading=document.createElement('strong');heading.textContent='335 personel kontrolü';personnelWarnings.append(heading);
@@ -1384,7 +1420,7 @@
         const label=document.createElement('label'),text=document.createElement('span'),input=document.createElement('input');
         text.textContent=warning.type==='changed'?`${warning.previousName} → ${warning.name}: İsim değişmiş. ${warning.code} bu kişiye aitse onaylayın veya doğru 335 kodunu girin.`:`${warning.name}: 335 kodu eksik. Logo’dan kontrol edip kodu girin; hesap yoksa Logo’da açın.`;
         input.type='text';input.placeholder='335.02.000';input.setAttribute('aria-label',warning.name+' 335 cari hesap kodu');input.value=result.rows.find(row=>row.personName===warning.name)?.currentCode||'';
-        input.addEventListener('change',()=>{const row=result.rows.find(row=>row.personName===warning.name);if(!row)return;remember();row.currentCode=input.value.trim();render();});
+        input.addEventListener('change',()=>{const row=result.rows.find(row=>row.personName===warning.name);if(row)editField(input,value=>changePersonnelCode(row,value));});
         label.append(text,input);item.append(label);
         if(warning.type==='changed'){const confirm=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.addEventListener('change',()=>{if(check.checked)confirmedNames.add(warning.identityToken);else confirmedNames.delete(warning.identityToken);render();});confirm.append(check,document.createTextNode(' Bu 335 kodu doğru'));item.append(confirm);}
         personnelWarnings.append(item);
@@ -1392,8 +1428,28 @@
     }
     const actions=document.createElement('div');actions.className='ag-pay-result-actions';
     const undo=document.createElement('button'),redo=document.createElement('button');undo.type=redo.type='button';undo.textContent='↶ Geri al';redo.textContent='↷ Yinele';actions.append(undo,redo);
-    const previous=[],next=[];const snapshot=()=>JSON.stringify(result.rows);const remember=()=>{previous.push(snapshot());if(previous.length>30)previous.shift();next.length=0;};
-    undo.addEventListener('click',()=>{if(previous.length){next.push(snapshot());result.rows=JSON.parse(previous.pop());render();}});redo.addEventListener('click',()=>{if(next.length){previous.push(snapshot());result.rows=JSON.parse(next.pop());render();}});
+    const previous=[],next=[];const snapshot=()=>JSON.stringify(result.rows);
+    function remember(rows=snapshot(),savedChange){previous.push({rows,savedChange});if(previous.length>30)previous.shift();next.length=0;}
+    function editField(input,change){
+      try{
+        const before=snapshot(), savedChange=change(input.value);
+        input.setCustomValidity('');
+        if(before!==snapshot())remember(before,savedChange);
+        render();
+      }catch(error){input.setCustomValidity(error.message);reportPayrollWarning(error.message);input.focus();}
+    }
+    function restoreRows(from,to,undoing){
+      const step=from.at(-1);
+      if(!step)return;
+      try{
+        const change=step.savedChange;
+        if(change&&change.entry.get()===(undoing?change.after:change.before))change.entry.set(undoing?change.before:change.after);
+        to.push({rows:snapshot(),savedChange:change});
+        result.rows=JSON.parse(from.pop().rows);
+        render();
+      }catch(error){reportPayrollWarning(error.message);}
+    }
+    undo.addEventListener('click',()=>restoreRows(previous,next,true));redo.addEventListener('click',()=>restoreRows(next,previous,false));
     if(result.needsReview){const review=document.createElement('button');review.type='button';review.textContent='Farklı dönem tutarlarını kontrol ettim';review.className='ag-pay-changed';review.addEventListener('click',()=>{result.needsReview=false;review.remove();payStatus.textContent='Dönem tutarları onaylandı; XML’in özgün fiş tarihi korunur.';});actions.append(review);}
     const insertRow=index=>{remember();result.rows.splice(index,0,{code:'',currentCode:'',side:'debit',amount:0});render();};
     const add=document.createElement('button');add.type='button';add.textContent='+ Sona satır ekle';add.addEventListener('click',()=>insertRow(result.rows.length));actions.append(add);
@@ -1406,8 +1462,8 @@
     const update=()=>{let debit=0,credit=0;for(const row of result.rows){if(row.side==='debit')debit+=row.amount;else credit+=row.amount;}totals.replaceChildren();const title=document.createElement('strong');title.textContent='Yerel Para Birimi';totals.append(title);for(const [label,left,right] of [['Toplam',format(debit),format(credit)],['Bakiye',debit>credit?format(debit-credit):'',credit>debit?format(credit-debit):'']]){const line=document.createElement('div');line.className='ag-pay-total-line';for(const value of [label,left,right]){const part=document.createElement('span');part.textContent=value;line.append(part);}totals.append(line);}undo.disabled=!previous.length;redo.disabled=!next.length;};
     function render(){body.replaceChildren();const warnings=getWarnings(),warningsByName=new Map(warnings.map(warning=>[warning.name,warning]));result.rows.forEach((row,index)=>{const tr=document.createElement('tr'),warning=warningsByName.get(row.personName);if(warning){tr.classList.add('ag-pay-unresolved');tr.title=warning.type==='changed'?'İsim değişikliğini kontrol edin':'335 cari hesap kodunu girin';}tr.addEventListener('click',()=>{detailValue.textContent=row.logoDescription||result.detail||'';});tr.addEventListener('focusin',()=>{detailValue.textContent=row.logoDescription||result.detail||'';});if(row.logoDescription===undefined)row.logoDescription=`${result.year}/${months[result.month-1].toLocaleUpperCase('tr-TR')} ÜCRET TAHAKKUKU`+(row.description==='5510 teşviki'&&row.side==='debit'?' - 5510 TEŞVİK':row.description==='5746 teşviki'&&row.side==='debit'?' - 5746 TEŞVİK':'');
       const cell=text=>{const td=document.createElement('td');td.textContent=text;tr.append(td);};
-      const field=(value,aria,change)=>{const td=document.createElement('td'),input=document.createElement('input');input.value=value;if(aria==='cari hesap kodu'&&warning){input.classList.add('ag-pay-unresolved-code');if(warning.type==='missing')input.placeholder='335.???.???';input.title=warning.type==='changed'?'Bu kodu isim değişikliği için onaylayın veya değiştirin':'Geçici gösterim: gerçek 335 kodunu girin';}input.setAttribute('aria-label',`${index+1}. satır ${aria}`);input.addEventListener('change',()=>{try{const before=snapshot();change(input.value);input.setCustomValidity('');if(before!==snapshot()){previous.push(before);if(previous.length>30)previous.shift();next.length=0;}render();}catch(e){input.setCustomValidity(e.message);reportPayrollWarning(e.message);input.focus();}});td.append(input);tr.append(td);};
-      cell(index+1);cell(row.personName||row.currentCode?'Cari Hesap':'Muhasebe Hesabı');field(row.currentCode||'','cari hesap kodu',v=>{row.currentCode=v.trim();});cell(row.personName||'');field(row.code,'hesap kodu',v=>{row.code=v.trim();});cell(row.accountName||'');
+      const field=(value,aria,change)=>{const td=document.createElement('td'),input=document.createElement('input');input.value=value;if(aria==='cari hesap kodu'&&warning){input.classList.add('ag-pay-unresolved-code');if(warning.type==='missing')input.placeholder='335.???.???';input.title=warning.type==='changed'?'Bu kodu isim değişikliği için onaylayın veya değiştirin':'Geçici gösterim: gerçek 335 kodunu girin';}input.setAttribute('aria-label',`${index+1}. satır ${aria}`);input.addEventListener('change',()=>editField(input,change));td.append(input);tr.append(td);};
+      cell(index+1);cell(row.personName||row.currentCode?'Cari Hesap':'Muhasebe Hesabı');field(row.currentCode||'','cari hesap kodu',value=>changePersonnelCode(row,value));cell(row.personName||'');field(row.code,'hesap kodu',v=>{row.code=v.trim();});cell(row.accountName||'');
       for(const side of ['debit','credit'])field(row.side===side?format(row.amount):'',side==='debit'?'borç':'alacak',v=>{const clean=v.trim().replace(/\./g,'').replace(',','.');if(!clean){if(row.side===side)row.amount=0;return;}if(!/^\d+(?:\.\d{1,2})?$/.test(clean))throw Error('Geçerli bir tutar girin.');const amount=Math.round(Number(clean)*100);if(!Number.isSafeInteger(amount))throw Error('Tutar çok büyük.');row.side=side;row.amount=amount;});
       cell('');cell('');field(row.logoDescription,'açıklama',v=>{row.logoDescription=v;});const td=document.createElement('td'),insert=document.createElement('button'),remove=document.createElement('button');td.className='ag-pay-row-actions';insert.type=remove.type='button';insert.textContent='+';insert.title='Bu satırın üstüne satır ekle';insert.setAttribute('aria-label',`${index+1}. satırın üstüne satır ekle`);insert.addEventListener('click',()=>insertRow(index));remove.textContent='×';remove.title='Satırı sil';remove.setAttribute('aria-label',`${index+1}. satırı sil`);remove.addEventListener('click',()=>{remember();result.rows.splice(index,1);render();});td.append(insert,remove);tr.append(td);body.append(tr);});update();renderPersonnelWarnings(warnings.filter(warning=>warning.type==='changed'));payStatus.textContent=`${payInput.personnel.length} personel okundu.`+missingPersonnelMessage(warnings.filter(warning=>warning.type==='missing').length);}
     table.append(body);wrap.append(table);render();
@@ -1421,7 +1477,7 @@
       if(targets.length){remember();for(const [row,code] of targets)row.currentCode=code;render();}
       return {updated:targets.length,missing:countMissing()};
     };
-    exportButton.addEventListener('click',()=>{try{if(result.validateExport)result.validateExport();if(getWarnings().length)throw Error('335 personel uyarılarını giderin ve değişen isimleri onaylayın.');if(result.rows.some(row=>row.amount===0))throw Error('Sıfır tutarlı satırları fişten silin.');if(result.needsReview)throw Error('Önce farklı dönemden gelen tutarları kontrol edip onaylayın.');if(table.querySelector('input:invalid'))throw Error('Hatalı satır alanlarını düzeltin.');const difference=result.rows.reduce((sum,row)=>sum+(row.side==='debit'?row.amount:-row.amount),0);if(Math.abs(difference)>5)throw Error('Borç ve alacak farkı 0,05 TL sınırını aşıyor.');const draft=core.createPayrollDraftXml(result),xml=result.sourceXml?importedPayrollXml(result):draft;if(result.savePersonnelCode)for(const row of result.rows)if(row.personName)result.savePersonnelCode(row.personName,row.currentCode);for(const person of payInput?.personnel||[]){const row=result.rows.find(r=>r.personName===person.name);if(person.identityToken&&row&&person.net)previousNames[person.identityToken]={name:person.name,code:row.currentCode};}try{window.SWWorkspace.storage.setItem('arge_payroll_identity_names_v1',JSON.stringify(previousNames));}catch{throw Error('Personel isim kontrolü kaydedilemedi.');}const url=URL.createObjectURL(new Blob([xml],{type:'application/xml;charset=utf-8'}));const link=document.createElement('a');link.href=url;const dateParts=(result.sourceDate||'').match(/^(\d{2})\.(\d{2})\.(\d{4})$/);link.download=`ucret-tahakkuku-${dateParts?dateParts[3]:result.year}-${dateParts?dateParts[2]:String(result.month).padStart(2,'0')}.xml`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(error){payStatus.textContent='XML indirilemedi: '+error.message;}});
+    exportButton.addEventListener('click',()=>{try{if(result.validateExport)result.validateExport();if(getWarnings().length)throw Error('335 personel uyarılarını giderin ve değişen isimleri onaylayın.');if(result.rows.some(row=>row.amount===0))throw Error('Sıfır tutarlı satırları fişten silin.');if(result.needsReview)throw Error('Önce farklı dönemden gelen tutarları kontrol edip onaylayın.');if(table.querySelector('input:invalid'))throw Error('Hatalı satır alanlarını düzeltin.');const difference=result.rows.reduce((sum,row)=>sum+(row.side==='debit'?row.amount:-row.amount),0);if(Math.abs(difference)>5)throw Error('Borç ve alacak farkı 0,05 TL sınırını aşıyor.');const draft=core.createPayrollDraftXml(result),xml=result.sourceXml?importedPayrollXml(result):draft;for(const row of result.rows){const person=personnelByName.get(row.personName);if(person){const entry=savedPersonnelCode(person);if(entry.get()!==row.currentCode)entry.set(row.currentCode);}}for(const person of payInput?.personnel||[]){const row=result.rows.find(r=>r.personName===person.name);if(person.identityToken&&row&&person.net)previousNames[person.identityToken]={name:person.name,code:row.currentCode};}try{window.SWWorkspace.storage.setItem('arge_payroll_identity_names_v1',JSON.stringify(previousNames));}catch{throw Error('Personel isim kontrolü kaydedilemedi.');}const url=URL.createObjectURL(new Blob([xml],{type:'application/xml;charset=utf-8'}));const link=document.createElement('a');link.href=url;const dateParts=(result.sourceDate||'').match(/^(\d{2})\.(\d{2})\.(\d{4})$/);link.download=`ucret-tahakkuku-${dateParts?dateParts[3]:result.year}-${dateParts?dateParts[2]:String(result.month).padStart(2,'0')}.xml`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(error){payStatus.textContent='XML indirilemedi: '+error.message;}});
     payResult.append(heading,personnelWarnings,meta,wrap,footer,actions);
     payResult.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   }
