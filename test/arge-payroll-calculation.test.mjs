@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calculatePayrollVoucher, mergePayrollPersonnelCodes } from '../src/arge-payroll-calculation.mjs';
+import { calculatePayrollVoucher, matchPayrollPersonnelCodes, mergePayrollPersonnelCodes, payrollPersonnelWarnings } from '../src/arge-payroll-calculation.mjs';
 
 test('doğrulanmış cari kodları aktarır, çakışmaları korur ve geçersiz dosyayı reddeder', () => {
   const existing = {'Örnek Kişi': '335.02.001'};
   const result = mergePayrollPersonnelCodes(existing, [
     {name: 'Yeni Kişi', code: '335.02.002'},
     {name: 'Örnek Kişi', code: '335.02.003'},
+    {name: 'ÖRNEK  KİŞİ', code: '335.02.001'},
     {name: 'Başka Kişi', code: '335.02.001'}
   ]);
   assert.equal(result.codes['Yeni Kişi'], '335.02.002');
@@ -15,6 +16,29 @@ test('doğrulanmış cari kodları aktarır, çakışmaları korur ve geçersiz 
   assert.equal(result.skipped, 2);
   assert.throws(() => mergePayrollPersonnelCodes(existing, [{name: 'Yanlış Kişi', code: '120.01.001'}]), /geçersiz/);
   assert.deepEqual(existing, {'Örnek Kişi': '335.02.001'});
+});
+
+test('335 kodunu tam ada göre doldurur ve yalnızca eşleşmeyen ücret satırını uyarır', () => {
+  const people = [
+    {name:'İpek Şahin', net:20000}, {name:'İpek Yılmaz', net:30000}, {name:'Sıfır Tutar', net:0}
+  ];
+  const codes = {'I\u0307PEK   ŞAHİN':'335.02.001'};
+  const personnel = matchPayrollPersonnelCodes(people,codes);
+  assert.deepEqual(personnel.map(person=>person.code), ['335.02.001','','']);
+  const result = calculatePayrollVoucher({...example(),personnel,allowMissingPersonnelCodes:true});
+  assert.deepEqual(result.rows.filter(row=>row.personName).map(row=>row.amount), [20000,30000]);
+  assert.deepEqual(payrollPersonnelWarnings(result.rows,people,{}), [{type:'missing',name:'İpek Yılmaz'}]);
+});
+
+test('belirsiz adları ve başka personele atanmış 335 kodlarını otomatik doldurmaz', () => {
+  const people = [
+    {name:'İpek Şahin',net:20000}, {name:'Örnek Kişi',net:30000,identityToken:'saved'},
+    {name:'Başka Kişi',net:40000}, {name:'Diğer Kişi',net:50000}
+  ];
+  const codes = {'İpek Şahin':'335.02.001','İPEK ŞAHİN':'335.02.002',
+    'Başka Kişi':'335.02.003','Diğer Kişi':'335.02.004','Öteki Kişi':'335.02.004'};
+  const personnel = matchPayrollPersonnelCodes(people,codes,{saved:'335.02.003'});
+  assert.deepEqual(personnel.map(person=>person.code), ['','335.02.003','','']);
 });
 
 const example = () => ({year: 2026, month: 10, personnel: [{name: 'Örnek Personel', code: '335.01.001', net: 20000}], projects: [{code: '750.15', wages: 5000, employerPremium: 1000, incentive: 500}], totalWages: 30000, totalEmployerPremium: 4000, incomeTax: 3000, researchIncomeTax: 1000, stampTax: 200, sgk5510: {incentive5510: 100, premium: 1200, unemployment: 100}, sgk5746: {incentive5510: 200, incentive5746: 500, premium: 3000, unemployment: 300}, sgdpPremium: 700, pensionDeduction: 100});

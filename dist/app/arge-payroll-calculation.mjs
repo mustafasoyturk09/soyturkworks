@@ -1,14 +1,52 @@
+const personnelNameKey = name => String(name || '').trim().replace(/\s+/g, ' ').normalize('NFC').toLocaleUpperCase('tr-TR');
+const isPersonnelCode = code => typeof code === 'string' && /^335(?:\.\d+)+$/.test(code);
+
+function personnelCodeIndex(codes) {
+  const byName = new Map(), byCode = new Map();
+  for (const [name, code] of Object.entries(codes || {})) {
+    const key = personnelNameKey(name);
+    if (!key || !isPersonnelCode(code)) continue;
+    byName.set(key, byName.has(key) && byName.get(key) !== code ? '' : code);
+    byCode.set(code, byCode.has(code) && byCode.get(code) !== key ? '' : key);
+  }
+  return {byName, byCode};
+}
+
+export function matchPayrollPersonnelCodes(personnel, codes, identityCodes = {}) {
+  const {byName, byCode} = personnelCodeIndex(codes);
+  const matched = personnel.map(person => {
+    const saved = person.identityToken && identityCodes[person.identityToken];
+    if (isPersonnelCode(saved)) return {saved:true, code:saved};
+    const key = personnelNameKey(person.name), code = byName.get(key);
+    return {saved:false, code:byCode.get(code) === key ? code : ''};
+  });
+  const counts = new Map();
+  for (const [index, {code}] of matched.entries()) {
+    if (code && personnel[index].net) counts.set(code, (counts.get(code) || 0) + 1);
+  }
+  return personnel.map((person, index) => {
+    const {saved, code} = matched[index];
+    return {...person, code: saved || counts.get(code) === 1 ? code : ''};
+  });
+}
+
 // Yalnızca doğrulanmış ad–kod çiftlerini aktar; mevcut veya tekrarlı kodları değiştirme.
 export function mergePayrollPersonnelCodes(existing, entries) {
   if (!Array.isArray(entries)) throw new Error('Personel kodları dosyası geçersiz.');
-  const codes = Object.assign(Object.create(null), existing), used = new Map();
-  for (const [name, code] of Object.entries(codes)) if (typeof code === 'string' && code) used.set(code, name);
+  const codes = Object.assign(Object.create(null), existing);
+  const {byName:keys, byCode:used} = personnelCodeIndex(codes);
   let added = 0, skipped = 0;
   for (const entry of entries) {
     const name = typeof entry?.name === 'string' ? entry.name.trim() : '', code = typeof entry?.code === 'string' ? entry.code.trim() : '';
-    if (!name || ['__proto__', 'constructor', 'prototype'].includes(name) || !/^335(?:\.\d+)+$/.test(code)) throw new Error('Personel adı veya 335 kodu geçersiz.');
-    if ((codes[name] && codes[name] !== code) || (used.has(code) && used.get(code) !== name)) { skipped++; continue; }
-    if (!codes[name]) { codes[name] = code; used.set(code, name); added++; }
+    if (!name || ['__proto__', 'constructor', 'prototype'].includes(name) || !isPersonnelCode(code)) throw new Error('Personel adı veya 335 kodu geçersiz.');
+    const key = personnelNameKey(name);
+    if ((keys.has(key) && keys.get(key) !== code) || (used.has(code) && used.get(code) !== key)) { skipped++; continue; }
+    if (!keys.has(key)) {
+      codes[name] = code;
+      keys.set(key, code);
+      used.set(code, key);
+      added++;
+    }
   }
   return {codes, added, skipped};
 }
@@ -41,14 +79,13 @@ export function reconcilePayrollPersonnel(rows, personnel) {
 // Yalnızca tahakkukta net tutarı olan kişileri uyar; geçmiş ad kimlik üzerinden karşılaştırılır.
 export function payrollPersonnelWarnings(rows, personnel, previousNames, confirmedNames = new Set()) {
   const byName = new Map(rows.filter(row => row.personName).map(row => [row.personName, row]));
-  const normalized = name => String(name || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('tr-TR');
   const warnings = [];
   for (const person of personnel) {
     if (!person.net) continue;
     const row = byName.get(person.name), code = String(row?.currentCode || '').trim();
     const previous = person.identityToken && previousNames[person.identityToken];
     if (!/^335(?:\.\d+)+$/.test(code)) warnings.push({type:'missing', name:person.name});
-    else if (previous?.name && previous.code && normalized(previous.name) !== normalized(person.name) && code === previous.code && !confirmedNames.has(person.identityToken))
+    else if (previous?.name && previous.code && personnelNameKey(previous.name) !== personnelNameKey(person.name) && code === previous.code && !confirmedNames.has(person.identityToken))
       warnings.push({type:'changed', name:person.name, previousName:previous.name, code, identityToken:person.identityToken});
   }
   return warnings;
