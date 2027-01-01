@@ -1,6 +1,36 @@
 const personnelNameKey = name => String(name || '').trim().replace(/\s+/g, ' ').normalize('NFC').toLocaleUpperCase('tr-TR');
 export const isPersonnelCode = code => typeof code === 'string' && /^335(?:\.\d+)+$/.test(code);
 
+const payrollAccountNames = new Map([
+  ['335.01.001', 'Personele Ödenecek Ücretler'],
+  ['360.02.001', 'Personel Ücreti Gelir Vergisi Stopajı'],
+  ['360.02.002', 'Ücret Damga Vergisi'],
+  ['361.01.001', 'Ödenecek SGK Primleri'],
+  ['361.01.002', 'Ödenecek SGK İşsizlik Primleri'],
+  ['361.01.003', 'Ödenecek Sosyal Güvenlik Destek Primi'],
+  ['369.01.001', 'Bireysel Emeklilik Kesintisi'],
+  ['602.01.001', '5510 SGK Prim Teşviki'],
+  ['770.02.001', 'Genel Yönetim Ücretleri'],
+  ['770.02.003', 'SGK Sigorta İşveren Payı']
+]);
+
+const projectAccountNames = new Map([
+  ['001', 'Proje Ücretleri'],
+  ['004', 'SGK İşveren Payı'],
+  ['009', 'Ar-Ge Vergi İstisnası'],
+  ['010', '5746 SGK Teşviki']
+]);
+
+export function payrollAccountName(code, projects = []) {
+  if (payrollAccountNames.has(code)) return payrollAccountNames.get(code);
+  const match = /^(750\.\d+)\.(\d{3})$/.exec(code);
+  if (!match) return '';
+  const name = projectAccountNames.get(match[2]);
+  if (!name) return '';
+  const title = projects.find(project => project.code === match[1])?.title?.trim();
+  return title ? `${name} · ${title}` : name;
+}
+
 function personnelCodeIndex(codes) {
   const byName = new Map(), byCode = new Map();
   for (const [name, code] of Object.entries(codes || {})) {
@@ -63,7 +93,7 @@ export function reconcilePayrollPersonnel(rows, personnel) {
   const added = personnel.filter(person => person.net !== 0).map(person => {
     const previous = old.get(person.code);
     return {...previous, code:'335.01.001', currentCode:person.code || '', personName:person.name,
-      accountName:'Personele Ödenecek Ücretler', side:'credit', amount:person.net};
+      accountName:payrollAccountName('335.01.001'), side:'credit', amount:person.net};
   });
   const result = [];
   let inserted = false;
@@ -131,7 +161,7 @@ export function calculatePayrollVoucher(input) {
     codes.add(code);
     if (input.allowMissingPersonnelCodes) {
       row('335.01.001', 'credit', person.net, name);
-      Object.assign(rows[rows.length - 1], { currentCode: code, personName: name, accountName: 'Personele Ödenecek Ücretler' });
+      Object.assign(rows[rows.length - 1], { currentCode: code, personName: name, accountName: payrollAccountName('335.01.001') });
     } else row(code, 'credit', person.net, name);
   }
   for (const project of input.projects) {

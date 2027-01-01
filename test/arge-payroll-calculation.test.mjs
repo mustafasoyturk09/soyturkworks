@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calculatePayrollVoucher, matchPayrollPersonnelCodes, mergePayrollPersonnelCodes, payrollPersonnelWarnings } from '../src/arge-payroll-calculation.mjs';
+import { calculatePayrollVoucher, matchPayrollPersonnelCodes, mergePayrollPersonnelCodes, payrollAccountName, payrollPersonnelWarnings } from '../src/arge-payroll-calculation.mjs';
 
 test('doğrulanmış cari kodları aktarır, çakışmaları korur ve geçersiz dosyayı reddeder', () => {
   const existing = {'Örnek Kişi': '335.02.001'};
@@ -42,6 +42,17 @@ test('belirsiz adları ve başka personele atanmış 335 kodlarını otomatik do
 });
 
 const example = () => ({year: 2026, month: 10, personnel: [{name: 'Örnek Personel', code: '335.01.001', net: 20000}], projects: [{code: '750.15', wages: 5000, employerPremium: 1000, incentive: 500}], totalWages: 30000, totalEmployerPremium: 4000, incomeTax: 3000, researchIncomeTax: 1000, stampTax: 200, sgk5510: {incentive5510: 100, premium: 1200, unemployment: 100}, sgk5746: {incentive5510: 200, incentive5746: 500, premium: 3000, unemployment: 300}, sgdpPremium: 700, pensionDeduction: 100});
+test('fişte üretilen tüm hesap kodlarının adı bulunur, proje başlığı yeni koda göre gelir', () => {
+  const input = example();
+  Object.assign(input.projects[0], {code:'750.27', title:'Örnek Proje', taxRelief:100});
+  const {rows} = calculatePayrollVoucher({...input, allowMissingPersonnelCodes:true});
+  for (const row of rows) assert.ok(payrollAccountName(row.code,input.projects), row.code);
+  assert.equal(payrollAccountName('750.27.009',input.projects), 'Ar-Ge Vergi İstisnası · Örnek Proje');
+  assert.equal(payrollAccountName('361.01.001'), 'Ödenecek SGK Primleri');
+  assert.equal(payrollAccountName('750.42.004'), 'SGK İşveren Payı');
+  assert.equal(payrollAccountName('999.99.001'), '');
+});
+
 test('seçili dönemde proje dağılımını ve SGK toplamlarını kuruşla hesaplar', () => {
   const result = calculatePayrollVoucher(example());
   const get = (code, side, description) => result.rows.find(r => r.code === code && r.side === side && (!description || r.description === description)).amount;
