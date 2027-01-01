@@ -1453,6 +1453,38 @@
     if(result.needsReview){const review=document.createElement('button');review.type='button';review.textContent='Farklı dönem tutarlarını kontrol ettim';review.className='ag-pay-changed';review.addEventListener('click',()=>{result.needsReview=false;review.remove();payStatus.textContent='Dönem tutarları onaylandı; XML’in özgün fiş tarihi korunur.';});actions.append(review);}
     const insertRow=index=>{remember();result.rows.splice(index,0,{code:'',currentCode:'',side:'debit',amount:0});render();};
     const add=document.createElement('button');add.type='button';add.textContent='+ Sona satır ekle';add.addEventListener('click',()=>insertRow(result.rows.length));actions.append(add);
+    if(result.adjustment){
+      const {before,difference,deducted,after,applied}=result.adjustment;
+      const info=document.createElement('button'),dialog=document.createElement('dialog');
+      const title=document.createElement('h3'),intro=document.createElement('p'),list=document.createElement('dl'),close=document.createElement('button');
+      info.type=close.type='button';
+      info.textContent='Farkı Görüntüle';
+      info.setAttribute('aria-haspopup','dialog');
+      dialog.className='ag-adjustment-dialog';
+      dialog.setAttribute('aria-labelledby','ag-pay-adjustment-title');
+      title.id='ag-pay-adjustment-title';
+      title.textContent='770 hesap farkı';
+      intro.textContent=`770.02.001 · ${core.payrollAccountName('770.02.001')}`;
+      const differenceLabel=difference>0?'İlk fark (borç fazlası)':difference<0?'İlk fark (alacak fazlası)':'İlk fark';
+      for(const [label,value] of [['İlk tutar',before],[differenceLabel,Math.abs(difference)],['Düşülen tutar',deducted],['Kalan tutar',after]]){
+        const term=document.createElement('dt'),amount=document.createElement('dd');
+        term.textContent=label;
+        amount.textContent=format(value)+' TL';
+        list.append(term,amount);
+      }
+      dialog.append(title,intro,list);
+      if(difference&&!applied){
+        const note=document.createElement('p');
+        note.textContent='Otomatik düşüm yapılmadı.';
+        dialog.append(note);
+      }
+      close.className='ag-adjustment-close';
+      close.textContent='Kapat';
+      close.addEventListener('click',()=>dialog.close());
+      dialog.append(close);
+      info.addEventListener('click',()=>dialog.showModal());
+      actions.append(info,dialog);
+    }
     const exportButton=document.createElement('button');exportButton.type='button';exportButton.textContent='Logo XML İndir';exportButton.className='ag-pay-export';actions.append(exportButton);
     const meta=document.createElement('div');meta.className='ag-pay-voucher-meta';[['Fiş No.',result.voucherNo||''],['Tarih',result.sourceDate||(`${String(result.month).padStart(2,'0')}/${result.year}`)]].forEach(([label,value])=>{const item=document.createElement('div'),name=document.createElement('span'),box=document.createElement('span');name.textContent=label;box.textContent=value;box.className='ag-pay-meta-value';item.append(name,box);meta.append(item);});
     const wrap=document.createElement('div');wrap.className='ag-pay-table-wrap';const table=document.createElement('table');table.className='ag-pay-table ag-pay-edit';
